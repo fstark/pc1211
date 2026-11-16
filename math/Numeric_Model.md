@@ -69,8 +69,15 @@ printing it; this is what makes `1/3*3-1` and `A=1/3*3:PRINT A-1` differ.
     `0.` (A71), `(1-2/3-0.3333333333)*1E12` = `40.` (A68, A69). No rounding.
   * **Measured exception.** When the alignment carries the second
     operand's exponent from negative to non-negative (its exponent is
-    below 0 and the first operand's is 0 or more) and the most significant
-    dropped digit is 8 or 9, the last kept digit is set to 0.
+    below 0 and the first operand's is 0 or more) and the first digit
+    shifted out (the least significant one) is 8 or 9, the last kept digit
+    is set to 0. In section A every multi-digit shift dropped only 9s, so
+    "first shifted out" and "most significant dropped" could not be told
+    apart; the functions did it, since they go through this same add:
+    ATN 100 computes 90 - 0.572938697683, dropped `83`, no effect (D18);
+    ATN 22360.67975 computes 90 - 0.00256234515718, dropped `5718`, the
+    kept 0.0025623451 becomes 0.0025623450 and the result 89.9974376550
+    instead of ...549 (D72, D80, with the angle itself read in D71).
     `1-1/3*3` = `1.E-10` instead of `1.E-11` (A46: 0.99999999999|9 becomes
     0.9999999999|0); `1-((1E11-1)/1E11+8E-12)` = `1.E-10` (A88, dropped 8);
     `(1-(2/3+3E-12)-0.3333333333)*1E12` = `100.` (A95: 0.66666666666|9
@@ -87,7 +94,13 @@ printing it; this is what makes `1/3*3-1` and `A=1/3*3:PRINT A-1` differ.
     dropped nibble has its high bit set (8 or 9 are 1000 and 1001), clears
     the kept nibble. A firmware accident, not a design choice. The
     implementation copies the measured condition: `eY < 0 <= eX` and
-    dropped digit >= 8, then zero the last kept digit.
+    first digit shifted out >= 8, then zero the last kept digit.
+    The PC-1500, whose function routines the PC-1211 shares
+    (Functions.md), does not have this exception: its add ($EFBA) aligns
+    by pure truncation. The exponent subtraction there also leaves the
+    carry clear exactly when eY < 0 <= eX, but a compare overwrites it
+    before any digit moves; a 4-bit PC-1211 that fed it into the shift
+    loop would give the measured quirk.
   * Equal exponents: nothing is lost on either side.
     `(0.5-1/3*3+0.5)*1E12` = `1.`, `(0.6666666666-2/3)*1E10` = `-0.66`
     (A55, A56).

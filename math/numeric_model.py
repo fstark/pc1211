@@ -57,12 +57,14 @@ def align_second(m, d, e):
     """Shift the second operand (exponent e) right by d digits, truncating.
     Measured exception (Numeric_Model.md section 5): when the exponent passes
     from negative to non-negative during the alignment (e < 0 <= e + d) and
-    the most significant dropped digit is 8 or 9, the last kept digit is set
-    to 0. Readings: A46, A57, A62, A64, A65, A67, A78 to A80, A88, A90, A91,
-    A95, A96 (hit); A66, A68 to A77, A81 to A84, A87, A89, A92 to A94 (not)."""
+    the first digit shifted out (the least significant one) is 8 or 9, the
+    last kept digit is set to 0. Readings: A46, A57, A62, A64, A65, A67, A78
+    to A80, A88, A90, A91, A95, A96, D72, D80 (hit); A66, A68 to A77, A81 to
+    A84, A87, A89, A92 to A94, D18 (not). D18 (dropped 83) and D72 (dropped
+    5718) are what separate "first shifted out" from "most significant"."""
     if d >= D: return 0
     q, r = divmod(m, 10**d)
-    if e < 0 <= e + d and r // 10**(d-1) >= 8:
+    if e < 0 <= e + d and r % 10 >= 8:
         q -= q % 10
     return q
 

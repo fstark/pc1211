@@ -90,17 +90,21 @@ kept hard: a file belongs to one of the three.
 ## Where things stand (2026-11-16)
 
 * Math section A: complete, model agrees with every reading.
-* Math section D (functions): D01 to D10 read and decoded in
-  math/Functions.md; the trigonometric routine is accurate to about one
-  unit in the 12th digit and not exact. D11 onwards and B10 to B21 are
-  waiting for the machine. The method: two reserve keys hold the guard
-  string, each point costs two short entries (setup at the top of section
-  D in math/Oracle_Math.md). Variables hold only 10 digits, so nothing can
-  go through a variable or a program.
-* Next on the math side: finish D, then fit candidate algorithms (CORDIC,
-  series with digit-by-digit argument reduction, table-driven) to the
-  12-digit values in Python before writing any assembly; cross-check with
-  the EL-5100 and the PC-1500 ROM (math/Functions.md, Lineage).
+* Math sections B and D: B read, D read to D20, all decoded in
+  math/Functions.md. Found so far: √ is a separate routine and exact
+  (truncated); `^` is not, every power reads 1 to 6 units low, best
+  explained as EXP(y*LN x) with truncation at each step; ACS = 90 - ASN
+  digit for digit; quadrant points give exact zeros; ATN 1 and ATN 1E99
+  exact, ASN 0.5 four units high. The method: two reserve keys hold the
+  guard string (setup at the top of section D in math/Oracle_Math.md).
+  Variables hold only 10 digits, so nothing can go through a variable or
+  a program.
+* LN, LOG, EXP read. The PC-1500 ROM's function routines, emulated digit
+  for digit in math/pc1500_model.py, reproduce 38 of 40 PC-1211 function
+  readings untuned; the two misses are `^` input checks (0^0, negative
+  base). Plan: port the PC-1500 algorithms to the 8085, with the PC-1211's
+  own `^` front-end. Remaining readings only confirm untested paths (RAD,
+  GRAD, angles >= 10, DMS/DEG, π) and the model predicts them.
 * Basic and machine corpora exist (basic/Oracle_Basic.md with B01 to B08
   read, machine/Oracle_Machine.md) and wait their turn.
 * No emulator, assembler or 8085 code yet; that is step 3.

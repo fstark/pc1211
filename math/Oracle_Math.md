@@ -521,66 +521,73 @@ line ask for the 12-digit value: see the setup at the top of section D.
 
 ### B10
 > 0^0
-=
+= 0.
 
 ### B11
 > 0^2
-=
+= 0.
 
 ### B12
 > 2^0.5
-=
+= 1.414213562
 > (2^0.5*1E8-INT(2^0.5*1E8))*1000
 keys: ( 2^0.5 [SHFT A] 2^0.5 [SHFT S] [ENTER]
-=
+= 236.
 
 ### B14
 > √2
-=
+= 1.414213562
 > (√2*1E8-INT(√2*1E8))*1000
 keys: ( √2 [SHFT A] √2 [SHFT S] [ENTER]
-=
+= 237.
 
 ### B15
 > √2*√2
-=
+= 2.
 > (√2*√2*1E8-INT(√2*√2*1E8))*1000
 keys: ( √2*√2 [SHFT A] √2*√2 [SHFT S] [ENTER]
-=
+= 999.
 
 ### B17
 > 10^-99
-=
+= 1.E-99
 
 ### B18
 > 10^99
-=
+= 1.E 99
 
 ### B19
 > 10^100
-=
+= |       1................|
 
 ### B20
 > 2^10
-=
+= 1024.
 > (2^10*1E5-INT(2^10*1E5))*1000
-=
+= 999.
 
 ### B21
 > 1.1^100
-=
+= 13780.61234
 > (1.1^100*1E4-INT(1.1^100*1E4))*1000
-=
+= 395.
 
 ### B23
 > 1/0
-=
+= |       1................|
 
 ### B27
 > 10^2.5
-=
+= 316.227766
 > (10^2.5*1E6-INT(10^2.5*1E6))*1000
-=
+= 12.
+
+### B28 (3^4^2 is 3000 units low: is 4^2 already off? yes, 6 units)
+> 4^2
+= 16.
+> (4^2*1E8-INT(4^2*1E8))*1000
+keys: ( 4^2 [SHFT A] 4^2 [SHFT S] [ENTER]
+= 940.
 
 ---
 
@@ -601,8 +608,9 @@ makes it readable. All steps are exact under the section A rules (same
 exponent, no shift). For SIN 1 it shows `643.72`: digits 8 to 12 of
 0.0174524064372. For 2/3 it shows `666.6`, for ASN 0.5 = 30 exactly it shows
 `0.`. Decoding is my job; just write what is displayed. One factor, 1E8,
-serves every result between 0.001 and 100; the few tests outside that
-range spell out their own factor.
+serves every result between 0.001 and 100; a result outside that range is
+first divided by a power of ten (`EXP 10/1E4`), which is exact, so the
+reserve keys still apply.
 
 ### Setup: two reserve keys, entered once
 
@@ -629,8 +637,8 @@ gives the keystrokes:
     = 643.72
 
 (So SIN 1 is 0.0174524064372 inside the machine: the true value truncated,
-where the display rounds the 10th digit up to 4.) Tests whose factor is not
-1E8 cannot use the reserve keys and have no `keys:` line.
+where the display rounds the 10th digit up to 4.) B20, B21, B27 and G04,
+read before that rule, spell out their own factor.
 For a negative result the second line uses ABS, written out in the test.
 Guard lines are skipped for errors and exact zeros.
 
@@ -715,50 +723,64 @@ keys: ( TAN 1 [SHFT A] TAN 1 [SHFT S] [ENTER]
 
 ### D11
 > SIN 180
-=
+= 0.
 
 ### D12
 > COS 90
-=
+= 0.
+
+### D13 12-digit argument: does the reduction drop its 12th digit like the PC-1500? (25.2 yes / 20.5 no, keeps it)
+> SIN (1000/3)
+= -4.487991802E-01
+> (ABS SIN (1000/3)*1E8-INT(ABS SIN (1000/3)*1E8))*1000
+keys: ( ABS SIN (1000/3) [SHFT A] ABS SIN (1000/3) [SHFT S] [ENTER]
+= 20.5
 
 ### D14 (argument reduction with a large angle)
 > SIN 720000001
-=
+= 1.745240644E-02
 
 ### D15
 > ASN 0.5
-=
+= 30.
 > (ASN 0.5*1E8-INT(ASN 0.5*1E8))*1000
 keys: ( ASN 0.5 [SHFT A] ASN 0.5 [SHFT S] [ENTER]
-=
+= 40.
 
 ### D16
 > ACS 0.5
-=
+= 60.
 > (ACS 0.5*1E8-INT(ACS 0.5*1E8))*1000
 keys: ( ACS 0.5 [SHFT A] ACS 0.5 [SHFT S] [ENTER]
-=
+= 960.
 
 ### D17
 > ATN 1
-=
+= 45.
 > (ATN 1*1E8-INT(ATN 1*1E8))*1000
 keys: ( ATN 1 [SHFT A] ATN 1 [SHFT S] [ENTER]
-=
+= 0.
+
+### D18 does 90 - 0.572938697683 inside ATN hit the alignment bug? (240. no / 300. yes) Read 240.: dropped 83, the first digit shifted out is 3
+> ATN 100
+= 89.4270613
+> (ATN 100*1E8-INT(ATN 100*1E8))*1000
+keys: ( ATN 100 [SHFT A] ATN 100 [SHFT S] [ENTER]
+= 240.
 
 ### D19
 > ASN 1
-=
+= 90.
 > (ASN 1*1E8-INT(ASN 1*1E8))*1000
 keys: ( ASN 1 [SHFT A] ASN 1 [SHFT S] [ENTER]
-=
+= 0.
 
 ### D20
 > ATN 1E99
-=
+= 90.
 > (ATN 1E99*1E8-INT(ATN 1E99*1E8))*1000
 keys: ( ATN 1E99 [SHFT A] ATN 1E99 [SHFT S] [ENTER]
-=
+= 0.
 
 ### D21
 > SIN -30
@@ -771,19 +793,26 @@ keys: ( ATN 1E99 [SHFT A] ATN 1E99 [SHFT S] [ENTER]
 keys: ( SIN 15 [SHFT A] SIN 15 [SHFT S] [ENTER]
 =
 
-### D77
+### D76 an ordinary cosine (909.7 PC-1500 model / 909.5 exact)
+> COS 420.69
+= 4.895346491E-01
+> (COS 420.69*1E8-INT(COS 420.69*1E8))*1000
+keys: ( COS 420.69 [SHFT A] COS 420.69 [SHFT S] [ENTER]
+= 909.7
+
+### D77 (110. PC-1500 model / 70. exact)
 > TAN 89
-=
+= 57.28996163
 > (TAN 89*1E8-INT(TAN 89*1E8))*1000
 keys: ( TAN 89 [SHFT A] TAN 89 [SHFT S] [ENTER]
-=
+= 110.
 
-### D78
+### D78 small-angle start of the loop (329.2519 both)
 > SIN 0.001
-=
+= 1.745329252E-05
 > (SIN 0.001*1E8-INT(SIN 0.001*1E8))*1000
 keys: ( SIN 0.001 [SHFT A] SIN 0.001 [SHFT S] [ENTER]
-=
+= 329.2519
 
 ### D79
 > ATN 0.001
@@ -792,12 +821,26 @@ keys: ( SIN 0.001 [SHFT A] SIN 0.001 [SHFT S] [ENTER]
 keys: ( ATN 0.001 [SHFT A] ATN 0.001 [SHFT S] [ENTER]
 =
 
-### D80
+### D80 (490. PC-1500 model) Read 500.: the alignment bug inside ATN's 90 - angle, see D71, D72
 > ASN 0.999999999
-=
+= 89.99743766
 > (ASN 0.999999999*1E8-INT(ASN 0.999999999*1E8))*1000
 keys: ( ASN 0.999999999 [SHFT A] ASN 0.999999999 [SHFT S] [ENTER]
-=
+= 500.
+
+### D71 D80 without the 90 - angle step: the small angle itself (515.718 PC-1500 model / 515.651 exact; ACS 0.999999999 = 90 - D80)
+> ACS 0.999999999
+= 2.562345157E-03
+> (ACS 0.999999999*1E8-INT(ACS 0.999999999*1E8))*1000
+keys: ( ACS 0.999999999 [SHFT A] ACS 0.999999999 [SHFT S] [ENTER]
+= 515.718
+
+### D72 D80 through ATN instead of ASN, same small angle (490. PC-1500 model; 500. means the difference is in the shared ATN part)
+> ATN 22360.67975
+= 89.99743766
+> (ATN 22360.67975*1E8-INT(ATN 22360.67975*1E8))*1000
+keys: ( ATN 22360.67975 [SHFT A] ATN 22360.67975 [SHFT S] [ENTER]
+= 500.
 
 ### D22
 > RADIAN
@@ -884,113 +927,114 @@ keys: ( ATN 1 [SHFT A] ATN 1 [SHFT S] [ENTER]
 
 ### D36
 > LN 2
-=
+= 6.931471806E-01
 > (LN 2*1E8-INT(LN 2*1E8))*1000
 keys: ( LN 2 [SHFT A] LN 2 [SHFT S] [ENTER]
-=
+= 56.
 
 ### D37
 > LOG 2
-=
+= 3.010299957E-01
 > (LOG 2*1E8-INT(LOG 2*1E8))*1000
 keys: ( LOG 2 [SHFT A] LOG 2 [SHFT S] [ENTER]
-=
+= 566.4
 
 ### D38
 > LOG 1000
-=
+= 3.
 > (LOG 1000*1E8-INT(LOG 1000*1E8))*1000
 keys: ( LOG 1000 [SHFT A] LOG 1000 [SHFT S] [ENTER]
-=
+= 0.
 
 ### D39
 > LN 1
-=
+= 0.
 
 ### D40
 > EXP 1
-=
+= 2.718281828
 > (EXP 1*1E8-INT(EXP 1*1E8))*1000
 keys: ( EXP 1 [SHFT A] EXP 1 [SHFT S] [ENTER]
-=
+= 844.
 
 ### D41
 > EXP 230
-=
+= 7.722018497E 99
 
 ### D42
 > EXP 231
-=
+= |       1................|
 
 ### D44
 > EXP LN 10
-=
+= 10.
 > (EXP LN 10*1E8-INT(EXP LN 10*1E8))*1000
 keys: ( EXP LN 10 [SHFT A] EXP LN 10 [SHFT S] [ENTER]
-=
+= 984.
 
 ### D45
 > LN EXP 10
-=
+= 10.
 > (LN EXP 10*1E8-INT(LN EXP 10*1E8))*1000
 keys: ( LN EXP 10 [SHFT A] LN EXP 10 [SHFT S] [ENTER]
-=
+= 997.
 
 ### D46
 > LN 0
-=
+= |       1................|
 
 ### D48
 > LOG 1E99
-=
+= 99.
 > (LOG 1E99*1E8-INT(LOG 1E99*1E8))*1000
 keys: ( LOG 1E99 [SHFT A] LOG 1E99 [SHFT S] [ENTER]
-=
+= 0.
 
 ### D49
 > LN 1E-99
-=
+= -227.9559242
 
 ### D83
 > LN 10
-=
+= 2.302585093
 > (LN 10*1E8-INT(LN 10*1E8))*1000
 keys: ( LN 10 [SHFT A] LN 10 [SHFT S] [ENTER]
-=
+= 299.
 
 ### D84
 > LN 1.5
-=
+= 4.054651081E-01
 > (LN 1.5*1E8-INT(LN 1.5*1E8))*1000
 keys: ( LN 1.5 [SHFT A] LN 1.5 [SHFT S] [ENTER]
-=
+= 810.6
 
 ### D85
 > LN 9.999999999
-=
+= 2.302585093
 > (LN 9.999999999*1E8-INT(LN 9.999999999*1E8))*1000
 keys: ( LN 9.999999999 [SHFT A] LN 9.999999999 [SHFT S] [ENTER]
-=
+= 289.
 
 ### D87
 > EXP 0.5
-=
+= 1.648721271
 > (EXP 0.5*1E8-INT(EXP 0.5*1E8))*1000
 keys: ( EXP 0.5 [SHFT A] EXP 0.5 [SHFT S] [ENTER]
-=
+= 66.
 
 ### D88
 > EXP 10
-=
-> (EXP 10*1E4-INT(EXP 10*1E4))*1000
-=
+= 22026.46579
+> (EXP 10/1E4*1E8-INT(EXP 10/1E4*1E8))*1000
+keys: ( EXP 10/1E4 [SHFT A] EXP 10/1E4 [SHFT S] [ENTER]
+= 945.
 
 ### D89
 > EXP 0.001
-=
+= 1.0010005
 > (EXP 0.001*1E8-INT(EXP 0.001*1E8))*1000
 keys: ( EXP 0.001 [SHFT A] EXP 0.001 [SHFT S] [ENTER]
-=
+= 16.
 
 ### D51
 > √-1
@@ -999,17 +1043,12 @@ keys: ( EXP 0.001 [SHFT A] EXP 0.001 [SHFT S] [ENTER]
 ### D52
 > √1E99
 =
-> (√1E99*1E-41-INT(√1E99*1E-41))*1000
+> (√1E99/1E49*1E8-INT(√1E99/1E49*1E8))*1000
+keys: ( √1E99/1E49 [SHFT A] √1E99/1E49 [SHFT S] [ENTER]
 =
 
 ### D54
 > √1E-98
-=
-
-### D55
-> √123456789
-=
-> (√123456789*1E4-INT(√123456789*1E4))*1000
 =
 
 ### D90
@@ -1103,11 +1142,12 @@ keys: ( DEG 1.30305 [SHFT A] DEG 1.30305 [SHFT S] [ENTER]
 keys: ( 2^3 [SHFT A] 2^3 [SHFT S] [ENTER]
 =
 
-### D93 (B02 showed 43046720.97 on the display; the full 12 digits)
+### D93 (979. PC-1500 model / 0. exact)
 > 3^16
-=
-> (3^16*1E1-INT(3^16*1E1))*1000
-=
+= 43046721.
+> (3^16/1E7*1E8-INT(3^16/1E7*1E8))*1000
+keys: ( 3^16/1E7 [SHFT A] 3^16/1E7 [SHFT S] [ENTER]
+= 979.
 
 ### D94
 > 4^0.5
