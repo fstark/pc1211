@@ -30,20 +30,20 @@ fi
 case "${1:-run}" in
     "run")
         echo "Running all tests..."
-        python3 test_harness.py
+        python3 test_harness.py --tests ../../tests
         ;;
     "save")
         echo "Running tests and saving as reference..."
-        python3 test_harness.py --save-reference
+        python3 test_harness.py --tests ../../tests --save-reference
         ;;
     "compare")
         echo "Running tests and comparing with reference..."
-        python3 test_harness.py --compare
+        python3 test_harness.py --tests ../../tests --compare
         ;;
     "quick")
         echo "Running quick subset of tests..."
         # Run a subset of key tests for quick validation
-        python3 test_harness.py | grep -E "(PASS|FAIL|Total tests|Passed|Failed)"
+        python3 test_harness.py --tests ../../tests | grep -E "(PASS|FAIL|Total tests|Passed|Failed)"
         ;;
     *)
         echo "Usage: $0 [run|save|compare|quick]"
