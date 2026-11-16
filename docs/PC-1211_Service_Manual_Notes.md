@@ -56,10 +56,11 @@ Observations from the expected-display chart:
 
 * After ON, the DEG and RUN annunciators are lit: power-on angle mode is
   degrees.
-* `5/9` ENTER displays `5.555555555E-01`. The last digit is 5 where rounding
-  would give 6, so display truncates the 12-digit result to 10 digits. The
-  negative exponent is printed as `E-01` with no space. Why this value is
-  shown in floating point rather than fixed is unexplained; the oracle
-  corpus (A40) checks it on a production machine.
+* `5/9` ENTER displays `5.555555555E-01` in the chart. The production
+  machine shows `5.555555556E-01` (oracle test A40, read twice): the display
+  rounds the 12-digit result to 10 digits, and the chart's last digit is
+  wrong. The negative exponent is printed as `E-01` with no space. It is
+  shown in floating point because 0.5555555556 needs 11 digit positions in
+  fixed point (math/Numeric_Model.md, section 6).
 * Keystroke sequences show the input buffer prefix `n:` for program lines
   and the `>` prompt for manual mode.

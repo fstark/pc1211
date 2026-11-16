@@ -5,8 +5,17 @@ No ROM dump exists; behavior comes from the manuals and from measurements on
 a real PC-1211.
 
 * [docs/Plan.md](docs/Plan.md): the plan and the decisions behind it.
-* [docs/Oracle_Tests.md](docs/Oracle_Tests.md): measurements to take on the
-  real PC-1211; the ground truth for the implementation.
+* [math/](math/): number representation, operations, functions.
+  [Oracle_Math.md](math/Oracle_Math.md) is the corpus measured on the real
+  PC-1211, [Numeric_Model.md](math/Numeric_Model.md) the rules derived from
+  it, [Functions.md](math/Functions.md) what is known about the functions,
+  [numeric_model.py](math/numeric_model.py) the rules as code; it replays the
+  corpus and reports mismatches.
+* [basic/](basic/): the language. [Oracle_Basic.md](basic/Oracle_Basic.md):
+  precedence, implicit multiplication, statements.
+* [machine/](machine/): everything around the language.
+  [Oracle_Machine.md](machine/Oracle_Machine.md): power-on state, error
+  display, memory, LIST.
 * [docs/PC-1211_Manual_Reference.md](docs/PC-1211_Manual_Reference.md):
   extracted reference from the instruction manual.
 * [docs/PC-1211_Service_Manual_Notes.md](docs/PC-1211_Service_Manual_Notes.md):

@@ -10,13 +10,15 @@ A faithful Sharp PC-1211 running on the R2E/CCMC Portal (8085 at 2 MHz,
 64 KB RAM, 32-cell DL1416T display on ports 80H-9FH, polled keyboard on
 ports 10H/11H, 48-column thermal printer). No ROM dump of the PC-1211 exists;
 behavior comes from the instruction manual and from measurements on a real
-PC-1211 (docs/Oracle_Tests.md). The Portal printer plays the CE-122.
+PC-1211 (the Oracle corpora in math/, basic/ and machine/). The Portal
+printer plays the CE-122.
 
 ## Decisions
 
 * The deliverable is 8085 assembly, written directly. No C twin to keep in
-  sync. The one exception is the BCD numeric core, which is prototyped in C
-  to get the algorithms right and to generate test vectors, then transcribed.
+  sync. The one exception is the numeric core, whose rules and algorithms
+  are first pinned in a Python model (math/numeric_model.py) against the
+  oracle readings, then transcribed.
 * Assembler: the Macroassembler AS (asl), built from source. Macros, includes,
   structured directives, 8085 undocumented instructions.
 * Test bed: a purpose-built headless Portal emulator on the Mac, with a
@@ -31,8 +33,9 @@ PC-1211 (docs/Oracle_Tests.md). The Portal printer plays the CE-122.
   stacks; A-V in a separate 176-byte block; an 80-step input buffer. One
   step is one byte, keywords are one-byte tokens, so MEM reports the real
   figures.
-* Numbers carry 12 mantissa digits internally and display 10, as the service
-  manual states.
+* Numbers carry 12 mantissa digits internally and display 10 (rounded), as
+  the service manual states and oracle tests A01-A68 confirm. Rules:
+  math/Numeric_Model.md.
 * Display: 24 cells for the LCD, the remaining 8 for the annunciators
   (DEF RUN PRO RESERVE, DEG RAD GRAD, SHIFT, BUSY, E). Characters outside
   20H-5FH (π, √, exponent marker) get fixed substitutes.
@@ -40,30 +43,67 @@ PC-1211 (docs/Oracle_Tests.md). The Portal printer plays the CE-122.
   interpreter from floppy or serial into RAM. A larger EPROM is possible but
   not assumed. Decided when the interpreter runs in the emulator.
 
-## Phases
+## Structure: math, basic, machine
 
-1. Portal emulator and harness. Validated by running the existing debug ROM
-   and the original boot ROM dump. Headless mode drives the test corpus.
-2. Oracle corpus measured on the real PC-1211 (docs/Oracle_Tests.md).
-   Runs in parallel with phase 1; needs only the owner and the machine.
-3. Numeric core. BCD float in 8 bytes (sign, 2-digit exponent, 10-digit
-   mantissa, matching one flexible memory): add, subtract, multiply, divide,
-   compare, INT, text in and out per the manual's display rules; then square
-   root, EXP, LN, LOG, SIN, COS, TAN, ATN with ASN/ACS derived, DMS/DEG, and
-   power. Prototyped in C against the oracle values and host doubles, then
-   in assembly against the same vectors in the emulator. Digit loops are
-   designed around DAA.
-4. Storage, tokenizer, evaluator, statements in assembly. Line insert and
-   delete in place, LIST as detokenization. Shunting-yard evaluator with the
-   machine's 8-entry data stack and 16-entry function stack and the
-   precedence table of manual page 27 (implicit multiplication, functions
-   without parentheses, right-to-left chains). Statements per manual section
-   8, error codes 1 to 6, GOSUB and FOR depth 4.
-5. Machine layer. Modes RUN/PRO/DEF/RESERVE, manual calculation, RUN, DEBUG,
-   CONT, LIST, NEW, MEM, STOP/BREAK state, line editing keys, keymap from the
-   Portal keyboard to PC-1211 keys, reserve programs, printer as CE-122.
-6. Loader and hardware. Serial or floppy loader in the 2 KB boot ROM, then
-   the corpus on the real Portal for a hand-checked subset.
+The work, the corpus and the code are split three ways, and the split is
+kept hard: a file belongs to one of the three.
+
+* **math/**: number representation, the four operations, display
+  conversion, and the mathematical functions. Its corpus is
+  math/Oracle_Math.md, its rules math/Numeric_Model.md and math/Functions.md,
+  its executable model math/numeric_model.py. Its code will be the numeric
+  core, with no knowledge of BASIC. Guiding principle: the original
+  designers chose what was easiest to code on a 4-bit digit-serial BCD CPU,
+  so when two rules fit the readings, the simpler one is right. This also
+  shows where an 8085 would fit badly.
+* **basic/**: the language. Expression parsing (precedence, implicit
+  multiplication, functions without parentheses), statements, PRINT and
+  USING layout, strings, program storage. Corpus basic/Oracle_Basic.md.
+* **machine/**: everything around the language. Power-on state, modes,
+  annunciators, error display, MEM and the memory map, LIST, keyboard,
+  printer, and on the Portal side the emulator, the HAL and the loader.
+  Corpus machine/Oracle_Machine.md.
+
+## Order of work
+
+1. **Math, representation and operations.** Done: math/numeric_model.py
+   reproduces all 96 section A readings (2026-11-16). Rules in
+   math/Numeric_Model.md, including one firmware accident in the alignment
+   of add and subtract that has to be copied.
+2. **Math, functions.** Section D of the math corpus, with guard-digit
+   lines that expose all 12 digits. Then identify the algorithms: candidates
+   are tested in Python against the 12-digit values before any assembly.
+   Cross-checks: the same points on the Sharp EL-5100, and the PC-1500 ROM
+   (available, disassembled) if the PC-1500 gives the same digits, since a
+   shared lineage would hand us the algorithms. Output: math/Functions.md
+   with the algorithm of each function, and the Python model extended.
+3. **Math in 8085.** The numeric core in assembly, tested in the emulator
+   against the Python model and the corpus. Needs the emulator and the
+   assembler, which are built at this point (machine/ side, but no PC-1211
+   behaviour involved yet).
+4. **Basic.** Tokenizer, evaluator, statements, storage, against
+   basic/Oracle_Basic.md.
+5. **Machine.** Modes, display, keyboard, LIST, MEM, printer as CE-122, the
+   loader and the boot ROM, against machine/Oracle_Machine.md and the real
+   Portal.
+
+## Where things stand (2026-11-16)
+
+* Math section A: complete, model agrees with every reading.
+* Math section D (functions): D01 to D10 read and decoded in
+  math/Functions.md; the trigonometric routine is accurate to about one
+  unit in the 12th digit and not exact. D11 onwards and B10 to B21 are
+  waiting for the machine. The method: two reserve keys hold the guard
+  string, each point costs two short entries (setup at the top of section
+  D in math/Oracle_Math.md). Variables hold only 10 digits, so nothing can
+  go through a variable or a program.
+* Next on the math side: finish D, then fit candidate algorithms (CORDIC,
+  series with digit-by-digit argument reduction, table-driven) to the
+  12-digit values in Python before writing any assembly; cross-check with
+  the EL-5100 and the PC-1500 ROM (math/Functions.md, Lineage).
+* Basic and machine corpora exist (basic/Oracle_Basic.md with B01 to B08
+  read, machine/Oracle_Machine.md) and wait their turn.
+* No emulator, assembler or 8085 code yet; that is step 3.
 
 ## What is kept from the C version
 
@@ -74,7 +114,7 @@ PC-1211 (docs/Oracle_Tests.md). The Portal printer plays the CE-122.
   It still builds and runs its tests from archive/c-interpreter. Nothing new
   depends on it.
 
-## Open hardware questions, parked until phase 6
+## Open hardware questions, parked until step 5
 
 * Serial: UART port numbers and baud clock.
 * Beep hardware on the Portal.
