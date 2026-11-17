@@ -106,8 +106,9 @@ kept hard: a file belongs to one of the three.
   USING, and of the functions so far the window toolkit, √, 10^x, EXP,
   LOG, LN, ^, SIN, COS, TAN, ATN, ASN and ACS with the angle modes,
   DEG, DMS, π, number input. The whole math corpus replays with every
-  numeric routine on the 8085, typed numbers included. Left in step 3:
-  speed.
+  numeric routine on the 8085, typed numbers included. Size 4941 bytes
+  (math/Core.md, Size); a sequence interpreter for the function glue is
+  kept in reserve.
   The corpus replays with all of these running on the 8085.
 
 ## What is kept from the C version

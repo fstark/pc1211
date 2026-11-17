@@ -120,7 +120,7 @@ FST:
         jmp     FROUND
 
 ; ---------------------------------------------------------------- scratch
-; CORE_RAM: 202 bytes of RAM within one page, set by the including file.
+; CORE_RAM: 205 bytes of RAM within one page, set by the including file.
 ; A window (Numbers.md section 11) is 7 bytes: two overflow digits, then
 ; the 12 digits of a mantissa.
 
@@ -177,6 +177,8 @@ FVZ             equ     CORE_RAM + 198  ; input: zeros after the point before th
 FVS             equ     CORE_RAM + 199  ; input: a significant digit was seen
 FVX             equ     CORE_RAM + 200  ; input: exponent, its last 2 digits
 FVN             equ     CORE_RAM + 201  ; input: exponent negative
+DIVP            equ     CORE_RAM + 202  ; PDIV, VEC: pointer to the divisor
+VGROW           equ     CORE_RAM + 204  ; VEC 1 (the divisor P grows), PDIV 0
 
 ; ---------------------------------------------------------------- digit helpers
 ; All take HL -> the most significant byte and keep HL. The ...n forms
@@ -693,15 +695,10 @@ FMUL:
         jz      zero_x                  ; X = 0
         lxi     d,S1
         call    copy_man7               ; S1 = X
-        lxi     h,S1
-        lxi     d,S2
+        lxi     h,S2
+        lxi     d,S1
         mvi     c,7
-fmul1:  mov     a,m
-        stax    d
-        inr     l
-        inr     e
-        dcr     c
-        jnz     fmul1
+        call    copy_n
         lxi     h,S2
         mvi     c,7
         call    nib_shln                ; S2 = 10 X
@@ -803,15 +800,10 @@ FDIV:
         inr     l
         lxi     d,S3
         call    copy_man7               ; S3 = Y
-        lxi     h,S3
-        lxi     d,S2
+        lxi     h,S2
+        lxi     d,S3
         mvi     c,7
-fdiv1:  mov     a,m
-        stax    d
-        inr     l
-        inr     e
-        dcr     c
-        jnz     fdiv1
+        call    copy_n
         lxi     h,S2
         mvi     c,7
         call    tens_compn              ; S2 = 10^14 - Y
@@ -1233,80 +1225,42 @@ FINT:
         jm      fint_small              ; e < 0
         cpi     11
         rnc                             ; e >= 11: already an integer (CY clear)
-        ; Clear the digits after digit e (0 = first); B collects them.
-        mov     c,a                     ; C = e
-        mvi     b,0
-        ora     a
-        rar                             ; A = byte holding digit e, CY = e odd
-        mov     d,a
-        adi     V_MAN
-        add     l
-        sui     V_EXP
-        mov     l,a                     ; HL -> byte of digit e
-        mov     a,c
-        rar                             ; CY = e odd
-        jc      fint1
-        mov     a,m                     ; e even: clear the low digit here
-        ani     0Fh
-        mov     b,a
-        mov     a,m
-        ani     0F0h
-        mov     m,a
-fint1:  mov     a,d
-        inr     l                       ; whole bytes after it
-        inr     a
-        cpi     6
-        jnc     fint3
-        mov     e,a
-fint2:  mov     a,m
-        ora     b
-        mov     b,a
-        mvi     m,0
-        inr     l
-        inr     e
-        mov     a,e
-        cpi     6
-        jc      fint2
-fint3:  mov     a,b
-        ora     a
-        rz                              ; nothing cleared: done
         lhld    XP
+        push    h
+        push    psw
+        xchg
+        lxi     h,DV
+        call    FMOV                    ; DV = X
+        pop     psw
+        mov     b,a
+        mvi     a,11
+        sub     b                       ; 11 - e digits after the units
+        push    psw
+        lxi     h,DV + V_MAN
+        call    shr_digits
+        pop     psw
+        lxi     h,DV + V_MAN
+        call    shl_digits              ; DV = X truncated
+        pop     h
+        push    h
+        inr     l
+        inr     l
+        xchg
+        lxi     h,DV + V_MAN
+        mvi     c,6
+        call    wcmpn
+        pop     h
+        rz                              ; no fraction: X stays (CY clear)
         mov     a,m
         ora     a
-        rp                              ; positive: truncation is the floor
-        ; Negative with a fraction: one unit more in magnitude, at digit e.
-        mov     a,d
-        adi     V_MAN
-        add     l
-        mov     l,a                     ; HL -> byte of digit e
-        mov     a,c
-        rar
-        mvi     a,10h                   ; e even: the high digit
-        jnc     fint4
-        mvi     a,01h                   ; e odd: the low digit
-fint4:  add     m
-        daa
-        mov     m,a
-        jnc     fint6
-fint5:  mov     a,d                     ; carry into the bytes above
-        ora     a
-        jz      fint7                   ; out of the top: 10^(e+1)
-        dcr     d
-        dcr     l
-        mov     a,m
-        adi     1                       ; the carry (ORA above cleared CY)
-        daa
-        mov     m,a
-        jc      fint5
-fint6:  ora     a
-        ret
-fint7:  lhld    XP                      ; mantissa 1000..., exponent + 1
-        inr     l
-        inr     m
-        inr     l
-        mvi     m,10h
-        ora     a
-        ret
+        jp      fint1
+        push    h                       ; negative: one more in magnitude
+        lxi     h,DV
+        lxi     d,ONE
+        call    FSUB
+        pop     h
+fint1:  lxi     d,DV
+        jmp     FMOV
 fint_small:
         ; |X| < 1: 0, or -1 for a negative number.
         lhld    XP
@@ -1688,6 +1642,29 @@ level:
         pop     b
         ret
 
+; WZ = the window at DE shifted right A digits (0..13). Uses all.
+wshr:
+        push    psw
+        lxi     h,WZ
+        mvi     c,7
+        call    copy_n
+        pop     psw
+        ora     a
+        rz
+        mvi     c,7
+        jmp     shr_digitsn
+
+; (HL) += WZ, or -= WZ, modulo 10^14.
+wz_add:
+        lxi     d,WZ
+        mvi     c,7
+        xra     a
+        jmp     bcd_addn
+wz_sub:
+        lxi     d,WZ
+        mvi     c,7
+        jmp     bcd_subn
+
 ; QBUF[WJ] = WQ.
 store_q:
         lda     WJ
@@ -1700,36 +1677,11 @@ store_q:
 
 ; q[0..12] (QBUF) = pseudo_divide(window at HL, k0 = A, tables B):
 ; at each level count how many times T(k) can be subtracted, then shift
-; the remainder left one digit. The remainder is used up.
+; the remainder left one digit. The remainder is used up. It is VEC's
+; loop with T(k) as the divisor and no growth.
 PDIV:
-        sta     K0
-        mov     a,b
-        sta     WMODE
-        shld    WR
-        xra     a
-        sta     WJ
-pdv1:   xra     a
-        sta     WQ
-        call    level
-        call    table_ptr               ; DE -> T(k)
-pdv2:   lhld    WR
-        call    wcmp
-        jc      pdv3                    ; remainder < T(k)
-        mvi     c,7
-        call    bcd_subn
-        lxi     h,WQ
-        inr     m
-        jmp     pdv2
-pdv3:   call    store_q
-        lda     WJ
-        cpi     12
-        rz
-        inr     a
-        sta     WJ
-        lhld    WR
-        mvi     c,7
-        call    nib_shln
-        jmp     pdv1
+        mvi     c,0
+        jmp     vec0
 
 ; WS = engine(window at HL, k0 = A, tables B): reference.engine, the
 ; loop under LOG (B = 0) and ATN (B = 1). The window is used up.
@@ -1742,11 +1694,17 @@ ENGINE:
 ; (logarithm) or by the remainder before the subtraction >> 2k
 ; (arctangent), while the level is live.
 VEC:
+        mvi     c,1
+vec0:   push    psw
+        mov     a,c
+        sta     VGROW
+        pop     psw
         sta     K0
         mov     a,b
         sta     WMODE
         shld    WR
         lxi     h,WP
+        shld    DIVP                    ; VEC divides by P
         mvi     c,7
         call    clear_n
         mvi     a,10h
@@ -1755,47 +1713,54 @@ VEC:
         sta     WJ
 vec1:   xra     a
         sta     WQ
-vec2:   lhld    WR
-        lxi     d,WP
-        call    wcmp
-        jc      vec5                    ; remainder < P
-        lda     WMODE                   ; WZ = P, or the remainder
+        lda     VGROW
         ora     a
-        lxi     d,WP
-        jz      vec3
-        lhld    WR
+        jnz     vec2
+        call    level                   ; PDIV divides by T(k)
+        call    table_ptr
         xchg
-vec3:   lxi     h,WZ
-        mvi     c,7
-        call    copy_n
+        shld    DIVP
+vec2:   lhld    DIVP
+        xchg
         lhld    WR
-        lxi     d,WP
-        mvi     c,7
-        call    bcd_subn                ; remainder -= P
-        lxi     h,WQ
-        inr     m
+        call    wcmp
+        jc      vec5                    ; remainder < divisor
+        lda     VGROW
+        ora     a
+        jz      vec3n                   ; PDIV: the divisor stays
         call    level
         call    live
-        jnc     vec2
-        mov     c,a                     ; shift: k, or 2k
-        lda     WMODE
+        push    psw                     ; CY: this level grows P
+        jnc     vec3
+        mov     c,a                     ; WZ = P >> k, or remainder >> 2k,
+        lda     WMODE                   ; taken before the subtraction
         ora     a
         mov     a,c
-        jz      vec4
+        lxi     d,WP
+        jz      vec2a
         add     a
-vec4:   cpi     14
-        jnc     vec2                    ; shifted out entirely
-        ora     a
-        jz      vec4a
-        lxi     h,WZ
-        mvi     c,7
-        call    shr_digitsn
-vec4a:  lxi     h,WP
-        lxi     d,WZ
-        mvi     c,7
-        xra     a
-        call    bcd_addn                ; P += WZ, modulo 10^14
+        lhld    WR
+        xchg
+vec2a:  call    wshr
+vec3:   call    vsub
+        pop     psw
+        jnc     vec2
+        lxi     h,WP
+        call    wz_add                  ; P += WZ
         jmp     vec2
+vec3n:  call    vsub
+        jmp     vec2
+
+; Remainder -= divisor, one more count.
+vsub:   lhld    DIVP
+        xchg
+        lhld    WR
+        mvi     c,7
+        call    bcd_subn
+        lxi     h,WQ
+        inr     m
+        ret
+
 vec5:   call    store_q
         lda     WJ
         cpi     12
@@ -1851,8 +1816,29 @@ mkdig:
         ; fall through
 
 ; Digit p (A, 0..13, counted from the right) of the window at HL |= B.
-; The digit is expected to be 0. Uses A, C, L.
+; The digit is expected to be 0. Uses A, L.
 setdig:
+        call    digpos
+        ora     m
+        mov     m,a
+        ret
+
+; Digit p (A) of the window at HL += B, the carry going up. Uses A, L.
+adddig:
+        call    digpos
+        add     m
+        daa
+adg1:   mov     m,a
+        rnc
+        dcr     l
+        mov     a,m
+        adi     1
+        daa
+        jmp     adg1
+
+; HL -> the byte of digit p (A) of the window at HL; A = B moved to that
+; digit's place.
+digpos:
         ora     a
         rar                             ; A = byte from the right, CY = high digit
         push    psw
@@ -1860,16 +1846,14 @@ setdig:
         inr     a
         adi     6
         add     l
-        mov     l,a                     ; HL -> that byte
+        mov     l,a
         pop     psw
         mov     a,b
-        jnc     sdg1
+        rnc
         rlc
         rlc
         rlc
         rlc
-sdg1:   ora     m
-        mov     m,a
         ret
 
 ; ---------------------------------------------------------------- square root
@@ -1921,15 +1905,10 @@ fsq3:   lxi     h,S1
         jc      fsq4                    ; r < odd
         mvi     c,7
         call    bcd_subn                ; r -= odd
-        lxi     h,T_MAN
+        lxi     h,S2
         lda     WJ
         mvi     b,2
-        call    mkdig
-        lxi     h,S2
-        lxi     d,T_MAN
-        mvi     c,7
-        xra     a
-        call    bcd_addn                ; odd += 2 * 10^p
+        call    adddig                  ; odd += 2 * 10^p
         lxi     h,WQ
         inr     m
         jmp     fsq3
@@ -1941,14 +1920,17 @@ fsq4:   lda     WQ
         lda     WJ
         ora     a
         jz      fsq5
-        dcr     a
-        lxi     h,T_MAN
-        mvi     b,9
-        call    mkdig
-        lxi     h,S2
-        lxi     d,T_MAN
+        lxi     h,S2                    ; odd = 2 z + 10^(p-1)
+        lxi     d,S3
         mvi     c,7
-        call    bcd_subn                ; odd = odd - 10^p + 10^(p-1)
+        call    copy_n
+        mvi     c,7
+        xra     a
+        call    bcd_addn
+        lda     WJ
+        dcr     a
+        mvi     b,1
+        call    setdig
         lxi     h,S1
         mvi     c,7
         call    nib_shln                ; r = shl(r)
@@ -1966,6 +1948,16 @@ fsq5:   lda     SQE
 ; The functions work on copies (N1..N5) and write X at the end: an error
 ; leaves X unchanged.
 
+
+; (HL) = 1 / (DE); HL and DE must be different numbers.
+frecip:
+        push    d
+        push    h
+        lxi     d,ONE
+        call    FMOV
+        pop     h
+        pop     d
+        jmp     FDIV
 
 ; A = the BCD byte A as binary (0..99). Uses B, C.
 bcd2bin:
@@ -2020,46 +2012,33 @@ F10X:
         jnz     tp1
         mvi     b,EXP_BIAS              ; 0: e = 0
 tp1:    mov     a,b
-        cpi     EXP_BIAS
-        jz      tp_e0
-        jc      tp_neg
-        cpi     EXP_BIAS + 1
-        jz      tp_e1
+        cpi     EXP_BIAS + 2
+        jc      tp_w
         lhld    FXP                     ; e >= 2
         shld    XP
         lda     FNEGF
         ora     a
         jm      zero_x
         jmp     err_ovf
-tp_e0:  lhld    FXP                     ; e = 0: w = shl(m), k0 = 0
-        inr     l
-        inr     l
-        lxi     d,S1
-        call    copy_man7
-        lxi     h,S1
-        mvi     c,7
-        call    nib_shln
-        xra     a
-        jmp     tp2
-tp_neg: mvi     a,EXP_BIAS - 1          ; e < 0: w = m, k0 = -e - 1
-        sub     b
-        push    psw
+tp_w:   push    b                       ; w = m
         lhld    FXP
         inr     l
         inr     l
         lxi     d,S1
         call    copy_man7
-        pop     psw
-        jmp     tp2
-tp_e1:  lhld    FXP                     ; e = 1: w = m * 100, k0 = 0
-        inr     l
-        inr     l
-        xchg
-        lxi     h,S1
-        mvi     c,6
-        call    copy_n
+        pop     b
+        mvi     a,EXP_BIAS - 1
+        sub     b
+        jnc     tp2                     ; e < 0: k0 = -e - 1
+        mov     b,a                     ; e >= 0: w = m * 10^(e+1), k0 = 0
+tp_sh:  lxi     h,S1
+        mvi     c,7
+        push    b
+        call    nib_shln
+        pop     b
+        inr     b
+        jnz     tp_sh
         xra     a
-        sta     S1 + 6
 tp2:    push    psw                     ; A = k0
         lda     S1                      ; integer part: the top two digits
         call    bcd2bin
@@ -2079,8 +2058,6 @@ tp2:    push    psw                     ; A = k0
 tp3:    call    level
         call    live
         jnc     tp5                     ; past the live levels: no growth
-        cpi     14
-        jnc     tp5                     ; P >> k is 0
         sta     WQ                      ; k
         lda     WJ
         adi     QBUF & 0FFh
@@ -2090,21 +2067,11 @@ tp3:    call    level
         ora     a
         jz      tp5
         sta     CNT
-tp4:    lxi     h,T_MAN
-        lxi     d,S2
-        mvi     c,7
-        call    copy_n
+tp4:    lxi     d,S2
         lda     WQ
-        ora     a
-        jz      tp4a
-        lxi     h,T_MAN
-        mvi     c,7
-        call    shr_digitsn
-tp4a:   lxi     h,S2
-        lxi     d,T_MAN
-        mvi     c,7
-        xra     a
-        call    bcd_addn                ; P += P >> k
+        call    wshr
+        lxi     h,S2
+        call    wz_add                  ; P += P >> k
         lxi     h,CNT
         dcr     m
         jnz     tp4
@@ -2136,11 +2103,8 @@ tp6:    lxi     h,S2
         lxi     h,N1
         call    FMOV
         lhld    FXP
-        lxi     d,ONE
-        call    FMOV
-        lhld    FXP
         lxi     d,N1
-        jmp     FDIV
+        jmp     frecip
 
 ; X = EXP X = 10^(X * 0.434294481903), the product truncated (MC45).
 FEXP:
@@ -2189,11 +2153,8 @@ flog0:  sta     NATF
         cpi     EXP_BIAS
         jnc     fl1
         lxi     h,N1                    ; X < 1: N4 = 1 / N4
-        lxi     d,ONE
-        call    FMOV
-        lxi     h,N1
         lxi     d,N4
-        call    FDIV
+        call    frecip
         lxi     h,N4
         lxi     d,N1
         call    FMOV
@@ -2439,11 +2400,8 @@ arc_t:  lda     N3 + V_MAN
         cpi     EXP_BIAS
         jc      arc3                    ; t < 1
         lxi     h,N2                    ; t >= 1: 90 - atan(1/t)
-        lxi     d,ONE
-        call    FMOV
-        lxi     h,N2
         lxi     d,N3
-        call    FDIV
+        call    frecip
         lxi     h,N2
         call    atan_num
         lxi     h,N5
@@ -2688,28 +2646,22 @@ tr10:   lda     WJ
 tr11:   lda     CNT
         ora     a
         jz      tr13
-        lxi     h,WZ                    ; Z = Y
+        call    level
+        call    live
+        push    psw                     ; CY: this level updates X
+        jnc     tr11a
+        add     a
         lxi     d,WS
-        mvi     c,7
-        call    copy_n
-        lxi     h,WS                    ; Y += X
+        call    wshr                    ; WZ = Y >> 2k, before Y changes
+tr11a:  lxi     h,WS                    ; Y += X
         lxi     d,WP
         mvi     c,7
         xra     a
         call    bcd_addn
-        call    level
-        call    live
+        pop     psw
         jnc     tr12
-        add     a                       ; 2k (k < 7)
-        ora     a
-        jz      tr11a
-        lxi     h,WZ
-        mvi     c,7
-        call    shr_digitsn
-tr11a:  lxi     h,WP                    ; X -= Z >> 2k
-        lxi     d,WZ
-        mvi     c,7
-        call    bcd_subn
+        lxi     h,WP
+        call    wz_sub                  ; X -= Z >> 2k
 tr12:   lxi     h,CNT
         dcr     m
         jmp     tr11
@@ -2755,11 +2707,8 @@ tr15:   lda     TRF
         ani     1
         jz      tr16
         lxi     h,N2
-        lxi     d,ONE
-        call    FMOV
-        lxi     h,N2
         lxi     d,N1
-        call    FDIV                    ; 1 / t
+        call    frecip                  ; 1 / t
         rc
         lxi     h,N1
         lxi     d,N2

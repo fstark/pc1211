@@ -82,7 +82,7 @@ CORE_RAM, an address the including file defines, within one page.
 | FMUL | X = X * Y, the exact product truncated to 12 digits; error 1 at exponent 100; below 1E-99, 0 |
 | FDIV | X = X / Y, the exact quotient truncated to 12 digits; divide by 0 is error 1 |
 | FCMP | A = 0, 1 or FFh for X = Y, X > Y, X < Y on all 12 digits, Z and S to match; neither changes. By the sign of X - Y, as the PC-1211 does: X - Y overflowing is error 1 (ME09) |
-| FINT | X = INT X, the floor on all 12 digits |
+| FINT | X = INT X, the floor on all 12 digits: truncated by shifting, then 1 subtracted (exactly, through FSUB) from a negative number with a fraction |
 | FSGN | X = SGN X: -1, 0 or 1 |
 | FTOI | HL = the number at DE as an index or line number: rounded to 10 digits, truncated; magnitudes above 9999 give +-10000, outside every range basic checks |
 | FUSING | Text at HL = the number at DE under a USING mask; basic passes B = # before the point, C = # after, A bit 0 = point, bit 1 = floating; error 6 if it does not fit, error 1 if the rounding overflows; text as FDISP |
@@ -142,7 +142,10 @@ work on windows:
 * TABLE is the PC-1500's constant table ($FBE9) as 20 windows, placed so
   it does not cross a page; `table_ptr` picks T(k) for the logarithm or
   arctangent levels, `live` says whether a level still grows P.
-* PDIV is pseudo_divide: the counts q[0..12] of the 13 levels.
+* PDIV is pseudo_divide: the counts q[0..12] of the 13 levels. It runs
+  VEC's loop with T(k) as the divisor and no growth.
+* `wshr` (WZ = a window >> k), `wz_add`, `wz_sub`: the shifted copy that
+  VEC, rotate and 10^x add or subtract.
 * ENGINE (VEC then QSUM) is the one loop under LOG and ATN
   (reference.engine): pseudo-division by a growing P, then the result
   summed from the table. Mode 0 uses the logarithm tables and grows P by
@@ -150,9 +153,9 @@ work on windows:
   >> 2k.
 
 FSQR is the first function on the toolkit: the remainder, the odd
-number and the root are three windows; `mkdig` builds v * 10^p and
-`setdig` places a root digit. Up to about 200000 T-states (100 ms),
-mostly rebuilding 2 * 10^p for every subtraction; not optimised.
+number and the root are three windows; `adddig` adds 2 into digit p of
+the odd number, `setdig` places a root digit, and between digits the odd
+number is rebuilt as 2 z + 10^(p-1). Up to about 127000 T-states.
 
 10^x, EXP, LOG, LN and ^ chain several operations; they work on copies
 in five 8-byte temporaries (N1..N5) and write X at the end, so an error
@@ -192,3 +195,14 @@ functions (√, ^, EXP, LN, LOG, SIN, COS, TAN, ASN, ACS, ATN, DEG, DMS,
 π) in each reading's angle mode, and every typed number converted by
 FVAL. Every reading matches. Only parsing the expressions is still
 Python.
+
+## Size
+
+4941 bytes of code and constants (the table and the number constants
+234 of them), 205 bytes of RAM scratch. About a third of the function
+code (from 10^x on) is glue, pointer loads and calls to the operations;
+a sequence interpreter would shrink it (about 400 bytes) and is kept in
+reserve. Choices so far favour size, then speed: FDIV keeps its
+complement-and-add-back loop because the 8080's decimal subtraction is
+about 50% slower per byte than an add, which made the compare-first
+version 27 bytes smaller but 27% slower.

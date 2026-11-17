@@ -2,6 +2,6 @@
 ; math/test_core.py loads it in the emulator and calls routines by name.
 
         cpu     8085undoc
-CORE_RAM        equ     0E000h          ; 202 bytes of scratch, within one page
+CORE_RAM        equ     0E000h          ; 205 bytes of scratch, within one page
         org     1000h
         include "core.asm"
