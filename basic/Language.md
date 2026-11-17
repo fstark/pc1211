@@ -33,7 +33,8 @@ observable; picked for the 8085). Open questions are in section 8.
   table CodeOld, file type 80H, shared with the later "old BASIC" pockets):
   space 11H, `"` 12H, `$` 18H, π 19H, √ 1AH, `,` `;` `:` 1BH-1DH,
   `( ) > < = + - * / ^` 30H-39H, digits 40H-49H, `.` 4AH, the exponent
-  marker 4BH, A-Z 51H-6AH. Keywords: TO STEP THEN 90H-92H, the functions
+  marker 4BH, A-Z 51H-6AH. 4CH `█` and 4EH `_` are the cursor, over a
+  character and at the end of the line (**oracle**, observed). Keywords: TO STEP THEN 90H-92H, the functions
   SIN-DMS A0H-ADH, the commands RUN-CLOAD B0H-B7H, GRAD PRINT INPUT RADIAN
   DEGREE CLEAR C0H-C5H, IF-RETURN D0H-DEH. **tape dumps**
 * A stored line is the line number (2 steps), the body, and an end marker
@@ -61,7 +62,9 @@ observable; picked for the 8085). Open questions are in section 8.
   share it. The order in reference.py (KEYWORDS) gives every abbreviation
   in the manual's table (pp.98-102): `D.` and `DE.` DEBUG, `DEG.` DEGREE,
   `IN.` INPUT, `CO.` CONT, `T.` THEN, `S.` STOP, `PA.` PAUSE. **manual**,
-  mechanism **PC-1500**
+  mechanism **PC-1500**. The abbreviation is resolved when the line is typed and stored as
+  the keyword's token: LIST shows `P.` as PRINT. **oracle**, observed;
+  **tape dumps** (no code for an abbreviation)
 * After REM the rest of the line is stored as typed.
 
 ## 3. Expressions
