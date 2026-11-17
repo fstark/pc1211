@@ -1,7 +1,8 @@
 # PC-1211 functions
 
-What the readings of Oracle_Math.md sections B, D and E say about the
-mathematical functions, and the model that reproduces them.
+What the readings of Oracle_Math.md sections B, D, E and F say about the
+mathematical functions, USING, comparison and number to integer, and the
+model that reproduces the functions.
 Facts carry the test that established them.
 
 ## Summary: the PC-1500 algorithms, with three PC-1211 differences
@@ -180,6 +181,27 @@ its log10 e cap and its discarded remainder are specific.
 | E14 | INT -0.5 | -1 | | floor |
 | E15 | INT (2/3*3) | 1 | | sees all 12 digits |
 | E16 | SGN 0, SGN -1E-99 | 0, -1 | | |
+
+## USING, comparison, number to integer (F01 to F08)
+
+What basic hands to math beyond the functions. Not in the model yet.
+
+* **USING formats the value rounded to 10 digits, then truncates** to the
+  format, fixed and floating alike: 2/3*3 gives `2.00` and `2.00E 00`
+  (F01, F03), 1.236 gives `1.23` and `1.23E 00`, the manual's 123.4567891
+  under `#######.###` gives `123.456` (F07).
+* **Fixed format: the first `#` is always kept for the sign**, so `##.##`
+  holds one integer digit: 1.5 and -1.5 fit, 10, 99.991 and -12.5 are
+  error 6 (F02, F08). The output is right-justified. 0.004 shows `0.00`.
+* **Floating format** `#.##^`: the sign does not take a `#`, -1E-99 shows
+  `-1.00E-99`; 9.999E99 shows `9.99E 99` (truncated, no overflow) (F03).
+* **Comparison uses all 12 digits**: `2/3*3<2` is true, `2/3*3=2` false
+  (F04).
+* **Number to integer rounds to 10 digits, then truncates**, as storing in
+  a memory does: A(2/3*3) is B, A(1.5) is A, A(2.9) is B (F05);
+  `GOTO 2/3*3*5` goes to line 10 (F06). A(0) and A(-1) are error 4.
+* **A FOR limit is stored with 10 digits**: `FOR I=1 TO 2/3*3` runs I = 1
+  and 2 (F04).
 
 ## How to read the corpus entries
 

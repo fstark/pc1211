@@ -1070,3 +1070,108 @@ keys: ( √1E99/1E49 [SHFT A] √1E99/1E49 [SHFT S] [ENTER]
 = 0.
 > SGN -1E-99
 = -1.
+
+---
+
+## F. USING, comparison, number to integer (P1)
+
+The last places where basic hands a number to math: formatting with USING,
+comparing, and turning a number into an integer (an index, a line number).
+Each depends on the 12-digit value: 2/3*3 is 1.99999999999, which the
+display rounds to 2. Every answer is on the display, no guard readings.
+The manual says USING truncates and that overflowing a format is error 6;
+it does not say whether it truncates the 12 digits or the 10 displayed.
+
+### F01 USING truncates which digits (1.99 the 12 digits / 2.00 rounded to 10 first)
+10 USING "##.##"
+20 PRINT 2/3*3
+30 PRINT 99.996
+40 PRINT 0.004
+RUN
+= 2.00
+= |       6................|
+= 0.00
+
+### F02 USING and the minus sign. Write all 24 columns between | |.
+10 USING "##.##"
+20 PRINT 1.5
+30 PRINT -1.5
+40 PRINT -12.5
+50 PRINT 100
+RUN
+= |                    1.50|
+= |                   -1.50|
+= |       6................|
+= |       6................|
+
+### F03 USING, floating format (1.99E 00 / 2.00E 00)
+10 USING "#.##^"
+20 PRINT 2/3*3
+30 PRINT -1E-99
+40 PRINT 9.999E99
+RUN
+=  2.00E 00
+= -1.00E-99
+=  9.99E 99
+
+### F04 Comparison sees 12 digits (LESS / EQUAL), and a FOR limit (1. only / 1. and 2.)
+10 IF 2/3*3=2 PRINT "EQUAL"
+20 IF 2/3*3<2 PRINT "LESS"
+30 FOR I=1 TO 2/3*3:PRINT I:NEXT I
+40 PRINT "END"
+RUN
+(write every displayed line, one per = ; add lines if needed)
+= LESS
+= 1.
+= 2.
+= END
+
+### F05 Index from a number (5. truncated / 6. rounded), then the edges
+(RUN mode does not accept `:`, so one assignment per line)
+> A=5
+> B=6
+> C=7
+> A(2/3*3)
+= 6.
+> A(1.5)
+= 5.
+> A(2.9)
+= 6.
+> A(0)
+= |       4................|
+> A(-1)
+= |       4................|
+
+### F06 Line number from a number (9 truncated / 10 rounded)
+5 GOTO 2/3*3*5
+9 PRINT 9:END
+10 PRINT 10:END
+RUN
+= 10.
+
+### F07 USING rounds or truncates (1.23 truncated / 1.24 rounded; the manual says 123.456 for line 60)
+F01 (99.996 is error 6 under ##.##) says fixed formats round, F03 (9.999E99
+shows 9.99E 99) says the floating format truncates.
+10 USING "##.##"
+20 PRINT 1.236
+30 USING "#.##^"
+40 PRINT 1.236
+50 USING "#######.###"
+60 PRINT 123.4567891
+RUN
+= 1.23
+= 1.23E 00
+= 123.456
+
+### F08 Overflow under ##.## (rounded at the format: 99.99, 99.99, error 6 / one # kept for the sign: error 6 from 10 up)
+F01 line 30 (99.996, error 6, confirmed) against F07 (digits truncated). After
+an error, type `GOTO` and the next line number.
+10 USING "##.##":PRINT 99.991
+20 USING "##.##":PRINT 99.994
+30 USING "##.##":PRINT 99.995
+40 USING "##.##":PRINT 10
+RUN
+= |       6................|
+= |       6................|
+= |       6................|
+= |       6................|

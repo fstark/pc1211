@@ -101,8 +101,8 @@ kept hard: a file belongs to one of the three.
   variables hold only 10 digits, so nothing can go through a variable.
 * Math section E (angle modes, π, DMS and DEG, √ edges, INT and SGN) is
   read and matches the model; DEG goes through the add bug too (E10). The
-  math corpus is complete; a section F (USING formatting, 12-digit
-  comparison, number to integer) may follow.
+  functions are complete. Section F (USING formatting, 12-digit
+  comparison, number to integer) is the last math section to read.
 * Basic and machine corpora exist (basic/Oracle_Basic.md with B01 to B08
   read, machine/Oracle_Machine.md) and wait their turn.
 * No emulator, assembler or 8085 code yet; that is step 3.

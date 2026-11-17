@@ -239,22 +239,11 @@ RUN
 = |                        |
 = |                        |
 
-### E03 USING (P1 for the formatter)
+### E03 USING stays in effect until the next USING (the formatter itself is math section F)
 10 USING "###.##":PRINT 1/3
-20 PRINT 1234.5
+20 PRINT 2.5
+30 USING:PRINT 1/3
 RUN
-=
-=
-
-### E04 USING
-10 USING "####.#":PRINT -3.14159
-20 PRINT 0.05
-30 PRINT 99.96
-40 USING "##.###^":PRINT 1/3
-50 USING:PRINT 1/3
-RUN
-=
-=
 =
 =
 =
