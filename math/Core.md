@@ -53,7 +53,7 @@ of them by working a byte, two digits, at a time.
 No value crosses a 256-byte boundary. Routines step through a value with
 INR L / DCR L and INR E / DCR E (4 T-states) instead of INX / DCX (6).
 Memories are 8-byte aligned, so they qualify; the data stack and the
-core's scratch registers are placed to. The core's scratch is 128 bytes at
+core's scratch registers are placed to. The core's scratch is 192 bytes at
 CORE_RAM, an address the including file defines, within one page.
 
 ## Calling convention
@@ -84,6 +84,10 @@ CORE_RAM, an address the including file defines, within one page.
 | FTOI | HL = the number at DE as an index or line number: rounded to 10 digits, truncated; magnitudes above 9999 give +-10000, outside every range basic checks |
 | FUSING | Text at HL = the number at DE under a USING mask; basic passes B = # before the point, C = # after, A bit 0 = point, bit 1 = floating; error 6 if it does not fit, error 1 if the rounding overflows; text as FDISP |
 | FSQR | X = square root of X, the exact root truncated; negative is error 1, X unchanged |
+| F10X | X = 10^X; \|X\| >= 100 gives 0 (negative) or error 1 |
+| FEXP | X = EXP X = 10^(X * 0.434294481903) |
+| FLOG, FLN | X = LOG X, LN X; zero or negative is error 1 |
+| FPWR | X = X ^ Y with the PC-1211's checks: 0 ^ Y = 0, negative base error 1, X ^ 0 = 1 |
 | FDISP | Text at HL = the number at DE as the display shows it; ASCII, 0-terminated, at most 16 characters, length in B; error 1 if the rounding overflows (MA98); the number is not changed |
 
 Inside the core, mantissas are worked on in **windows**: 7-byte scratch
@@ -141,6 +145,14 @@ FSQR is the first function on the toolkit: the remainder, the odd
 number and the root are three windows; `mkdig` builds v * 10^p and
 `setdig` places a root digit. Up to about 200000 T-states (100 ms),
 mostly rebuilding 2 * 10^p for every subtraction; not optimised.
+
+10^x, EXP, LOG, LN and ^ chain several operations; they work on copies
+in five 8-byte temporaries (N1..N5) and write X at the end, so an error
+leaves X unchanged. 10^x is PDIV on the logarithm tables followed by the
+pseudo-multiplication P += P >> k; LOG is ENGINE on the logarithm tables
+with the exponent added as an exact integer, first operand of the public
+add (the add bug decides the order). Not optimised: ^ takes up to about
+570000 T-states (285 ms), LOG about 310000, EXP about 270000.
 
 Each is tested against the reference on its own (random windows, every
 k0 from 0 to 20 and a few far levels). Not optimised: ENGINE takes up to

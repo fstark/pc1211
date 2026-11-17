@@ -120,7 +120,7 @@ FST:
         jmp     FROUND
 
 ; ---------------------------------------------------------------- scratch
-; CORE_RAM: 128 bytes of RAM within one page, set by the including file.
+; CORE_RAM: 192 bytes of RAM within one page, set by the including file.
 ; A window (Numbers.md section 11) is 7 bytes: two overflow digits, then
 ; the 12 digits of a mantissa.
 
@@ -149,6 +149,19 @@ QBUF            equ     CORE_RAM + 88   ; 13 bytes: the counts q[0..12]
 WP              equ     CORE_RAM + 104  ; window: P (engine)
 WZ              equ     CORE_RAM + 112  ; window: the amount P grows by
 WS              equ     CORE_RAM + 120  ; window: the engine's sum
+N1              equ     CORE_RAM + 128  ; numbers: temporaries of the functions
+N2              equ     CORE_RAM + 136
+N3              equ     CORE_RAM + 144
+N4              equ     CORE_RAM + 152
+N5              equ     CORE_RAM + 160
+FXP             equ     CORE_RAM + 176  ; functions: pointer to X
+PX              equ     CORE_RAM + 178  ; EXP and ^: pointer to X
+PY              equ     CORE_RAM + 180  ; ^: pointer to Y
+LE              equ     CORE_RAM + 182  ; LOG: the exponent, added at the end
+INV             equ     CORE_RAM + 183  ; LOG: x < 1 went through 1/x
+NATF            equ     CORE_RAM + 184  ; LOG: 1 for LN
+IPART           equ     CORE_RAM + 185  ; 10^x: the integer part
+FNEGF           equ     CORE_RAM + 186  ; 10^x: the sign of x
 
 ; ---------------------------------------------------------------- digit helpers
 ; All take HL -> the most significant byte and keep HL. The ...n forms
@@ -1779,6 +1792,374 @@ fsq5:   lda     SQE
         mvi     b,0
         lxi     h,S3
         jmp     NORM
+
+; ---------------------------------------------------------------- 10^x, EXP, LOG, LN, ^
+; The functions work on copies (N1..N5) and write X at the end: an error
+; leaves X unchanged.
+
+ONE:    db      00h, EXP_BIAS, 10h, 00h, 00h, 00h, 00h, 00h
+LOG10E: db      00h, EXP_BIAS - 1, 43h, 42h, 94h, 48h, 19h, 03h   ; $FC60
+
+; A = the BCD byte A as binary (0..99). Uses B, C.
+bcd2bin:
+        mov     b,a
+        ani     0F0h
+        rrc
+        rrc
+        rrc
+        rrc
+        mov     c,a                     ; tens
+        add     a
+        add     a
+        add     c
+        add     a                       ; tens * 10
+        mov     c,a
+        mov     a,b
+        ani     0Fh
+        add     c
+        ret
+
+; A = the binary A (0..99) as a BCD byte. Uses B, C.
+bin2bcd:
+        mvi     b,0
+b2b1:   sui     10
+        jc      b2b2
+        inr     b
+        jmp     b2b1
+b2b2:   adi     10
+        mov     c,a
+        mov     a,b
+        rlc
+        rlc
+        rlc
+        rlc
+        ora     c
+        ret
+
+; X = 10^X (Functions.md, reference.ten_power; $F1D4). The integer part
+; becomes the exponent; the fraction goes through PDIV on the logarithm
+; tables, then P = 10^12 grows by P >> k for each count (pseudo-
+; multiplication, truncating). Negative X: the reciprocal of the result.
+; |X| >= 100: 0 for negative X, error 1 for positive (X unchanged).
+F10X:
+        shld    FXP
+        mov     a,m
+        sta     FNEGF
+        inr     l
+        mov     b,m                     ; B = biased exponent
+        inr     l
+        mov     a,m
+        ora     a
+        jnz     tp1
+        mvi     b,EXP_BIAS              ; 0: e = 0
+tp1:    mov     a,b
+        cpi     EXP_BIAS
+        jz      tp_e0
+        jc      tp_neg
+        cpi     EXP_BIAS + 1
+        jz      tp_e1
+        lhld    FXP                     ; e >= 2
+        shld    XP
+        lda     FNEGF
+        ora     a
+        jm      zero_x
+        jmp     err_ovf
+tp_e0:  lhld    FXP                     ; e = 0: w = shl(m), k0 = 0
+        inr     l
+        inr     l
+        lxi     d,S1
+        call    copy_man7
+        lxi     h,S1
+        mvi     c,7
+        call    nib_shln
+        xra     a
+        jmp     tp2
+tp_neg: mvi     a,EXP_BIAS - 1          ; e < 0: w = m, k0 = -e - 1
+        sub     b
+        push    psw
+        lhld    FXP
+        inr     l
+        inr     l
+        lxi     d,S1
+        call    copy_man7
+        pop     psw
+        jmp     tp2
+tp_e1:  lhld    FXP                     ; e = 1: w = m * 100, k0 = 0
+        inr     l
+        inr     l
+        xchg
+        lxi     h,S1
+        mvi     c,6
+        call    copy_n
+        xra     a
+        sta     S1 + 6
+tp2:    push    psw                     ; A = k0
+        lda     S1                      ; integer part: the top two digits
+        call    bcd2bin
+        sta     IPART
+        xra     a
+        sta     S1
+        pop     psw
+        lxi     h,S1
+        mvi     b,0
+        call    PDIV
+        lxi     h,S2
+        mvi     a,12
+        mvi     b,1
+        call    mkdig                   ; P = 10^12
+        mvi     a,12
+        sta     WJ
+tp3:    call    level
+        call    live
+        jnc     tp5                     ; past the live levels: no growth
+        cpi     14
+        jnc     tp5                     ; P >> k is 0
+        sta     WQ                      ; k
+        lda     WJ
+        adi     QBUF & 0FFh
+        mov     l,a
+        mvi     h,QBUF >> 8
+        mov     a,m
+        ora     a
+        jz      tp5
+        sta     CNT
+tp4:    lxi     h,T_MAN
+        lxi     d,S2
+        mvi     c,7
+        call    copy_n
+        lda     WQ
+        ora     a
+        jz      tp4a
+        lxi     h,T_MAN
+        mvi     c,7
+        call    shr_digitsn
+tp4a:   lxi     h,S2
+        lxi     d,T_MAN
+        mvi     c,7
+        xra     a
+        call    bcd_addn                ; P += P >> k
+        lxi     h,CNT
+        dcr     m
+        jnz     tp4
+tp5:    lda     WJ
+        ora     a
+        jz      tp6
+        dcr     a
+        sta     WJ
+        jmp     tp3
+tp6:    lxi     h,S2
+        mvi     b,0
+        mvi     c,7
+        call    nib_shrn                ; shr(P)
+        lhld    FXP
+        shld    XP
+        lda     IPART
+        adi     EXP_BIAS
+        mov     e,a
+        mvi     d,0
+        mvi     b,0
+        lxi     h,S2
+        call    NORM
+        rc
+        lda     FNEGF
+        ora     a
+        rp                              ; CY clear
+        lhld    FXP                     ; negative X: X = 1 / X
+        xchg
+        lxi     h,N1
+        call    FMOV
+        lhld    FXP
+        lxi     d,ONE
+        call    FMOV
+        lhld    FXP
+        lxi     d,N1
+        jmp     FDIV
+
+; X = EXP X = 10^(X * 0.434294481903), the product truncated (MC45).
+FEXP:
+        shld    PX
+        xchg
+        lxi     h,N5
+        call    FMOV
+        lxi     h,N5
+        lxi     d,LOG10E
+        call    FMUL
+        rc
+        lxi     h,N5
+        call    F10X
+        rc
+        lhld    PX
+        lxi     d,N5
+        jmp     FMOV
+
+; X = LOG X, or LN X (Functions.md, reference.log_; $F165, $F161). Zero
+; or negative: error 1. X < 1 goes through 1/X and is negated. For
+; X = m * 10^E: LOG X = E + log10 m, E added as an exact integer through
+; the public add (LOG 1E99 = 99); log10 m from ENGINE on the logarithm
+; tables with f = m - 1. LN = LOG / log10 e.
+FLN:
+        mvi     a,1
+        jmp     flog0
+FLOG:
+        xra     a
+flog0:  sta     NATF
+        shld    FXP
+        mov     a,m
+        ora     a
+        jm      err_ovf                 ; negative
+        inr     l
+        inr     l
+        mov     a,m
+        ora     a
+        jz      err_ovf                 ; zero
+        lhld    FXP
+        xchg
+        lxi     h,N4
+        call    FMOV                    ; N4 = X
+        xra     a
+        sta     INV
+        lda     N4 + V_EXP
+        cpi     EXP_BIAS
+        jnc     fl1
+        lxi     h,N1                    ; X < 1: N4 = 1 / N4
+        lxi     d,ONE
+        call    FMOV
+        lxi     h,N1
+        lxi     d,N4
+        call    FDIV
+        lxi     h,N4
+        lxi     d,N1
+        call    FMOV
+        mvi     a,1
+        sta     INV
+fl1:    lda     N4 + V_EXP
+        sui     EXP_BIAS
+        sta     LE                      ; E
+        lxi     h,N4 + V_MAN
+        lxi     d,S1
+        call    copy_man7
+        lda     S1 + 1
+        sui     10h
+        sta     S1 + 1                  ; m - 10^11
+        lxi     h,N2
+        shld    XP
+        lxi     h,S1
+        mvi     b,0
+        lxi     d,EXP_BIAS
+        call    NORM                    ; N2 = f = normalize(+, 0, m - 1)
+        lda     N2 + V_MAN
+        ora     a
+        jz      fl2                     ; f = 0: log10 m = 0
+        lda     N2 + V_EXP
+        mov     b,a
+        mvi     a,EXP_BIAS
+        sub     b                       ; k0 = -exponent(f)
+        push    psw
+        lxi     h,N2 + V_MAN
+        lxi     d,S1
+        call    copy_man7
+        pop     psw
+        push    psw
+        lxi     h,S1
+        mvi     b,0
+        call    ENGINE                  ; WS
+        pop     psw
+        mov     b,a
+        mvi     a,EXP_BIAS - 1
+        sub     b
+        mov     e,a
+        mvi     d,0                     ; exponent -k0 - 1
+        lxi     h,N3
+        shld    XP
+        mvi     b,0
+        lxi     h,WS
+        call    NORM                    ; N3 = log10 m
+        jmp     fl3
+fl2:    lxi     h,N3
+        mvi     c,V_SIZE
+        call    clear_n
+fl3:    lxi     h,N4                    ; N4 = from_int(E)
+        mvi     c,V_SIZE
+        call    clear_n
+        lda     LE
+        ora     a
+        jz      fl4
+        call    bin2bcd
+        cpi     10h
+        jnc     fl3a
+        rlc
+        rlc
+        rlc
+        rlc
+        sta     N4 + V_MAN
+        mvi     a,EXP_BIAS
+        sta     N4 + V_EXP
+        jmp     fl4
+fl3a:   sta     N4 + V_MAN
+        mvi     a,EXP_BIAS + 1
+        sta     N4 + V_EXP
+fl4:    lxi     h,N4
+        lxi     d,N3
+        call    FADD                    ; E + log10 m, E first
+        lda     INV
+        ora     a
+        jz      fl5
+        lxi     h,N4
+        call    FNEG
+fl5:    lda     NATF
+        ora     a
+        jz      fl6
+        lxi     h,N4
+        lxi     d,LOG10E
+        call    FDIV
+fl6:    lhld    FXP
+        lxi     d,N4
+        jmp     FMOV
+
+; X = X ^ Y (Functions.md, reference.power; $F89C) with the PC-1211's
+; checks: a zero base gives 0 whatever Y (MB03, MB04, MB16), a negative
+; base is error 1 (MB01, MB02), Y = 0 gives 1; otherwise 10^(LOG X * Y).
+FPWR:
+        shld    PX
+        xchg
+        shld    PY
+        lhld    PX
+        inr     l
+        inr     l
+        mov     a,m
+        ora     a
+        rz                              ; 0 ^ Y = 0 (CY clear)
+        lhld    PX
+        mov     a,m
+        ora     a
+        jm      err_ovf                 ; negative base
+        lhld    PY
+        inr     l
+        inr     l
+        mov     a,m
+        ora     a
+        jnz     pw1
+        lhld    PX                      ; X ^ 0 = 1
+        lxi     d,ONE
+        jmp     FMOV
+pw1:    lhld    PX
+        xchg
+        lxi     h,N5
+        call    FMOV
+        lxi     h,N5
+        call    FLOG
+        rc
+        lhld    PY
+        xchg
+        lxi     h,N5
+        call    FMUL
+        rc
+        lxi     h,N5
+        call    F10X
+        rc
+        lhld    PX
+        lxi     d,N5
+        jmp     FMOV
 
 ; The constant table (AUX_CONST, $FBE9; Functions.md, Constants), as
 ; windows: log10(1+10^-k) * 10^k for k = 0..11, log10 e, then

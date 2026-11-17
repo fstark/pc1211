@@ -581,7 +581,56 @@ class Toolkit(CoreTest):
         print("\n  ENGINE slowest: %d T-states" % slowest)
 
 
+def function_inputs(seed, n, lo=-99, hi=99):
+    """Numbers with exponents in lo..hi, mantissas random, near 1 and near
+    10, both signs, plus zero."""
+    rnd = random.Random(seed)
+    xs = [ref.ZERO]
+    for _ in range(n):
+        m = rnd.choice([rnd.randrange(10 ** 11, 10 ** 12), 10 ** 11 + rnd.randrange(10 ** rnd.randint(0, 6)),
+                        10 ** 12 - 1 - rnd.randrange(10 ** rnd.randint(0, 6))])
+        xs.append((rnd.random() < 0.5, rnd.randint(lo, hi), m))
+    return xs
+
+
 class Functions(CoreTest):
+    def test_f10x(self):
+        xs = function_inputs(71, 1500, -99, 2) + [ref.literal(v) for v in
+              ("99.9999999", "100", "99", "0.5", "2.5", "1")]
+        xs += [ref.neg(x) for x in xs[-6:]]
+        t, args = self.check("F10X", ref.ten_power, xs, keep_on_error=True)
+        print("\n  F10X slowest: %d T-states (%s)" % (t, show(args[0])))
+
+    def test_fexp(self):
+        xs = function_inputs(72, 800, -99, 2) + [ref.literal(v) for v in
+              ("230", "231", "1", "10", "0.001", "0.5")]
+        xs += [ref.neg(x) for x in xs[-6:]]
+        t, args = self.check("FEXP", ref.exp_, xs, keep_on_error=True)
+        print("\n  FEXP slowest: %d T-states (%s)" % (t, show(args[0])))
+
+    def test_flog_fln(self):
+        xs = function_inputs(73, 800) + [ref.literal(v) for v in
+              ("1", "2", "10", "1000", "1E99", "1E-99", "1.000000001", "0.999999999", "1.5")]
+        xs += [ref.neg(ref.ONE)]
+        t, args = self.check("FLOG", lambda x: ref.log_(x, False), xs, keep_on_error=True)
+        print("\n  FLOG slowest: %d T-states (%s)" % (t, show(args[0])))
+        self.check("FLN", lambda x: ref.log_(x, True), xs, keep_on_error=True)
+
+    def test_fpwr(self):
+        rnd = random.Random(74)
+        pairs = []
+        for _ in range(500):
+            x = (False, rnd.randint(-5, 5), rnd.randrange(10 ** 11, 10 ** 12))
+            y = (rnd.random() < 0.5, rnd.randint(-3, 1), rnd.randrange(10 ** 11, 10 ** 12))
+            pairs.append((x, y))
+        lit = ref.literal
+        pairs += [(lit("2"), lit("10")), (lit("1.1"), lit("100")), (lit("10"), lit("2.5")),
+                  (lit("4"), lit("2")), (lit("3"), lit("16")), (lit("2"), lit("0.5")),
+                  (ref.ZERO, ref.ZERO), (ref.ZERO, ref.neg(ref.ONE)), (ref.neg(lit("2")), lit("2")),
+                  (lit("7"), ref.ZERO), (lit("10"), lit("100")), (lit("10"), ref.neg(lit("99")))]
+        t, args = self.check("FPWR", ref.power, pairs, binary=True, keep_on_error=True)
+        print("\n  FPWR slowest: %d T-states (%s)" % (t, ", ".join(map(show, args))))
+
     def test_fsqr(self):
         xs = operands(3000, seed=61) + [ref.from_int(k) for k in (2, 3, 4, 10, 99, 100)]
         xs += [ref.literal("1E99"), ref.literal("1E-99"), (False, 99, 999999999999),
@@ -692,7 +741,8 @@ class Corpus(CoreTest):
               "round10": "FROUND", "neg": "FNEG", "absv": "FABS",
               "display": "FDISP", "int_": "FINT", "sgn": "FSGN",
               "compare": "FCMP", "to_int": "FTOI", "using": "FUSING",
-              "sqr": "FSQR"}
+              "sqr": "FSQR", "ten_power": "F10X", "exp_": "FEXP",
+              "log_": "FLOG", "power": "FPWR"}
 
     def test_replay(self):
         import contextlib
@@ -713,7 +763,10 @@ class Corpus(CoreTest):
                     if isinstance(got, ref.Err):
                         raise got
                     return got
-                got, _, _ = self.core.call(name, x, y)
+                routine = name
+                if name == "FLOG":              # log_(x, natural)
+                    routine, y = ("FLN" if y else "FLOG"), None
+                got, _, _ = self.core.call(routine, x, y)
                 if isinstance(got, ref.Err):
                     raise got
                 return got
