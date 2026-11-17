@@ -710,6 +710,53 @@ class Functions(CoreTest):
         print("\n  FSQR slowest: %d T-states (%s)" % (t, show(args[0])))
 
 
+def literal_texts(n, seed):
+    """Typed numbers: integers, fractions, leading and trailing zeros,
+    more than 10 digits, exponents of 1 to 4 digits with and without a
+    sign, the manual's examples."""
+    rnd = random.Random(seed)
+    digits = lambda k: "".join(rnd.choice("0123456789") for _ in range(k))
+    out = ["0", "0.", ".5", "5.", "0.000", "0E5", "3E123", "4E-3210", "0.00001234567E24",
+           "1234567890.5", "1.23456789012", "12345678901", "9.999999999E99", "1E100",
+           "10E99", "1E-99", "0.1E-99", "99999999999E-110", "000123", "1E+5"]
+    for _ in range(n):
+        ip = rnd.choice(["", "0", digits(rnd.randint(1, 3)), digits(rnd.randint(4, 14)), "000" + digits(2)])
+        fp = rnd.choice([None, "", digits(rnd.randint(1, 4)), "0000" + digits(rnd.randint(1, 8)),
+                         digits(rnd.randint(9, 15))])
+        txt = ip + ("." + fp if fp is not None else "")
+        if not any(ch.isdigit() for ch in txt):
+            txt += "7"
+        if rnd.random() < 0.5:
+            txt += "E" + rnd.choice(["", "-", "+"]) + digits(rnd.randint(1, 4))
+        out.append(txt)
+    return out
+
+
+class Input(CoreTest):
+    def test_fval(self):
+        cpu, bad = self.core.cpu, []
+        xa = X_PAGE_END - 8
+        for txt in literal_texts(4000, seed=81):
+            want = expected(ref.literal, txt)
+            old = (False, 0, 500000000000)
+            cpu.load(xa, Val.encode(old))
+            cpu.load(TEXT_ADDR, txt.encode("ascii") + b":X")
+            cpu.hl, cpu.de, cpu.sp = xa, TEXT_ADDR, STACK
+            cpu.call(self.core.img.sym["FVAL"], max_cycles=10 ** 7)
+            if cpu.flag(F_CY):
+                got = ref.Err(cpu.a)
+                if cpu.read(xa, 8) != Val.encode(old):
+                    bad.append("%r: X changed on error" % txt)
+            else:
+                got = Val.decode(cpu.read(xa, 8))
+            if cpu.de != TEXT_ADDR + len(txt):
+                bad.append("%r: DE stopped at +%d" % (txt, cpu.de - TEXT_ADDR))
+            if not same(got, want):
+                bad.append("%r: got %s, want %s" % (txt, show(got), show(want)))
+        if bad:
+            self.fail("FVAL: %d wrong\n  %s" % (len(bad), "\n  ".join(bad[:10])))
+
+
 def mask_text(ip, nd, point, flt):
     return "#" * ip + ("." if point else "") + "#" * nd + ("^" if flt else "")
 
@@ -773,6 +820,15 @@ def same_text(a, b):
 
 
 class Corpus(CoreTest):
+    def value(self, txt):
+        cpu = self.core.cpu
+        cpu.load(TEXT_ADDR, txt.upper().encode("ascii") + b"\0")
+        cpu.hl, cpu.de, cpu.sp = X_PAGE_END - 8, TEXT_ADDR, STACK
+        cpu.call(self.core.img.sym["FVAL"], max_cycles=10 ** 7)
+        if cpu.flag(F_CY):
+            raise ref.Err(cpu.a)
+        return Val.decode(cpu.read(X_PAGE_END - 8, 8))
+
     def compare(self, x, y):
         cpu = self.core.cpu
         cpu.load(X_PAGE_END - 8, Val.encode(x))
@@ -813,7 +869,7 @@ class Corpus(CoreTest):
               "display": "FDISP", "int_": "FINT", "sgn": "FSGN",
               "compare": "FCMP", "to_int": "FTOI", "using": "FUSING",
               "sqr": "FSQR", "ten_power": "F10X", "exp_": "FEXP",
-              "log_": "FLOG", "power": "FPWR"}
+              "log_": "FLOG", "power": "FPWR", "literal": "FVAL"}
     ANGLE = {"SIN": "FSIN", "COS": "FCOS", "TAN": "FTAN",
              "ASN": "FASN", "ACS": "FACS", "ATN": "FATN",
              "DEG": "FDEG", "DMS": "FDMS"}
@@ -832,6 +888,8 @@ class Corpus(CoreTest):
                     return self.compare(x, y)
                 if name == "FTOI":
                     return self.to_int(x)
+                if name == "FVAL":
+                    return self.value(x)
                 if name == "FUSING":
                     got, _ = Using.run_using(self, x, y)
                     if isinstance(got, ref.Err):

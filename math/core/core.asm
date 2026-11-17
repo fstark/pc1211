@@ -120,7 +120,7 @@ FST:
         jmp     FROUND
 
 ; ---------------------------------------------------------------- scratch
-; CORE_RAM: 196 bytes of RAM within one page, set by the including file.
+; CORE_RAM: 202 bytes of RAM within one page, set by the including file.
 ; A window (Numbers.md section 11) is 7 bytes: two overflow digits, then
 ; the 12 digits of a mantissa.
 
@@ -171,6 +171,12 @@ TSGN            equ     CORE_RAM + 192  ; SIN, TAN: the sign of the angle
 OCT             equ     CORE_RAM + 193  ; trig: octant byte (reference.trig)
 TE              equ     CORE_RAM + 194  ; trig: exponent counter, then th's
 TQ              equ     CORE_RAM + 195  ; trig: quadrant count
+FVK             equ     CORE_RAM + 196  ; input: digits kept (up to 10)
+FVI             equ     CORE_RAM + 197  ; input: significant digits before the point
+FVZ             equ     CORE_RAM + 198  ; input: zeros after the point before the first digit
+FVS             equ     CORE_RAM + 199  ; input: a significant digit was seen
+FVX             equ     CORE_RAM + 200  ; input: exponent, its last 2 digits
+FVN             equ     CORE_RAM + 201  ; input: exponent negative
 
 ; ---------------------------------------------------------------- digit helpers
 ; All take HL -> the most significant byte and keep HL. The ...n forms
@@ -850,6 +856,159 @@ fdiv3:  lxi     d,S3
         call    fmd_sign
         lxi     h,ACC
         jmp     NORM
+
+; ---------------------------------------------------------------- input
+; X (HL) = the number typed at DE (Numbers.md section 3, reference.literal):
+; digits, an optional point and digits, then optionally E, a sign and
+; exponent digits (ASCII, the EXP key as 'E'). The upper 10 significant
+; digits are kept, the rest dropped, the weight of the whole input
+; retained; of the exponent only the last 2 digits count (manual p.13).
+; No sign in front: a minus is an operator. On return DE points just
+; past the number. Exponent 100 or more: error 1 (X unchanged); -100 or
+; less: 0.
+FVAL:
+        shld    XP
+        push    d
+        lxi     h,S1
+        mvi     c,7
+        call    clear_n                 ; the kept digits
+        xra     a
+        sta     FVK
+        sta     FVI
+        sta     FVZ
+        sta     FVS
+        sta     FVX
+        sta     FVN
+        pop     d
+fv_int: ldax    d                       ; digits before the point
+        sui     '0'
+        cpi     10
+        jnc     fv_pt
+        mov     b,a
+        inx     d
+        lda     FVS
+        ora     a
+        jnz     fvi1
+        mov     a,b
+        ora     a
+        jz      fv_int                  ; a leading zero
+        mvi     a,1
+        sta     FVS
+fvi1:   lxi     h,FVI
+        inr     m
+        call    fv_keep
+        jmp     fv_int
+fv_pt:  ldax    d
+        cpi     '.'
+        jnz     fv_exp
+        inx     d
+fv_frac:
+        ldax    d                       ; digits after the point
+        sui     '0'
+        cpi     10
+        jnc     fv_exp
+        mov     b,a
+        inx     d
+        lda     FVS
+        ora     a
+        jnz     fvf1
+        mov     a,b
+        ora     a
+        jnz     fvf0
+        lxi     h,FVZ                   ; a zero before the first digit
+        inr     m
+        jmp     fv_frac
+fvf0:   mvi     a,1
+        sta     FVS
+fvf1:   call    fv_keep
+        jmp     fv_frac
+fv_exp: ldax    d
+        cpi     'E'
+        jnz     fv_end
+        inx     d
+        ldax    d
+        cpi     '-'
+        jnz     fve1
+        mvi     a,1
+        sta     FVN
+        inx     d
+        jmp     fve2
+fve1:   cpi     '+'
+        jnz     fve2
+        inx     d
+fve2:   ldax    d
+        sui     '0'
+        cpi     10
+        jnc     fv_end
+        mov     b,a
+        inx     d
+        lda     FVX                     ; keep the last 2 digits:
+fve3:   sui     10                      ; (FVX mod 10) * 10 + digit
+        jnc     fve3
+        adi     10
+        mov     c,a
+        add     a
+        add     a
+        add     c
+        add     a
+        add     b
+        sta     FVX
+        jmp     fve2
+fv_end: push    d
+        lda     FVS
+        ora     a
+        jz      fv_zero
+        lda     FVI                     ; exponent of the first digit
+        ora     a
+        jz      fve4
+        dcr     a                       ; FVI - 1
+        mov     l,a
+        mvi     h,0
+        jmp     fve5
+fve4:   lda     FVZ                     ; -(FVZ + 1)
+        inr     a
+        cma
+        inr     a
+        mov     l,a
+        mvi     h,0FFh
+fve5:   lda     FVX                     ; plus the typed exponent
+        mov     e,a
+        mvi     d,0
+        lda     FVN
+        ora     a
+        jz      fve6
+        mov     a,e
+        cma
+        mov     e,a
+        mvi     d,0FFh
+        inx     d
+fve6:   dad     d
+        lxi     d,EXP_BIAS
+        dad     d
+        xchg                            ; DE = biased exponent
+        mvi     b,0
+        lxi     h,S1
+        call    NORM
+        pop     d
+        ret
+fv_zero:
+        call    zero_x
+        pop     d
+        ret
+
+; Keep digit B as the next of the 10 kept digits. Uses A, C, H, L.
+fv_keep:
+        lda     FVK
+        cpi     10
+        rnc
+        mov     c,a
+        mvi     a,11
+        sub     c                       ; position from the right: 11 - k
+        lxi     h,S1
+        call    setdig
+        lxi     h,FVK
+        inr     m
+        ret
 
 ; ---------------------------------------------------------------- display
 

@@ -33,7 +33,10 @@ printing it; this is what makes `1/3*3-1` and `A=1/3*3:PRINT A-1` differ.
   rounding: `1234567890.5` shows `1234567890.` (MA34, MA35),
   `1.23456789012` shows `1.23456789` (MA23), `12345678901` shows
   `1.23456789E 10` (MA22).
-* Last 2 exponent digits count (manual p.14, not re-measured).
+* The weight of the whole input is kept: `0.00001234567E24` is
+  1.234567 x 10^19 (manual p.13).
+* Of the exponent only the last 2 digits count: `3E123` is 3 x 10^23 and
+  `4E-3210` is 4 x 10^-10 (manual p.13); `1E199` shows `1.E 99` (MA100).
 
 ## 4. Multiplication and division
 

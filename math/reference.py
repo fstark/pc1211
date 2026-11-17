@@ -78,10 +78,15 @@ def shl(w):
 
 
 def literal(txt):
-    """A typed number: 10 significant digits kept, the rest dropped
-    (Numbers.md section 3). 'E' is the EXP key."""
-    m = re.fullmatch(r'(\d*)\.?(\d*)(?:E([+-]?\d+))?', txt.upper())
-    ip, fp, ex = m.group(1), m.group(2), int(m.group(3) or 0)
+    """A typed number: 10 significant digits kept, the rest dropped, the
+    weight of the whole input retained; of the exponent only the last 2
+    digits count (Numbers.md section 3, manual p.13: 3E123 is 3 x 10^23,
+    4E-3210 is 4 x 10^-10). 'E' is the EXP key."""
+    m = re.fullmatch(r'(\d*)\.?(\d*)(?:E([+-]?)(\d+))?', txt.upper())
+    ip, fp = m.group(1), m.group(2)
+    ex = int(m.group(4)[-2:]) if m.group(4) else 0
+    if m.group(3) == '-':
+        ex = -ex
     digits = (ip + fp).lstrip('0')
     if not digits:
         return ZERO

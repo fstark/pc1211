@@ -496,6 +496,10 @@ note: no error indicator
 > A
 = 5.
 
+### MA100 a 3-digit exponent typed (1.E 99: only the last 2 exponent digits count, as the manual says / error 1: the whole exponent counts)
+> 1E199
+= 1.E 99
+
 ---
 
 ## MB. Power, root and division edges

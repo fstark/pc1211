@@ -105,8 +105,9 @@ kept hard: a file belongs to one of the three.
   add bug), display conversion, compare, INT, SGN, number to integer,
   USING, and of the functions so far the window toolkit, √, 10^x, EXP,
   LOG, LN, ^, SIN, COS, TAN, ATN, ASN and ACS with the angle modes,
-  DEG, DMS, π. The whole math corpus replays with every numeric routine
-  on the 8085. Left in step 3: number input (text to value), then speed.
+  DEG, DMS, π, number input. The whole math corpus replays with every
+  numeric routine on the 8085, typed numbers included. Left in step 3:
+  speed.
   The corpus replays with all of these running on the 8085.
 
 ## What is kept from the C version

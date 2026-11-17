@@ -56,7 +56,7 @@ This holds for constants in ROM too: the number constants and the table
 share one page behind an assembly-time guard, and a test checks it (a
 constant across a boundary is read wrapped, which happened once).
 Memories are 8-byte aligned, so they qualify; the data stack and the
-core's scratch registers are placed to. The core's scratch is 196 bytes at
+core's scratch registers are placed to. The core's scratch is 202 bytes at
 CORE_RAM, an address the including file defines, within one page.
 
 ## Calling convention
@@ -95,6 +95,7 @@ CORE_RAM, an address the including file defines, within one page.
 | FATN, FASN, FACS | X = ATN X, ASN X, ACS X; B = angle mode; \|X\| > 1 is error 1 for ASN and ACS |
 | FDEG, FDMS | X = DEG X (dd.mmss to degrees), DMS X (degrees to dd.mmss); the integer part added last as the second operand (MD10) |
 | FPI | X = pi, 3.14159265359 (rounded, MD01) |
+| FVAL | X (HL) = the number typed at DE: 10 significant digits kept, the weight of the whole input retained, the last 2 exponent digits; DE returned just past the number; error 1 at exponent 100 |
 | FDISP | Text at HL = the number at DE as the display shows it; ASCII, 0-terminated, at most 16 characters, length in B; error 1 if the rounding overflows (MA98); the number is not changed |
 
 Inside the core, mantissas are worked on in **windows**: 7-byte scratch
@@ -188,6 +189,6 @@ python3 math/test_core.py also replays math/Oracle_Math.md with every
 numeric routine running on the 8085: the four operations, rounding,
 display, USING, compare, INT, SGN, number to integer, and all the
 functions (√, ^, EXP, LN, LOG, SIN, COS, TAN, ASN, ACS, ATN, DEG, DMS,
-π) in each reading's angle mode. Every reading matches. Still in Python
-in that replay: parsing the expressions and converting typed numbers to
-values (Numbers.md section 3), which has no 8085 routine yet.
+π) in each reading's angle mode, and every typed number converted by
+FVAL. Every reading matches. Only parsing the expressions is still
+Python.
