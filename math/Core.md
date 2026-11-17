@@ -53,7 +53,7 @@ of them by working a byte, two digits, at a time.
 No value crosses a 256-byte boundary. Routines step through a value with
 INR L / DCR L and INR E / DCR E (4 T-states) instead of INX / DCX (6).
 Memories are 8-byte aligned, so they qualify; the data stack and the
-core's scratch registers are placed to. The core's scratch is 16 bytes at
+core's scratch registers are placed to. The core's scratch is 64 bytes at
 CORE_RAM, an address the including file defines, within one page.
 
 ## Calling convention
@@ -75,6 +75,8 @@ CORE_RAM, an address the including file defines, within one page.
 | FROUND | X = X rounded to 10 digits, half away from zero; error 1 if that carries the exponent to 100, X unchanged |
 | FST | X = Y rounded to 10 digits: a store into a memory; on error 1 the memory keeps its old value (MA99) |
 | FADD, FSUB | X = X + Y, X = X - Y, with the alignment bug (Numbers.md section 5); error 1 at exponent 100, X then undefined; below 1E-99 the result is 0 |
+| FMUL | X = X * Y, the exact product truncated to 12 digits; error 1 at exponent 100; below 1E-99, 0 |
+| FDIV | X = X / Y, the exact quotient truncated to 12 digits; divide by 0 is error 1 |
 
 Add and subtract copy Y's mantissa to a scratch register, shift the
 operand with the smaller exponent right (whole bytes, then one nibble),
@@ -82,3 +84,18 @@ and for different signs compute X + (999999999999 - Y) + 1: a carry out
 means |X| >= |Y|, otherwise the ten's complement of the sum is the
 result. This needs no magnitude compare and no BCD subtract (DAA only
 works after an addition). At most about 3700 T-states, 1.9 ms at 2 MHz.
+
+Multiply builds the exact 24-digit product. It keeps X and 10 X in
+scratch, and for each byte of Y (two digits, last byte first) adds X as
+many times as the low digit and 10 X as many times as the high digit
+into the top of a 13-byte accumulator, then shifts the accumulator one
+whole byte: no digit shifts in the loop. Divide is restoring division
+one digit at a time, subtracting by adding the ten's complement of Y; a
+first digit of 0 (|X| < |Y|) is dropped and the exponent lowered, so
+the 12 digits kept are those of floor(X * 10^12 / Y). Measured worst
+cases so far: about 59000 T-states for FMUL (30 ms) and 84000 for FDIV
+(42 ms); not optimised yet.
+
+python3 math/test_core.py also replays math/Oracle_Math.md with
+reference.py's add, sub, mul, div, round10, neg and abs running on the
+8085, including inside the function algorithms: every reading matches.

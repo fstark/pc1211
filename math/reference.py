@@ -871,7 +871,8 @@ def entries(text):
 
 
 def replay(path, verbose=False):
-    text = open(path, encoding='utf-8').read()
+    with open(path, encoding='utf-8') as f:
+        text = f.read()
     m = Machine()
     ok = bad = 0
     for tid, lines in entries(text):

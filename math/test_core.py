@@ -311,5 +311,86 @@ class AddSub(CoreTest):
         self.check("FADD", ref.add, cases, binary=True)
 
 
+def muldiv_pairs(n, seed=48):
+    """Operand pairs for multiply and divide: specials against specials,
+    random pairs, mantissas near 1 and near 10 (the 23/24-digit product
+    and the dropped first quotient digit), exponents at the extremes."""
+    rnd = random.Random(seed)
+    sp = specials()
+    pairs = [(x, y) for x in sp for y in sp]
+    for _ in range(n):
+        pairs.append((random_number(rnd), random_number(rnd)))
+    for _ in range(n // 2):
+        def edge():
+            m = rnd.choice([10 ** 11 + rnd.randrange(1000), 10 ** 12 - 1 - rnd.randrange(1000),
+                            rnd.randrange(10 ** 11, 10 ** 12)])
+            e = rnd.choice([rnd.randint(-99, 99), rnd.randint(-99, -45), rnd.randint(45, 99)])
+            return (rnd.random() < 0.5, e, m)
+        pairs.append((edge(), edge()))
+    # sqrt(10) neighbourhood: products just under and over 10.
+    r10 = 316227766016
+    for k in range(-3, 4):
+        pairs.append(((False, 0, r10 + k), (False, 0, r10)))
+        pairs.append(((False, 0, r10 + k), (True, 0, r10 - k)))
+    one, two, three = ref.ONE, ref.from_int(2), ref.from_int(3)
+    pairs += [(two, three), (ref.from_int(5), ref.from_int(9)),     # MA48, MA49
+              (ref.div(two, three), three),                          # MA50
+              (ref.literal("1E-99"), ref.from_int(10)),              # MA30
+              (ref.literal("1E99"), ref.literal("9.999999999")),     # MA27
+              (ref.literal("1E50"), ref.literal("1E49")),            # MA32
+              (one, ref.ZERO), (ref.ZERO, ref.ZERO)]
+    return pairs
+
+
+class MulDiv(CoreTest):
+    def test_fmul(self):
+        t, args = self.check("FMUL", ref.mul, muldiv_pairs(4000), binary=True)
+        print("\n  FMUL slowest: %d T-states (%s)" % (t, ", ".join(map(show, args))))
+
+    def test_fdiv(self):
+        t, args = self.check("FDIV", ref.div, muldiv_pairs(4000, seed=49), binary=True)
+        print("\n  FDIV slowest: %d T-states (%s)" % (t, ", ".join(map(show, args))))
+
+
+class Corpus(CoreTest):
+    """Replay math/Oracle_Math.md with reference.py's arithmetic routed to
+    the 8085: add, sub, mul, div, round10, neg and abs run in the
+    emulator, inside the expressions and inside the function algorithms.
+    The parsing, the display formatting and the window primitives of the
+    functions are still Python."""
+
+    ROUTED = {"add": "FADD", "sub": "FSUB", "mul": "FMUL", "div": "FDIV",
+              "round10": "FROUND", "neg": "FNEG", "absv": "FABS"}
+
+    def test_replay(self):
+        import contextlib
+        import io
+        calls = {name: 0 for name in self.ROUTED.values()}
+
+        def routed(name):
+            def run(x, y=None):
+                calls[name] += 1
+                got, _, _ = self.core.call(name, x, y)
+                if isinstance(got, ref.Err):
+                    raise got
+                return got
+            return run
+
+        saved = {fn: getattr(ref, fn) for fn in self.ROUTED}
+        out = io.StringIO()
+        try:
+            for fn, name in self.ROUTED.items():
+                setattr(ref, fn, routed(name))
+            with contextlib.redirect_stdout(out):
+                bad = ref.replay(os.path.join(HERE, "Oracle_Math.md"))
+        finally:
+            for fn, f in saved.items():
+                setattr(ref, fn, f)
+        print("\n  corpus on the 8085: %s; calls %s" % (
+            out.getvalue().strip().splitlines()[-1],
+            ", ".join("%s %d" % kv for kv in calls.items())))
+        self.assertEqual(bad, 0, out.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()
