@@ -194,9 +194,9 @@ def show(v):
 # Priorities, manual p.27 (higher binds tighter). '(' and the A( marker
 # have none: nothing reduces past them.
 P_REL, P_ADD, P_MUL, P_NEG, P_POW, P_FN, P_IMP, P_POW3 = range(8)
-DATA_STAGES = 10         # values, the current one included (BD01, BD02);
-                         # the service manual's 8 stages plus, presumably,
-                         # the two working registers
+DATA_STAGES = 9          # values, the current one included (BD01, BD02):
+                         # the service manual's 8 stages and the value
+                         # being built
 FUNC_STAGES = 16         # 15 for parentheses: one stage is the bottom
 STACK_ERR = 1            # error code on overflow: open (Language.md)
 TERMINATORS = {ord(':'), ord(','), ord(';'), EOL, TOK['THEN'], TOK['TO'],

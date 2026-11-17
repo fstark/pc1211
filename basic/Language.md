@@ -84,9 +84,9 @@ Priorities, highest first (**manual** p.27):
 * Unary plus is ignored. Only A( and A$( take an index; `B(2)` is error 1.
 * Strings: a literal or a string variable. `=` and `<>` compare two strings;
   any other operation with a string is error 1. **choice**, BC09 pending.
-* At most 10 values at once, the one being built included: ten `1^`
-  terms work, eleven fail. **oracle** BD01, BD02. The service manual's 8
-  stages plus, presumably, two working registers. Function stack 16 stages
+* At most 9 values at once, the one being built included: nine `1^`
+  terms work, ten fail. **oracle** BD01, BD02. That is the service
+  manual's 8 stages plus the current value. Function stack 16 stages
   (15 for parentheses), **manual** (service manual p.2); BD03 and BD04 will
   say how it counts. Overflow is error 1 until BD02 gives the code.
 * The end of the expression closes any open parenthesis: `SIN(30` is 0.5.

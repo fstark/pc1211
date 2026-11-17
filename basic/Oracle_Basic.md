@@ -126,12 +126,12 @@ which error an overflow gives, whether a missing `)` is closed for you, and
 whether a keyword may contain a space. BD01, BD05 and BD07 were reported in
 chat on 2026-11-17 and written down here; BD02 needs the error code.
 
-### BD01 10 values pending
-> 1^1^1^1^1^1^1^1^1^1
+### BD01 9 values pending
+> 1^1^1^1^1^1^1^1^1
 = 1.
 
-### BD02 11 values pending. Write the error code.
-> 1^1^1^1^1^1^1^1^1^1^1
+### BD02 10 values pending. Write the error code.
+> 1^1^1^1^1^1^1^1^1^1
 =
 
 ### BD03 15 pairs of parentheses
