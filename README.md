@@ -13,6 +13,11 @@ a real PC-1211.
   replays the corpus and reports mismatches.
 * [basic/](basic/): the language. [Oracle_Basic.md](basic/Oracle_Basic.md):
   precedence, implicit multiplication, statements.
+  [Language.md](basic/Language.md) the rules,
+  [reference.py](basic/reference.py) the Python reference; it replays the
+  basic, machine and math corpora.
+  [PC1500_Interpreter.md](basic/PC1500_Interpreter.md): the PC-1500 ROM's
+  interpreter, as a model.
 * [machine/](machine/): everything around the language.
   [Oracle_Machine.md](machine/Oracle_Machine.md): power-on state, error
   display, memory, LIST.

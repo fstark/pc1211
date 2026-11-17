@@ -100,9 +100,7 @@ kept hard: a file belongs to one of the three.
   read), math/Numbers.md, math/Functions.md. `python3
   math/reference.py` replays the whole corpus and matches every reading;
   it is the reference for the 8085 code.
-* Basic and machine corpora exist (basic/Oracle_Basic.md with BA01 to B08
-  read, machine/Oracle_Machine.md) and wait their turn.
-* Step 3 has started. The test bed exists: asl built by
+* Step 3 is done. The test bed exists: asl built by
   tools/build-asl.sh, an 8085 core in C driven from Python
   (machine/emu, `make -C machine/emu test`). The number layout and
   calling convention of the 8085 core are in math/Core.md: one typed
@@ -118,7 +116,12 @@ kept hard: a file belongs to one of the three.
   numeric routine on the 8085, typed numbers included. Size 4941 bytes
   (math/Core.md, Size); a sequence interpreter for the function glue is
   kept in reserve.
-  The corpus replays with all of these running on the 8085.
+* Step 4 has started: basic/Language.md holds the rules
+  so far (storage, tokens, expressions, displays) and basic/reference.py
+  implements them on math/reference.py, with the RAM map as bytes and the
+  evaluator's two stacks. It replays the BA, BB and UB readings and the
+  math corpus's typed lines. The statements (BC) are unread; FOR, IF,
+  GOSUB, INPUT, USING are not written yet.
 
 ## What is kept from the C version
 
