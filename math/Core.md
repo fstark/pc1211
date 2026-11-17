@@ -200,9 +200,23 @@ Python.
 
 4941 bytes of code and constants (the table and the number constants
 234 of them), 205 bytes of RAM scratch. About a third of the function
-code (from 10^x on) is glue, pointer loads and calls to the operations;
-a sequence interpreter would shrink it (about 400 bytes) and is kept in
-reserve. Choices so far favour size, then speed: FDIV keeps its
+code (from 10^x on) is glue, pointer loads and calls to the operations
+(80 calls, about 9-10 bytes each).
+
+A sequence interpreter is kept in reserve, to decide in step 4:
+
+* `call fseq`, then 2 bytes per operation (opcode; destination and
+  source as two 4-bit numbers: the temporaries, the constants, the
+  caller's X and Y), then END. Relocatable: no RST.
+* An operation that sets CY ends the sequence and returns straight to
+  the function's caller with the error, so the `rc` after every call
+  goes away.
+* asl macros keep the source readable (`op MUL, N2, N1`).
+* About 70 to 90 bytes for the interpreter, under 1% slower; saves
+  about 250 to 330 bytes in the math alone (the 80 calls fall into about
+  70 short runs between control code, each paying `call fseq` and END).
+* Worth more if basic's expression evaluator uses the same mechanism,
+  hence the decision in step 4. Choices so far favour size, then speed: FDIV keeps its
 complement-and-add-back loop because the 8080's decimal subtraction is
 about 50% slower per byte than an add, which made the compare-first
 version 27 bytes smaller but 27% slower.

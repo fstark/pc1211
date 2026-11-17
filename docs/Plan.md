@@ -80,7 +80,8 @@ kept hard: a file belongs to one of the three.
    assembler, which are built at this point (machine/ side, but no PC-1211
    behaviour involved yet).
 4. **Basic.** Tokenizer, evaluator, statements, storage, against
-   basic/Oracle_Basic.md.
+   basic/Oracle_Basic.md. Decision to take early in this step: a
+   sequence interpreter shared by basic and math (math/Core.md, Size).
 5. **Machine.** Modes, display, keyboard, LIST, MEM, printer as CE-122, the
    loader and the boot ROM, against machine/Oracle_Machine.md and the real
    Portal.
