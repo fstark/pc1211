@@ -137,6 +137,8 @@ cassette and printer ones, which belong to the machine layer.
   BC22, BC23
 * USING "mask" formats every number printed until the next USING; USING
   alone cancels it. **oracle** BC03. RUN cancels it: **choice**.
+* A label heads a line: `10 "A" PRINT 1`, `10 "A":PRINT 1`, or `10 "A"`
+  alone. **manual** p.33, **oracle** BC25
 * GOTO, GOSUB, THEN, RUN and LIST take a line number 1-999 or a string:
   the line headed by that label, first 7 characters. Error 2 if none.
   **manual** pp.61-64

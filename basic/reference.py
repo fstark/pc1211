@@ -560,8 +560,10 @@ class Basic:
         """One statement at p. Returns where to go on: the `:` or EOL
         after it, the body of a line jumped to, or None to stop."""
         r = self.ram
-        if r[p] == CODE['"']:             # a label heads the line
-            _, p = self.string_at(p)
+        if r[p] == CODE['"']:             # a label heads the line; `:` may
+            _, p = self.string_at(p)     # follow it, or nothing (BC25)
+            if r[p] in (CODE[':'], EOL):
+                return p
         b = r[p]
         if b == TOK['LET']:
             return self.let(p + 1)

@@ -361,7 +361,9 @@ RUN
 20 "B"
 30 PRINT 2
 RUN
-=
-=
+= 1.
+= 2.
 RUN 20
-=
+= 2.
+# and in def mode, shift-A and shift-B behaved as expected
+# and also RUN "A" and RUN "B"
