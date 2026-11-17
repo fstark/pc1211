@@ -15,7 +15,8 @@ a real PC-1211.
   precedence, implicit multiplication, statements.
   [Language.md](basic/Language.md) the rules,
   [reference.py](basic/reference.py) the Python reference; it replays the
-  basic, machine and math corpora.
+  basic, machine and math corpora. [run.py](basic/run.py) runs a .bas
+  file through it.
   [PC1500_Interpreter.md](basic/PC1500_Interpreter.md): the PC-1500 ROM's
   interpreter, as a model.
 * [machine/](machine/): everything around the language.

@@ -355,3 +355,13 @@ RUN
 = AB
 = AB
 = ABC
+
+### BC25 A label followed by `:`, and a label alone on its line
+10 "A":PRINT 1
+20 "B"
+30 PRINT 2
+RUN
+=
+=
+RUN 20
+=
