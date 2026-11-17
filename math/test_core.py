@@ -522,6 +522,17 @@ def engine_inputs(n, seed):
     return out
 
 
+class Placement(CoreTest):
+    def test_rom_constants_within_a_page(self):
+        """Values are read with INR E / INR L: a constant crossing a page
+        boundary would be read wrapped (math/Core.md, Placement)."""
+        sym = self.core.img.sym
+        for name, size in (("ONE", 8), ("LOG10E", 8), ("NINETY", 8), ("ONE80", 8),
+                           ("TABLE", 140)):
+            a = sym[name]
+            self.assertEqual(a >> 8, (a + size - 1) >> 8, "%s at %04X crosses a page" % (name, a))
+
+
 class Toolkit(CoreTest):
     def go(self, name, wa=None, wb=None, **regs):
         cpu = self.core.cpu
@@ -615,6 +626,22 @@ class Functions(CoreTest):
         t, args = self.check("FLOG", lambda x: ref.log_(x, False), xs, keep_on_error=True)
         print("\n  FLOG slowest: %d T-states (%s)" % (t, show(args[0])))
         self.check("FLN", lambda x: ref.log_(x, True), xs, keep_on_error=True)
+
+    def test_arc(self):
+        rnd = random.Random(75)
+        unit = [ref.ZERO, ref.ONE, ref.literal("0.5"), ref.literal("0.999999999"),
+                ref.literal("1E-99"), (False, -1, 999999999999)]
+        for _ in range(500):
+            unit.append((False, rnd.randint(-12, -1), rnd.randrange(10 ** 11, 10 ** 12)))
+        unit += [ref.neg(x) for x in unit if x[2]]
+        over = [ref.literal("1.000000001"), ref.literal("2"), ref.neg(ref.literal("1.5"))]
+        wide = function_inputs(76, 600) + [ref.literal(v) for v in ("1", "100", "1E99", "22360.67975")]
+        wide += [ref.neg(x) for x in wide[-4:]]
+        t, args = self.check("FATN", lambda x: ref.arc(x, "atn"), wide, keep_on_error=True)
+        print("\n  FATN slowest: %d T-states (%s)" % (t, show(args[0])))
+        t, args = self.check("FASN", lambda x: ref.arc(x, "asn"), unit + over, keep_on_error=True)
+        print("\n  FASN slowest: %d T-states (%s)" % (t, show(args[0])))
+        self.check("FACS", lambda x: ref.arc(x, "acs"), unit + over, keep_on_error=True)
 
     def test_fpwr(self):
         rnd = random.Random(74)
@@ -742,7 +769,7 @@ class Corpus(CoreTest):
               "display": "FDISP", "int_": "FINT", "sgn": "FSGN",
               "compare": "FCMP", "to_int": "FTOI", "using": "FUSING",
               "sqr": "FSQR", "ten_power": "F10X", "exp_": "FEXP",
-              "log_": "FLOG", "power": "FPWR"}
+              "log_": "FLOG", "power": "FPWR", "arc": "FATN"}
 
     def test_replay(self):
         import contextlib
@@ -766,6 +793,8 @@ class Corpus(CoreTest):
                 routine = name
                 if name == "FLOG":              # log_(x, natural)
                     routine, y = ("FLN" if y else "FLOG"), None
+                if name == "FATN":              # arc(x, fn)
+                    routine, y = {"atn": "FATN", "asn": "FASN", "acs": "FACS"}[y], None
                 got, _, _ = self.core.call(routine, x, y)
                 if isinstance(got, ref.Err):
                     raise got

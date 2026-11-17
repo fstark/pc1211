@@ -162,6 +162,9 @@ INV             equ     CORE_RAM + 183  ; LOG: x < 1 went through 1/x
 NATF            equ     CORE_RAM + 184  ; LOG: 1 for LN
 IPART           equ     CORE_RAM + 185  ; 10^x: the integer part
 FNEGF           equ     CORE_RAM + 186  ; 10^x: the sign of x
+ARCF            equ     CORE_RAM + 187  ; ATN 0, ASN 1, ACS 2
+ARSGN           equ     CORE_RAM + 188  ; ATN, ASN, ACS: the sign of x
+ATE             equ     CORE_RAM + 189  ; atan: t's biased exponent
 
 ; ---------------------------------------------------------------- digit helpers
 ; All take HL -> the most significant byte and keep HL. The ...n forms
@@ -1797,8 +1800,6 @@ fsq5:   lda     SQE
 ; The functions work on copies (N1..N5) and write X at the end: an error
 ; leaves X unchanged.
 
-ONE:    db      00h, EXP_BIAS, 10h, 00h, 00h, 00h, 00h, 00h
-LOG10E: db      00h, EXP_BIAS - 1, 43h, 42h, 94h, 48h, 19h, 03h   ; $FC60
 
 ; A = the BCD byte A as binary (0..99). Uses B, C.
 bcd2bin:
@@ -2161,12 +2162,176 @@ pw1:    lhld    PX
         lxi     d,N5
         jmp     FMOV
 
+; ---------------------------------------------------------------- ATN, ASN, ACS
+; In degrees (Functions.md, reference.arc; $F496 ATN, $F49A ASN, $F492
+; ACS). The angle mode is applied by the caller.
+
+
+; The number at HL (0 < t <= 1) = atan t in degrees: ENGINE on the
+; arctangent tables with k0 = -e, normalised with exponent e + 1
+; (reference.atan_engine).
+atan_num:
+        shld    XP
+        inr     l
+        mov     a,m
+        sta     ATE
+        inr     l
+        lxi     d,S1
+        call    copy_man7
+        lda     ATE
+        mov     b,a
+        mvi     a,EXP_BIAS
+        sub     b                       ; k0 = -e
+        lxi     h,S1
+        mvi     b,1
+        call    ENGINE
+        lda     ATE
+        inr     a
+        mov     e,a
+        mvi     d,0                     ; e + 1
+        mvi     b,0
+        lxi     h,WS
+        jmp     NORM
+
+; X = ATN X, ASN X, ACS X in degrees. ASN, ACS: c = sqrt(1 - x^2) and
+; t = |x| / c or c / |x|, a zero divisor gives 90; |x| > 1 is error 1.
+; t >= 1: 90 - atan(1/t), through the public subtract (MC28, MC30).
+; Negative x: the result negated, and for ACS 180 + it. X is written at
+; the end; an error leaves it unchanged.
+FATN:
+        xra     a
+        jmp     arc0
+FASN:
+        mvi     a,1
+        jmp     arc0
+FACS:
+        mvi     a,2
+arc0:   sta     ARCF
+        shld    FXP
+        mov     a,m
+        sta     ARSGN
+        xchg
+        lxi     h,N4
+        call    FMOV
+        xra     a
+        sta     N4                      ; N4 = |x|
+        lda     ARCF
+        ora     a
+        jnz     arc1
+        lxi     h,N3                    ; ATN: t = |x|
+        lxi     d,N4
+        call    FMOV
+        jmp     arc_t
+arc1:   lxi     h,N4
+        lxi     d,ONE
+        call    FCMP
+        cpi     1
+        jz      err_ovf                 ; |x| > 1
+        lxi     h,N2
+        lxi     d,N4
+        call    FMOV
+        lxi     h,N2
+        lxi     d,N4
+        call    FMUL                    ; x^2
+        lxi     h,N1
+        lxi     d,ONE
+        call    FMOV
+        lxi     h,N1
+        lxi     d,N2
+        call    FSUB                    ; 1 - x^2
+        lxi     h,N1
+        call    FSQR                    ; c
+        lda     ARCF
+        cpi     1
+        jnz     arc2
+        lda     N1 + V_MAN              ; ASN: t = |x| / c
+        ora     a
+        jz      arc_90
+        lxi     h,N3
+        lxi     d,N4
+        call    FMOV
+        lxi     h,N3
+        lxi     d,N1
+        call    FDIV
+        jmp     arc_t
+arc2:   lda     N4 + V_MAN              ; ACS: t = c / |x|
+        ora     a
+        jz      arc_90
+        lxi     h,N3
+        lxi     d,N1
+        call    FMOV
+        lxi     h,N3
+        lxi     d,N4
+        call    FDIV
+arc_t:  lda     N3 + V_MAN
+        ora     a
+        jz      arc_0                   ; t = 0: 0
+        lda     N3 + V_EXP
+        cpi     EXP_BIAS
+        jc      arc3                    ; t < 1
+        lxi     h,N2                    ; t >= 1: 90 - atan(1/t)
+        lxi     d,ONE
+        call    FMOV
+        lxi     h,N2
+        lxi     d,N3
+        call    FDIV
+        lxi     h,N2
+        call    atan_num
+        lxi     h,N5
+        lxi     d,NINETY
+        call    FMOV
+        lxi     h,N5
+        lxi     d,N2
+        call    FSUB
+        jmp     arc_sign
+arc3:   lxi     h,N3
+        call    atan_num
+        lxi     h,N5
+        lxi     d,N3
+        call    FMOV
+        jmp     arc_sign
+arc_90: lxi     h,N5
+        lxi     d,NINETY
+        call    FMOV
+        jmp     arc_sign
+arc_0:  lxi     h,N5
+        mvi     c,V_SIZE
+        call    clear_n
+arc_sign:
+        lda     ARSGN
+        ora     a
+        jp      arc_end
+        lxi     h,N5
+        call    FNEG
+        lda     ARCF
+        cpi     2
+        jnz     arc_end
+        lxi     h,N4                    ; ACS: 180 + (-angle), 180 first
+        lxi     d,ONE80
+        call    FMOV
+        lxi     h,N4
+        lxi     d,N5
+        call    FADD
+        lxi     h,N5
+        lxi     d,N4
+        call    FMOV
+arc_end:
+        lhld    FXP
+        lxi     d,N5
+        jmp     FMOV
+
 ; The constant table (AUX_CONST, $FBE9; Functions.md, Constants), as
 ; windows: log10(1+10^-k) * 10^k for k = 0..11, log10 e, then
 ; atan(10^-k) in degrees * 10^(k-1) for k = 0..5, then 180/pi * 10^-1.
-        if      (($ & 0FFh) + 140) > 100h
-        align   100h                    ; the table must not cross a page
+; Number constants and the table share one page: values are read with
+; INR E / INR L, so none may cross a 256-byte boundary (Placement).
+        if      (($ & 0FFh) + 32 + 140) > 100h
+        align   100h
         endif
+ONE:    db      00h, EXP_BIAS, 10h, 00h, 00h, 00h, 00h, 00h
+LOG10E: db      00h, EXP_BIAS - 1, 43h, 42h, 94h, 48h, 19h, 03h   ; $FC60
+NINETY: db      00h, EXP_BIAS + 1, 90h, 00h, 00h, 00h, 00h, 00h
+ONE80:  db      00h, EXP_BIAS + 2, 18h, 00h, 00h, 00h, 00h, 00h
 TABLE:
         db      00h, 30h,10h,29h,99h,56h,64h
         db      00h, 41h,39h,26h,85h,15h,82h

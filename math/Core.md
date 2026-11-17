@@ -52,6 +52,9 @@ of them by working a byte, two digits, at a time.
 
 No value crosses a 256-byte boundary. Routines step through a value with
 INR L / DCR L and INR E / DCR E (4 T-states) instead of INX / DCX (6).
+This holds for constants in ROM too: the number constants and the table
+share one page behind an assembly-time guard, and a test checks it (a
+constant across a boundary is read wrapped, which happened once).
 Memories are 8-byte aligned, so they qualify; the data stack and the
 core's scratch registers are placed to. The core's scratch is 192 bytes at
 CORE_RAM, an address the including file defines, within one page.
@@ -88,6 +91,7 @@ CORE_RAM, an address the including file defines, within one page.
 | FEXP | X = EXP X = 10^(X * 0.434294481903) |
 | FLOG, FLN | X = LOG X, LN X; zero or negative is error 1 |
 | FPWR | X = X ^ Y with the PC-1211's checks: 0 ^ Y = 0, negative base error 1, X ^ 0 = 1 |
+| FATN, FASN, FACS | X = ATN X, ASN X, ACS X in degrees; \|X\| > 1 is error 1 for ASN and ACS |
 | FDISP | Text at HL = the number at DE as the display shows it; ASCII, 0-terminated, at most 16 characters, length in B; error 1 if the rounding overflows (MA98); the number is not changed |
 
 Inside the core, mantissas are worked on in **windows**: 7-byte scratch
@@ -153,6 +157,13 @@ pseudo-multiplication P += P >> k; LOG is ENGINE on the logarithm tables
 with the exponent added as an exact integer, first operand of the public
 add (the add bug decides the order). Not optimised: ^ takes up to about
 570000 T-states (285 ms), LOG about 310000, EXP about 270000.
+
+ATN, ASN and ACS (in degrees; the caller applies the angle mode) follow
+reference.arc: c = sqrt(1 - x^2), t = |x| / c or c / |x|, atan by ENGINE
+on the arctangent tables, and for t >= 1 the public subtract 90 -
+atan(1/t), which is where the add bug shows in MC28 and MC30. ACS of a
+negative number is 180 + (-angle), 180 first. Up to about 500000
+T-states (250 ms) for ASN.
 
 Each is tested against the reference on its own (random windows, every
 k0 from 0 to 20 and a few far levels). Not optimised: ENGINE takes up to
