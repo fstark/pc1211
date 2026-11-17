@@ -132,11 +132,8 @@ cassette and printer ones, which belong to the machine layer.
   a further separator after `,` is error 1 at it (`PRINT 1,2,3`, BC24);
   `;` joins from the left. After `;` an item must be a variable or a string
   literal: `PRINT 1;2` and `PRINT "A";1` are error 1 at the second item;
-  after `,` a number is fine (`PRINT 1/3,-1/3`). Of three items joined by
-  `;`, the last is lost when the line ends after it: `PRINT A;B$;"X"`
-  shows `1.5AB`, `PRINT "A";"B";"C":END` shows `ABC`; two items at the
-  end of the line both show. `PRINT USING "m";`
-  sets the format first. **manual** pp.56-58, **oracle** BC01, BC02, BC14,
+  after `,` a number is fine (`PRINT 1/3,-1/3`). `PRINT A;B$;"X"` shows
+  `1.5ABX`. `PRINT USING "m";` sets the format first. **manual** pp.56-58, **oracle** BC01, BC02, BC14,
   BC22, BC23
 * USING "mask" formats every number printed until the next USING; USING
   alone cancels it. **oracle** BC03. RUN cancels it: **choice**.

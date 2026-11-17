@@ -174,7 +174,7 @@ RUN
 50 PRINT B$
 RUN
 = |         1.5AB          |
-= |1.5AB                   |
+= |1.5ABX                  |
 = |                     1.5|
 = |AB                      |
 
@@ -286,7 +286,7 @@ RUN
 10 PRINT "A";"B";"C"
 20 PRINT 1;2;3
 RUN
-= |AB                      |
+= |ABC                     |
 = |20:    1................|
 #cursor up after the error: the cursor is on the `2` of `;2;`
 
