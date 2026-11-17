@@ -105,10 +105,6 @@ Priorities, highest first (**manual** p.27):
   `IF "AB"<>"AC"` are error 1, at the operator. Any other operation with a
   string is error 1. **oracle** BC09, BC12; the literal first and `<>`
   with a variable first: BC18, BC19 pending.
-* An operator right after a string literal is error 1 shown with no line
-  number (`IF "AB"<>"AC"`, `PRINT "AB"="AB"`); after a string variable the
-  line shows (`PRINT A$="X"` is `20:`). **oracle** BC09, BC12; a guess
-  until BC18.
 * At most 9 values at once, the one being built included: nine `1^`
   terms work, ten fail. **oracle** BD01, BD02. That is the service
   manual's 8 stages plus the current value. At most 15 open parentheses:

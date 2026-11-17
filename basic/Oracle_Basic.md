@@ -270,10 +270,10 @@ RUN
 30 PRINT "AB"="AB"
 RUN
 = 1.
-= |       1................|
+= |20:    1................|
 #cursor up after the error: the cursor is on the `<`
 RUN 30
-= |       1................|
+= |30:    1................|
 #cursor up after the error: the cursor is on the `=`
 
 ### BC13 A string into a number variable
