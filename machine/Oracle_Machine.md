@@ -96,3 +96,15 @@ RUN
 > B$
 = |                        |
 
+
+### UB06 Steps taken by <> and <=. Write all 24 columns between | |.
+NEW
+10 A=1<>2
+> MEM
+=
+20 B=1<=2
+> MEM
+=
+LIST
+=
+=

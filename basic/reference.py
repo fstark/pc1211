@@ -41,14 +41,47 @@ INBUF, INBUF_SIZE = RAM_SIZE, 80
 AV = INBUF + INBUF_SIZE                   # A-V, 22 cells
 MEM_SIZE = AV + 22 * 8
 
-EOL = 0x0D                                # end of a stored line
+EOL = 0x00                                # end of a stored line
 STR_MARK = 0x01                           # byte 0 of a string cell
 
+# ---------------------------------------------------------------- characters
+# The PC-1211's own codes, as its tape files carry them (wav2bin's CodeOld
+# table, shared with the later "old BASIC" pockets; docs/wav2bin.c). Line
+# numbers are 3 BCD digits, a line ends in 00H.
+CHARS = {0x11: ' ', 0x12: '"', 0x13: '?', 0x14: '!', 0x15: '#', 0x16: '%',
+         0x17: '¥', 0x18: '$', 0x19: 'π', 0x1A: '√', 0x1B: ',', 0x1C: ';',
+         0x1D: ':', 0x1E: '@', 0x1F: '&',
+         0x30: '(', 0x31: ')', 0x32: '>', 0x33: '<', 0x34: '=', 0x35: '+',
+         0x36: '-', 0x37: '*', 0x38: '/', 0x39: '^',
+         0x4A: '.', 0x4C: '█', 0x4D: '~', 0x4E: '_'}
+CHARS.update({0x40 + i: str(i) for i in range(10)})
+CHARS.update({0x51 + i: chr(65 + i) for i in range(26)})
+CODE = {c: b for b, c in CHARS.items()}
+PI, SQR, EXPM = 0x19, 0x1A, 0x4B          # π, √, the exponent marker
+
+
+def is_letter(b):
+    return 0x51 <= b <= 0x6A
+
+
+def is_digit(b):
+    return 0x40 <= b <= 0x49
+
+
+def decode(raw):
+    return ''.join(CHARS.get(b, '?') for b in raw)
+
+
+def encode(text):
+    return bytes(CODE[c] for c in text)
+
+
 # ---------------------------------------------------------------- keywords
-# One step each. The order matters only for period abbreviations: an
-# abbreviation takes the first keyword in this order that starts with the
-# typed letters (Language.md, section 2). It reproduces the manual's table
-# (pp.98-102), e.g. D. DEBUG, DEG. DEGREE, IN. INPUT, CO. CONT, T. THEN.
+# One step each, at the codes of the tape files. The order of the list
+# matters only for period abbreviations: an abbreviation takes the first
+# keyword in this order that starts with the typed letters (Language.md,
+# section 2). It reproduces the manual's table (pp.98-102), e.g. D. DEBUG,
+# DEG. DEGREE, IN. INPUT, CO. CONT, T. THEN.
 KEYWORDS = [
     'AREAD', 'ABS', 'ASN', 'ACS', 'ATN',
     'BEEP',
@@ -67,9 +100,24 @@ KEYWORDS = [
     'THEN', 'TAN', 'TO',
     'USING',
 ]
-TOK = {w: 0x80 + i for i, w in enumerate(KEYWORDS)}
-# The machine's own characters outside 20H-5FH, one step each.
-PI, SQR, EXPM = 0x7D, 0x7E, 0x7F         # π, √, the exponent marker
+_CODES = {
+    0x90: 'TO', 0x91: 'STEP', 0x92: 'THEN',
+    0xA0: 'SIN', 0xA1: 'COS', 0xA2: 'TAN', 0xA3: 'ASN', 0xA4: 'ACS',
+    0xA5: 'ATN', 0xA6: 'EXP', 0xA7: 'LN', 0xA8: 'LOG', 0xA9: 'INT',
+    0xAA: 'ABS', 0xAB: 'SGN', 0xAC: 'DEG', 0xAD: 'DMS',
+    0xB0: 'RUN', 0xB1: 'NEW', 0xB2: 'MEM', 0xB3: 'LIST', 0xB4: 'CONT',
+    0xB5: 'DEBUG', 0xB6: 'CSAVE', 0xB7: 'CLOAD',
+    0xC0: 'GRAD', 0xC1: 'PRINT', 0xC2: 'INPUT', 0xC3: 'RADIAN',
+    0xC4: 'DEGREE', 0xC5: 'CLEAR',
+    0xD0: 'IF', 0xD1: 'FOR', 0xD2: 'LET', 0xD3: 'REM', 0xD4: 'END',
+    0xD5: 'NEXT', 0xD6: 'STOP', 0xD7: 'GOTO', 0xD8: 'GOSUB', 0xD9: 'CHAIN',
+    0xDA: 'PAUSE', 0xDB: 'BEEP', 0xDC: 'AREAD', 0xDD: 'USING',
+    0xDE: 'RETURN',
+}
+TOK = {w: b for b, w in _CODES.items()}
+assert sorted(TOK) == sorted(KEYWORDS)
+RELATIONS = {'>=': 0x82, '<=': 0x83, '<>': 0x84}     # one step each
+TOK.update(RELATIONS)
 TOK['√'] = SQR
 NAME = {v: k for k, v in TOK.items()}
 FUNCTIONS = {TOK[f] for f in ('SIN', 'COS', 'TAN', 'ASN', 'ACS', 'ATN',
@@ -92,7 +140,7 @@ def tokenize(text):
         if c == '"':
             j = s.find('"', i + 1)
             j = len(s) if j < 0 else j + 1
-            out += [ord(ch) for ch in s[i:j]]
+            out += list(encode(s[i:j]))
             i = j
             continue
         if c == 'π':
@@ -106,7 +154,7 @@ def tokenize(text):
         if c.isdigit() or c == '.':
             m = re.match(r'[0-9.]*(?:E[+-]?[0-9]+)?', s[i:])
             for ch in m.group(0):
-                out.append(EXPM if ch == 'E' else ord(ch))
+                out.append(EXPM if ch == 'E' else CODE[ch])
             i += m.end()
             continue
         if c.isalpha():
@@ -127,10 +175,20 @@ def tokenize(text):
                 w, i = best
                 out.append(TOK[w])
                 if w == 'REM':
-                    out += [ord(ch) for ch in s[i:]]
+                    out += list(encode(s[i:]))
                     break
                 continue
-        out.append(ord(c))
+        if c in '<>':                    # <= >= <> are one step each
+            j = i + 1
+            while j < len(s) and s[j] == ' ':
+                j += 1
+            if j < len(s) and c + s[j] in RELATIONS:
+                out.append(RELATIONS[c + s[j]])
+                i = j + 1
+                continue
+        if c not in CODE:
+            raise Err(1)
+        out.append(CODE[c])
         i += 1
     return out
 
@@ -168,10 +226,12 @@ def detokenize(body):
             t += '√'
         elif b == EXPM:
             t += 'E'
+        elif b in RELATIONS.values():
+            t += NAME[b]
         elif b >= 0x80:
             t += NAME[b] + ' '
         else:
-            t += chr(b)
+            t += CHARS[b]
     return t
 
 
@@ -207,7 +267,7 @@ DATA_STAGES = 9          # values, the current one included (BD01, BD02):
                          # being built
 FUNC_STAGES = 16         # 15 parentheses (BD03, BD04): one stage is the bottom
 STACK_ERR = 1            # error code on overflow (BD02, BD04)
-TERMINATORS = {ord(':'), ord(','), ord(';'), EOL, TOK['THEN'], TOK['TO'],
+TERMINATORS = {CODE[':'], CODE[','], CODE[';'], EOL, TOK['THEN'], TOK['TO'],
                TOK['STEP']}
 
 
@@ -246,7 +306,7 @@ class Basic:
         if is_str != want_str:
             raise Err(1)                 # UB02
         if is_str:
-            return bytes(c[1:]).split(b'\0')[0].decode('latin-1')
+            return decode(bytes(c[1:]).split(b'\0')[0])
         neg, e = c[0] & 0x80 != 0, c[1] - 128
         man = int(c[2:8].hex())
         return (neg, e, man)
@@ -254,7 +314,7 @@ class Basic:
     def store(self, n, v):
         buf, o = self.cell(n)
         if isinstance(v, str):
-            raw = v[:7].encode('latin-1')
+            raw = encode(v[:7])
             buf[o:o + 8] = bytes([STR_MARK]) + raw.ljust(7, b'\0')
             return v[:7]
         v = M.round10(v)
@@ -280,7 +340,7 @@ class Basic:
         """(number, offset of the body, offset of the EOL) of each line."""
         p, end = PROG, PROG + self.plen
         while p < end:
-            num = self.ram[p] << 8 | self.ram[p + 1]
+            num = bcd(self.ram[p]) * 100 + bcd(self.ram[p + 1])
             q = self.ram.index(EOL, p + 2)
             yield num, p + 2, q
             p = q + 1
@@ -292,7 +352,8 @@ class Basic:
         num, body = int(m.group(1)), tokenize(m.group(2))
         if not 1 <= num <= 999 or len(body) + 3 > INBUF_SIZE:
             raise Err(1)
-        new = bytes([num >> 8, num & 0xFF] + body + [EOL]) if body else b''
+        new = bytes([num // 100, num // 10 % 10 << 4 | num % 10] + body
+                    + [EOL]) if body else b''
         at, old = PROG + self.plen, 0
         for n, b, e in self.lines():
             if n >= num:
@@ -317,7 +378,7 @@ class Basic:
                 raise Err(2)
         for n, b, e in self.lines():
             if isinstance(v, str):
-                if self.ram[b] == ord('"') and \
+                if self.ram[b] == CODE['"'] and \
                         self.string_at(b)[0][:7] == v[:7]:
                     return b
             elif n == v:
@@ -333,10 +394,10 @@ class Basic:
     def string_at(self, p):
         """A string literal at p (on the opening quote): text, next p."""
         q = p + 1
-        while self.ram[q] not in (ord('"'), EOL):
+        while self.ram[q] not in (CODE['"'], EOL):
             q += 1
-        txt = bytes(self.ram[p + 1:q]).decode('latin-1')
-        return txt, q + 1 if self.ram[q] == ord('"') else q
+        txt = decode(self.ram[p + 1:q])
+        return txt, q + 1 if self.ram[q] == CODE['"'] else q
 
     # ------------------------------------------------------------ evaluator
     def expr(self, p):
@@ -378,14 +439,14 @@ class Basic:
         while True:
             b = r[p]
             if expect:
-                if b in (ord('-'), ord('+')):
-                    if b == ord('-'):
+                if b in (CODE['-'], CODE['+']):
+                    if b == CODE['-']:
                         push_op('neg', P_NEG)
                     p += 1
                 elif b in FUNCTIONS:
                     push_op('fn', P_FN, b)
                     p += 1
-                elif b == ord('('):
+                elif b == CODE['(']:
                     push_op('(', None)
                     p += 1
                 else:
@@ -395,7 +456,7 @@ class Basic:
                         expect = False
                 continue
             # after an operand
-            if b == ord(')'):
+            if b == CODE[')']:
                 while ops and ops[-1][1] is not None:
                     reduce_one()
                 if not ops:              # not ours: the caller's
@@ -422,7 +483,7 @@ class Basic:
                 p += n
                 expect = True
                 continue
-            if b == PI or (chr(b).isalpha() and b < 0x80):
+            if b == PI or is_letter(b):
                 # implicit multiplication: only before a variable or π (BB)
                 reduce_to(P_IMP)
                 push_op('bin', P_IMP, '*')
@@ -451,22 +512,22 @@ class Basic:
         b = r[p]
         if b == PI:
             return M.PI, p + 1
-        if b == ord('"'):
+        if b == CODE['"']:
             return self.string_at(p)
-        if chr(b).isdigit() or b == ord('.'):
+        if is_digit(b) or b == CODE['.']:
             q, txt = p, ''
-            while chr(r[q]).isdigit() or r[q] in (ord('.'), EXPM) or \
-                    (r[q] in (ord('-'), ord('+')) and r[q - 1] == EXPM):
-                txt += 'E' if r[q] == EXPM else chr(r[q])
+            while is_digit(r[q]) or r[q] in (CODE['.'], EXPM) or \
+                    (r[q] in (CODE['-'], CODE['+']) and r[q - 1] == EXPM):
+                txt += 'E' if r[q] == EXPM else CHARS[r[q]]
                 q += 1
             return M.literal(txt), q
-        if b < 0x80 and chr(b).isalpha():
-            s = r[p + 1] == ord('$')
+        if is_letter(b):
+            s = r[p + 1] == CODE['$']
             q = p + 1 + s
-            if b == ord('A') and r[q] == ord('('):
+            if b == CODE['A'] and r[q] == CODE['(']:
                 push_op('A(', None, s)
                 return None, q + 1
-            return self.load(b - 64, s), q
+            return self.load(b - 0x50, s), q
         raise Err(1)
 
     # ------------------------------------------------------------ statements
@@ -474,20 +535,20 @@ class Basic:
         """An assignment target at p: (cell number, is string, p after)."""
         r = self.ram
         b = r[p]
-        if not (b < 0x80 and chr(b).isalpha()):
+        if not is_letter(b):
             raise Err(1)
-        s = r[p + 1] == ord('$')
+        s = r[p + 1] == CODE['$']
         q = p + 1 + s
-        if b == ord('A') and r[q] == ord('('):
+        if b == CODE['A'] and r[q] == CODE['(']:
             v, q = self.expr(q + 1)
-            if r[q] != ord(')'):
+            if r[q] != CODE[')']:
                 raise Err(1)
             return M.to_int(num(v)), s, q + 1
-        return b - 64, s, q
+        return b - 0x50, s, q
 
     def assign(self, p):
         n, s, p = self.target(p)
-        if self.ram[p] != ord('='):
+        if self.ram[p] != CODE['=']:
             raise Err(1)
         v, p = self.expr(p + 1)
         if isinstance(v, str) != s:
@@ -498,7 +559,7 @@ class Basic:
         """One statement at p. Returns where to go on: the `:` or EOL
         after it, the body of a line jumped to, or None to stop."""
         r = self.ram
-        if r[p] == ord('"'):             # a label heads the line
+        if r[p] == CODE['"']:             # a label heads the line
             _, p = self.string_at(p)
         b = r[p]
         if b == TOK['LET']:
@@ -556,7 +617,7 @@ class Basic:
         """Assignments, several separated by commas (manual p.53)."""
         while True:
             _, p = self.assign(p)
-            if self.ram[p] != ord(','):
+            if self.ram[p] != CODE[',']:
                 return p
             p += 1
 
@@ -581,7 +642,7 @@ class Basic:
         and step as two 12-bit signed numbers (3)."""
         r = self.ram
         n, s, p = self.target(p)
-        if s or r[p] != ord('='):
+        if s or r[p] != CODE['=']:
             raise Err(1)
         v, p = self.expr(p + 1)
         if r[p] != TOK['TO']:
@@ -610,7 +671,7 @@ class Basic:
         leaves 3 (BC05). The body runs at least once (BC04)."""
         r = self.ram
         n = None
-        if r[p] < 0x80 and chr(r[p]).isalpha():
+        if is_letter(r[p]):
             n, s, p = self.target(p)
         if not self.fors:
             raise Err(3)
@@ -635,9 +696,9 @@ class Basic:
         (manual p.54-56, BC10 pending)."""
         r = self.ram
         while True:
-            if r[p] == ord('"'):
+            if r[p] == CODE['"']:
                 _, p = self.string_at(p)
-                if r[p] in (ord(','), ord(';')):
+                if r[p] in (CODE[','], CODE[';']):
                     p += 1
             n, s, p = self.target(p)
             if not self.keys:
@@ -652,7 +713,7 @@ class Basic:
                 if isinstance(v, str) != s:
                     raise Err(1)
             self.store(n, v)
-            if r[p] != ord(','):
+            if r[p] != CODE[',']:
                 return p
             p += 1
 
@@ -660,11 +721,11 @@ class Basic:
         """USING "mask" sets the format of numbers, USING alone cancels
         it; it stays until the next USING (BC03). In PRINT, a `;` follows."""
         r = self.ram
-        if r[p] == ord('"'):
+        if r[p] == CODE['"']:
             self.mask, p = self.string_at(p)
         else:
             self.mask = None
-        if r[p] == ord(';'):
+        if r[p] == CODE[';']:
             p += 1
         return p
 
@@ -681,15 +742,15 @@ class Basic:
         r = self.ram
         if r[p] == TOK['USING']:
             p = self.using_(p + 1)
-        if r[p] in (ord(':'), EOL):
+        if r[p] in (CODE[':'], EOL):
             out.append(' ' * COLS)
             return p
         items, seps = [], []
         while True:
             v, p = self.expr(p)
             items.append(v)
-            if r[p] in (ord(','), ord(';')):
-                seps.append(chr(r[p]))
+            if r[p] in (CODE[','], CODE[';']):
+                seps.append(CHARS[r[p]])
                 p += 1
                 continue
             break
@@ -714,7 +775,7 @@ class Basic:
                 p = self.statement(p, out)
                 if p is None:
                     return
-                if r[p] == ord(':'):
+                if r[p] == CODE[':']:
                     p += 1
                 elif r[p] == EOL:
                     if p + 1 >= PROG + self.plen:
@@ -795,17 +856,17 @@ class Basic:
         """Whether the line at p starts with a target and `=`."""
         r = self.ram
         b = r[p]
-        if not (b < 0x80 and chr(b).isalpha()):
+        if not is_letter(b):
             return False
-        q = p + 1 + (r[p + 1] == ord('$'))
-        if b == ord('A') and r[q] == ord('('):
+        q = p + 1 + (r[p + 1] == CODE['$'])
+        if b == CODE['A'] and r[q] == CODE['(']:
             depth = 0
             while r[q] != EOL:
-                depth += (r[q] == ord('(')) - (r[q] == ord(')'))
+                depth += (r[q] == CODE['(']) - (r[q] == CODE[')'])
                 q += 1
                 if depth == 0:
                     break
-        return r[q] == ord('=')
+        return r[q] == CODE['=']
 
 
 class NeedInput(Exception):
@@ -854,13 +915,16 @@ def num(v):
 
 def binop_at(r, p):
     """The binary operator at p, as (text, steps), or None."""
-    c = chr(r[p]) if r[p] < 0x80 else ''
-    if c in ('<', '>') and chr(r[p + 1]) in '=>' and c + chr(r[p + 1]) in \
-            ('<=', '>=', '<>'):
-        return c + chr(r[p + 1]), 2
+    if r[p] in RELATIONS.values():
+        return NAME[r[p]], 1
+    c = CHARS.get(r[p], '')
     if c and c in '+-*/^=<>':
         return c, 1
     return None
+
+
+def bcd(b):
+    return (b >> 4) * 10 + (b & 0x0F)
 
 
 def binary(op, a, b):

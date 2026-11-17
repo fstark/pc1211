@@ -4,8 +4,9 @@ What basic/reference.py implements, and where each rule comes from:
 **manual** (instruction manual, page), **oracle** (a reading in
 basic/Oracle_Basic.md or machine/Oracle_Machine.md), **PC-1500** (the ROM's
 interpreter, basic/PC1500_Interpreter.md, used where the 1211 gives no
-reading and nothing contradicts it), **choice** (not observable; picked for
-the 8085). Open questions are in section 8.
+reading and nothing contradicts it), **tape dumps** (the codes of PC-1211
+programs saved to tape, as docs/wav2bin.c reads them), **choice** (not
+observable; picked for the 8085). Open questions are in section 8.
 
 ## 1. Memory
 
@@ -28,16 +29,25 @@ the 8085). Open questions are in section 8.
 
 ## 2. Lines and tokens
 
+* Codes are the PC-1211's own, as its tape files carry them (docs/wav2bin.c,
+  table CodeOld, file type 80H, shared with the later "old BASIC" pockets):
+  space 11H, `"` 12H, `$` 18H, π 19H, √ 1AH, `,` `;` `:` 1BH-1DH,
+  `( ) > < = + - * / ^` 30H-39H, digits 40H-49H, `.` 4AH, the exponent
+  marker 4BH, A-Z 51H-6AH. Keywords: TO STEP THEN 90H-92H, the functions
+  SIN-DMS A0H-ADH, the commands RUN-CLOAD B0H-B7H, GRAD PRINT INPUT RADIAN
+  DEGREE CLEAR C0H-C5H, IF-RETURN D0H-DEH. **tape dumps**
 * A stored line is the line number (2 steps), the body, and an end marker
-  (1 step). **oracle** UB03 (no length byte, unlike the PC-1500). Line
-  number as binary, high byte first, end marker 0DH: **choice**, after
-  the PC-1500.
+  (1 step). **oracle** UB03 (no length byte, unlike the PC-1500). The line
+  number is 3 BCD digits, hundreds in the first byte; the end marker is 00H.
+  **tape dumps**
 * The body is one step per keyword and one per character: digits, letters,
   signs, `:`, quotes and string contents. Numbers are kept as typed.
-  **oracle** UB03, **manual** p.33
-* π, √ and the exponent marker are single characters of their own. In the
+  **oracle** UB03, **manual** p.33. `>=`, `<=` and `<>` are one step each
+  (82H-84H). **tape dumps**, UB06 pending.
+* π, √ and the exponent marker are characters of their own. In the
   replay, an `E` right after digits, followed by a digit or a sign, is the
-  exponent marker; any other `E` is the letter. **manual**
+  exponent marker; any other `E` is the letter. **manual**, **tape dumps**
+* A string in a cell is kept in the same codes.
 * Lines are kept in line number order; entering a line moves the lines
   after it, a line with no body deletes. Lines 1-999. Program larger than
   the shared area: error 4. **manual** pp.32-33
@@ -173,5 +183,6 @@ of math/Oracle_Math.md through the tokenizer and the evaluator.
 
 ## 8. Open
 
-Waiting for readings in basic/Oracle_Basic.md: BD08 (whether signs and
+Waiting for readings: UB06 in machine/Oracle_Machine.md (the steps of
+`<>` and `<=`); in basic/Oracle_Basic.md BD08 (whether signs and
 parentheses share the 15 entries), BC01, BC02, BC06-BC11.

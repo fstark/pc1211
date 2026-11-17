@@ -25,6 +25,8 @@ a real PC-1211.
   extracted reference from the instruction manual.
 * [docs/PC-1211_Service_Manual_Notes.md](docs/PC-1211_Service_Manual_Notes.md):
   RAM map, buffers and 12-digit arithmetic from the service manual.
+* [docs/wav2bin.c](docs/wav2bin.c): a tape-to-file converter for Sharp
+  pockets; its CodeOld table is the PC-1211's character and token codes.
 * [reference/](reference/): the PC-1211 instruction and service manuals, the
   CE-122 service manual, the Tandy PC-1 printer manual.
 * [tests/](tests/) and [samples/](samples/): BASIC programs. The tests were
