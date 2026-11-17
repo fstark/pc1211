@@ -134,9 +134,10 @@ cassette and printer ones, which belong to the machine layer.
   literal: `PRINT 1;2` and `PRINT "A";1` are error 1 at the second item;
   after `,` a number is fine (`PRINT 1/3,-1/3`). Of three items joined by
   `;`, the last is lost when the line ends after it: `PRINT A;B$;"X"`
-  shows `1.5AB`, `PRINT 1;"A";"B":END` shows `1.AB`. `PRINT USING "m";`
+  shows `1.5AB`, `PRINT "A";"B";"C":END` shows `ABC`; two items at the
+  end of the line both show. `PRINT USING "m";`
   sets the format first. **manual** pp.56-58, **oracle** BC01, BC02, BC14,
-  BC22; the lost item is a guess until BC23.
+  BC22, BC23
 * USING "mask" formats every number printed until the next USING; USING
   alone cancels it. **oracle** BC03. RUN cancels it: **choice**.
 * GOTO, GOSUB, THEN, RUN and LIST take a line number 1-999 or a string:
@@ -206,5 +207,4 @@ of math/Oracle_Math.md through the tokenizer and the evaluator.
 
 ## 8. Open
 
-Waiting for readings in basic/Oracle_Basic.md: BC23 (which `;` item is
-lost at the end of a line).
+Nothing waiting: every reading matches.
