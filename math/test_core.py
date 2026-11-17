@@ -254,5 +254,62 @@ class Simple(CoreTest):
                    binary=True, keep_on_error=True)
 
 
+def add_pairs(n, seed=85):
+    """Operand pairs for add and subtract: every special against every
+    special, random pairs, and pairs built for the hard cases: each
+    exponent gap from -13 to 13, Y ending in 8 or 9 across the eY < 0 <= eX
+    boundary (the add bug), cancellation, overflow and underflow."""
+    rnd = random.Random(seed)
+    sp = specials()
+    pairs = [(x, y) for x in sp for y in sp]
+    for _ in range(n):
+        pairs.append((random_number(rnd), random_number(rnd)))
+    for _ in range(n):
+        x = random_number(rnd)
+        if not x[2]:
+            continue
+        d = rnd.randint(-13, 13)
+        ye = max(-99, min(99, x[1] - d))
+        m = rnd.randrange(10 ** 11, 10 ** 12)
+        if rnd.random() < 0.5:
+            m = m // 10 * 10 + rnd.choice((8, 9))
+        pairs.append((x, (rnd.random() < 0.5, ye, m)))
+    for _ in range(n // 4):
+        # The bug's boundary: eX in 0..3, eY in -4..-1.
+        x = (rnd.random() < 0.5, rnd.randint(0, 3), rnd.randrange(10 ** 11, 10 ** 12))
+        m = rnd.randrange(10 ** 10, 10 ** 11) * 10 + rnd.choice((7, 8, 9))
+        pairs.append((x, (rnd.random() < 0.5, rnd.randint(-4, -1), m)))
+    for _ in range(n // 4):
+        # Cancellation: Y within a few units of X, either sign.
+        x = random_number(rnd)
+        if not x[2]:
+            continue
+        m = min(10 ** 12 - 1, max(10 ** 11, x[2] + rnd.randint(-3, 3)))
+        pairs.append((x, (not x[0] if rnd.random() < 0.7 else x[0], x[1], m)))
+    big = (False, 99, 999999999999)
+    tiny = (False, -99, 100000000001)
+    pairs += [(big, big), (big, ref.ONE), (ref.neg(big), ref.neg(big)),
+              (tiny, ref.neg((False, -99, 100000000000))),
+              ((False, -98, 100000000000), (True, -99, 999999999999))]
+    return pairs
+
+
+class AddSub(CoreTest):
+    def test_fadd(self):
+        t, args = self.check("FADD", ref.add, add_pairs(4000), binary=True)
+        print("\n  FADD slowest: %d T-states (%s)" % (t, ", ".join(map(show, args))))
+
+    def test_fsub(self):
+        t, args = self.check("FSUB", ref.sub, add_pairs(4000, seed=86), binary=True)
+        print("\n  FSUB slowest: %d T-states (%s)" % (t, ", ".join(map(show, args))))
+
+    def test_add_bug_cases(self):
+        # The corpus readings that pin the add bug, as reference.add sees them.
+        third3 = ref.mul(ref.div(ref.ONE, ref.from_int(3)), ref.from_int(3))
+        cases = [(ref.ONE, ref.neg(third3)),                         # MA46
+                 (ref.from_int(90), ref.neg(ref.literal("0.00256234515718")))]
+        self.check("FADD", ref.add, cases, binary=True)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -101,7 +101,7 @@ kept hard: a file belongs to one of the three.
   digits; a memory holds it rounded to 10). math/core/ holds the
   assembly and `python3 math/test_core.py` compares it with
   math/reference.py. Written so far: move, negate, absolute value,
-  rounding to 10 digits, store.
+  rounding to 10 digits, store, add and subtract (with the add bug).
 
 ## What is kept from the C version
 
