@@ -340,11 +340,17 @@ RUN 20
 RUN 30
 = 1.AB
 
+### BC24 PRINT with `,` takes two items
+10 PRINT 1,2,3
+RUN
+= |10:    1................|
+#cursor up after the error: the cursor is on the second `,`
+
 ### BC23 PRINT with `;`: the last item at the end of the line
 10 B$="B":PRINT "A";B$
 20 PRINT "A";"B"
 30 PRINT "A";"B";"C":END
 RUN
-=
-=
-=
+= AB
+= AB
+= ABC

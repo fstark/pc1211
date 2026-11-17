@@ -129,6 +129,7 @@ cassette and printer ones, which belong to the machine layer.
 * PRINT and PAUSE: one item, a number right-justified or a string
   left-justified; `,` puts two items in 12-column halves (numbers right,
   losing decimals, after a sign column; strings left, losing their tail);
+  a further separator after `,` is error 1 at it (`PRINT 1,2,3`, BC24);
   `;` joins from the left. After `;` an item must be a variable or a string
   literal: `PRINT 1;2` and `PRINT "A";1` are error 1 at the second item;
   after `,` a number is fine (`PRINT 1/3,-1/3`). Of three items joined by

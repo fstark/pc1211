@@ -763,6 +763,8 @@ class Basic:
             v, p = self.expr(p)
             items.append(v)
             if r[p] in (CODE[','], CODE[';']):
+                if ',' in seps:
+                    raise Err(1)         # `,` takes two items (BC24)
                 seps.append(CHARS[r[p]])
                 p += 1
                 continue
