@@ -1,47 +1,46 @@
 # PC-1211 numeric model
 
-Derived from oracle measurements A01 to A96 (Oracle_Math.md) on a real
-PC-1211, read together with the instruction manual (pp. 13 to 15) and the
-service manual (12 mantissa digits). Each rule names the measurements that
-support it. Section A of the corpus is complete: every rule here is
-measured, and numeric_model.py reproduces all 96 readings. Nothing is open
-for the four operations and the display; the functions are the next
-section of the corpus (D) and are documented in Functions.md.
+How the PC-1211 holds, computes, shows and converts numbers: everything in
+the math layer except the functions, which are in Functions.md. Derived
+from sections MA and E of Oracle_Math.md on a real PC-1211, read together
+with the instruction manual (pp. 13 to 15) and the service manual (12
+mantissa digits). Each rule names the measurements that support it;
+pc1211_model.py implements all of them and reproduces every reading.
 
 ## 1. Representation
 
 * Sign, 12-digit BCD mantissa `d.ddddddddddd`, 2-digit exponent in
   -99..99. Normalised: the leading digit is non-zero unless the value is 0.
-* Zero has no sign: `0*-1` shows `0.` (A25).
-* Mantissa width is exactly 12: `1E11+1-1E11` = `1.` (A43) and
-  `1E12+1-1E12` = `0.` (A44). `(1/3*3-0.5-0.5)*1E12` = `-1.` shows the
-  twelve nines of `1/3*3` are all there (A47).
+* Zero has no sign: `0*-1` shows `0.` (MA25).
+* Mantissa width is exactly 12: `1E11+1-1E11` = `1.` (MA43) and
+  `1E12+1-1E12` = `0.` (MA44). `(1/3*3-0.5-0.5)*1E12` = `-1.` shows the
+  twelve nines of `1/3*3` are all there (MA47).
 
 ## 2. Memories hold 10 digits
 
 A value assigned to a variable keeps only 10 mantissa digits, as the manual
 says for memories (A x 10^B, 1 <= |A| <= 9.999999999), and they are
 **rounded** like the display: `A=1/3*3` then `(A-0.5-0.5)*1E12` gives `0.`
-(A85), so A holds exactly 1. The 12 digits exist only inside one expression,
+(MA85), so A holds exactly 1. The 12 digits exist only inside one expression,
 on the data stack. Reading a variable back therefore costs the same as
 printing it; this is what makes `1/3*3-1` and `A=1/3*3:PRINT A-1` differ.
 
 ## 3. Input
 
 * The upper 10 mantissa digits are kept, the rest are dropped without
-  rounding: `1234567890.5` shows `1234567890.` (A34, A35),
-  `1.23456789012` shows `1.23456789` (A23), `12345678901` shows
-  `1.23456789E 10` (A22).
+  rounding: `1234567890.5` shows `1234567890.` (MA34, MA35),
+  `1.23456789012` shows `1.23456789` (MA23), `12345678901` shows
+  `1.23456789E 10` (MA22).
 * Last 2 exponent digits count (manual p.14, not re-measured).
 
 ## 4. Multiplication and division
 
 * The exact result is **truncated** to 12 digits, not rounded.
   `(2/3-0.6666666666)*1E10` = `0.66` and `(5/9-0.5555555555)*1E10` = `0.55`
-  (A48, A49): a rounded quotient would end in 7 and 6 and give `0.67` and
-  `0.56`. `(2/3*3-2)*1E11` = `-1.` (A50): the product 1.999999999998 was cut
+  (MA48, MA49): a rounded quotient would end in 7 and 6 and give `0.67` and
+  `0.56`. `(2/3*3-2)*1E11` = `-1.` (MA50): the product 1.999999999998 was cut
   to 1.99999999999, a rounded product would give `0.`. This is also the only
-  reading that gives `-1E-11` for all four of A04, A05, A07 and A42:
+  reading that gives `-1E-11` for all four of MA04, MA05, MA07 and MA42:
 
   | expression | 12-digit quotient (truncated) | product | after `-n` |
   |---|---|---|---|
@@ -57,37 +56,37 @@ printing it; this is what makes `1/3*3-1` and `A=1/3*3:PRINT A-1` differ.
 
 * Operands are aligned to the larger exponent by shifting the other one
   right; nothing is kept below the 12th digit (no guard digit, no sticky
-  bit): `1E11+0.5-1E11` = `0.` (A45), `1E12+1-1E12` = `0.` (A44).
+  bit): `1E11+0.5-1E11` = `0.` (MA45), `1E12+1-1E12` = `0.` (MA44).
 * Write `X op Y` for the operands in source order.
   * When `X` is the one shifted, the shift simply truncates:
-    `1/3*3-1` = `-1.E-11` (A04), `(1/3*3-10+9)*1E12` = `-100.` (A58),
-    `(1/3*3+1-2)*1E11` = `-1.` (A63), `(0.05-1/3*3+0.95)*1E12` = `1.` (A61).
+    `1/3*3-1` = `-1.E-11` (MA04), `(1/3*3-10+9)*1E12` = `-100.` (MA58),
+    `(1/3*3+1-2)*1E11` = `-1.` (MA63), `(0.05-1/3*3+0.95)*1E12` = `1.` (MA61).
   * When `Y` is the one shifted, the shift also truncates for every value
     built by division or addition, whatever the kept and dropped digits:
-    `(10-(1E11+91)/1E11-9)*1E12` = `-900.` (A72), kept 9 dropped 5 =
-    `-900.` (A73), kept 4 dropped 9 = `-400.` (A76), kept 0 dropped 9 =
-    `0.` (A71), `(1-2/3-0.3333333333)*1E12` = `40.` (A68, A69). No rounding.
+    `(10-(1E11+91)/1E11-9)*1E12` = `-900.` (MA72), kept 9 dropped 5 =
+    `-900.` (MA73), kept 4 dropped 9 = `-400.` (MA76), kept 0 dropped 9 =
+    `0.` (MA71), `(1-2/3-0.3333333333)*1E12` = `40.` (MA68, MA69). No rounding.
   * **Measured exception.** When the alignment carries the second
     operand's exponent from negative to non-negative (its exponent is
     below 0 and the first operand's is 0 or more) and the first digit
     shifted out (the least significant one) is 8 or 9, the last kept digit
-    is set to 0. In section A every multi-digit shift dropped only 9s, so
+    is set to 0. In section MA every multi-digit shift dropped only 9s, so
     "first shifted out" and "most significant dropped" could not be told
     apart; the functions did it, since they go through this same add:
-    ATN 100 computes 90 - 0.572938697683, dropped `83`, no effect (D23);
+    ATN 100 computes 90 - 0.572938697683, dropped `83`, no effect (MC27);
     ATN 22360.67975 computes 90 - 0.00256234515718, dropped `5718`, the
     kept 0.0025623451 becomes 0.0025623450 and the result 89.9974376550
-    instead of ...549 (D26, D24, with the angle itself read in D25).
-    `1-1/3*3` = `1.E-10` instead of `1.E-11` (A46: 0.99999999999|9 becomes
-    0.9999999999|0); `1-((1E11-1)/1E11+8E-12)` = `1.E-10` (A88, dropped 8);
-    `(1-(2/3+3E-12)-0.3333333333)*1E12` = `100.` (A95: 0.66666666666|9
+    instead of ...549 (MC30, MC28, with the angle itself read in MC29).
+    `1-1/3*3` = `1.E-10` instead of `1.E-11` (MA46: 0.99999999999|9 becomes
+    0.9999999999|0); `1-((1E11-1)/1E11+8E-12)` = `1.E-10` (MA88, dropped 8);
+    `(1-(2/3+3E-12)-0.3333333333)*1E12` = `100.` (MA95: 0.66666666666|9
     becomes 0.6666666666|0, so the digit is zeroed, not incremented);
-    `(1-1/3*3/10)*1E12` = `9.000000001E 11` (A96: exponent -2 to 0).
-    Independent of sign and of the other operand (A90, A91, A57, A64, A65,
-    A67, A78 to A80). Not triggered by a dropped 7 or less (A93, A94, A68,
-    A84), nor when both exponents are negative (A92) or both non-negative
-    (A87, A89). The same value is intact as first operand (A04, A58, A63)
-    or without a shift (A47, A55).
+    `(1-1/3*3/10)*1E12` = `9.000000001E 11` (MA96: exponent -2 to 0).
+    Independent of sign and of the other operand (MA90, MA91, MA57, MA64, MA65,
+    MA67, MA78 to MA80). Not triggered by a dropped 7 or less (MA93, MA94, MA68,
+    MA84), nor when both exponents are negative (MA92) or both non-negative
+    (MA87, MA89). The same value is intact as first operand (MA04, MA58, MA63)
+    or without a shift (MA47, MA55).
     Reading: the alignment loop increments the exponent one digit at a
     time; the step from -1 to 0 (99 to 00 in BCD, or FF to 00) leaves a
     carry, and the digit shift that follows uses it in a way that, when the
@@ -103,37 +102,37 @@ printing it; this is what makes `1/3*3-1` and `A=1/3*3:PRINT A-1` differ.
     loop would give the measured quirk.
   * Equal exponents: nothing is lost on either side.
     `(0.5-1/3*3+0.5)*1E12` = `1.`, `(0.6666666666-2/3)*1E10` = `-0.66`
-    (A55, A56).
+    (MA55, MA56).
 * Multiply and divide are not affected: both operands contribute all 12
-  digits. `((1/3*3)*(1/3*3)-0.5-0.5)*1E12` = `-2.` (A59),
-  `(1/(1/3*3)-0.5-0.5)*1E12` = `0.` (A60).
-* Rejected along the way: "the second operand has 11 digits" (A55, A56);
-  "one extra digit lost per shift" (A43, and it changes the value tenfold);
-  "the 12th digit of the aligned second operand is zeroed" (A66, A68);
-  "subtraction only" (A62, A64); "the dropped digit rounds the kept one
-  without carry" (A69, A73, A74, A76, A77).
+  digits. `((1/3*3)*(1/3*3)-0.5-0.5)*1E12` = `-2.` (MA59),
+  `(1/(1/3*3)-0.5-0.5)*1E12` = `0.` (MA60).
+* Rejected along the way: "the second operand has 11 digits" (MA55, MA56);
+  "one extra digit lost per shift" (MA43, and it changes the value tenfold);
+  "the 12th digit of the aligned second operand is zeroed" (MA66, MA68);
+  "subtraction only" (MA62, MA64); "the dropped digit rounds the kept one
+  without carry" (MA69, MA73, MA74, MA76, MA77).
 
 ## 6. Overflow and underflow
 
-* |x| > 9.999999999E99 after an operation is error 1 (A28, A29, A33).
-  `1E99*9.999999999` is still fine (A27), `1E50*1E49` = `1.E 99` (A32).
+* |x| > 9.999999999E99 after an operation is error 1 (MA28, MA29, MA33).
+  `1E99*9.999999999` is still fine (MA27), `1E50*1E49` = `1.E 99` (MA32).
 * Results below 1E-99 become 0, with no error: `1E-99/10` and `1E-99/2`
-  both give `0.` (A30, A31). `1.5E-99*2` = `3.E-99` (A24).
+  both give `0.` (MA30, MA31). `1.5E-99*2` = `3.E-99` (MA24).
 * In manual mode an error is shown as the error code followed by 16 dots,
-  right-justified: `|       1................|` (A28, A29, A33; manual p.10
+  right-justified: `|       1................|` (MA28, MA29, MA33; manual p.10
   and p.37). The E annunciator is not lit. The word ERROR never appears.
 
 ## 7. Display
 
 * The 12-digit value is **rounded** to 10 significant digits for display:
-  `2/3` -> `6.666666667E-01` (A02), `1/7` -> `1.428571429E-01` (A06),
-  `5/9` -> `5.555555556E-01` (A40, checked twice; the service manual check
+  `2/3` -> `6.666666667E-01` (MA02), `1/7` -> `1.428571429E-01` (MA06),
+  `5/9` -> `5.555555556E-01` (MA40, checked twice; the service manual check
   chart, which shows `...555`, is wrong for this machine). Rounding is on the
-  displayed copy only: the stored value keeps its 12 digits (A20, A41).
+  displayed copy only: the stored value keeps its 12 digits (MA20, MA41).
   An exact half rounds away from zero: `1+5E-10` shows `1.000000001` and
-  `-1-5E-10` shows `-1.000000001` (A51, A52). The carry propagates:
-  `9.999999999+9E-10` shows `10.` (A53) and `9999999999+0.9` shows `1.E 10`
-  (A54), so rounding can push a value from fixed into floating format.
+  `-1-5E-10` shows `-1.000000001` (MA51, MA52). The carry propagates:
+  `9.999999999+9E-10` shows `10.` (MA53) and `9999999999+0.9` shows `1.E 10`
+  (MA54), so rounding can push a value from fixed into floating format.
 * Trailing zeros of the 10-digit mantissa are dropped; a trailing decimal
   point stays: `1.`, `0.`, `9999999999.`, `3.E-99`, `1.E 10`.
 * Fixed or floating: after rounding and stripping, let `d` be the number of
@@ -146,22 +145,50 @@ printing it; this is what makes `1/3*3-1` and `A=1/3*3:PRINT A-1` differ.
   (p.15: "a number within the range that can not be displayed in the fixed
   decimal point system" switches to floating, example
   `0.00012345678` -> `1.2345678E-04`) made explicit. Evidence:
-  `1/3` (d=10, e=-1, 11 positions) is `3.333333333E-01` (A01) while `0.3`
-  (d=1, e=-1) is `0.3` (A08); `0.000000001` (d=1, e=-9, 10 positions) is
-  fixed (A15) and `0.0000000001` is `1E-10` (A16); `1.5E-10` (12 positions)
-  is floating (A37); `9999999999` is fixed and `9999999999+1` is `1.E 10`
-  (A10, A11). Values below 1E-9 are therefore always floating, and the
+  `1/3` (d=10, e=-1, 11 positions) is `3.333333333E-01` (MA01) while `0.3`
+  (d=1, e=-1) is `0.3` (MA08); `0.000000001` (d=1, e=-9, 10 positions) is
+  fixed (MA15) and `0.0000000001` is `1E-10` (MA16); `1.5E-10` (12 positions)
+  is floating (MA37); `9999999999` is fixed and `9999999999+1` is `1.E 10`
+  (MA10, MA11). Values below 1E-9 are therefore always floating, and the
   manual's range `1E-9 <= |x| <= 9999999999` is the one-digit case of this
   rule, not a sufficient condition.
 * Floating format: mantissa with its point, `E`, then the exponent as a
   sign position and two digits. Negative exponent: `E-01`. Positive
-  exponent: a space in the sign position, `E 10`, `E 99` (A11, A27, A32,
+  exponent: a space in the sign position, `E 10`, `E 99` (MA11, MA27, MA32,
   manual p.8 `1.8E 15`). A lone mantissa digit keeps its point: `1.E 10`,
-  `-1.E-11`, `1.E-10` (A11, A04, A16, re-read by the user).
-* Negative numbers carry a leading `-`: `-0.000001` (A17), `-1.E-99` (A26).
+  `-1.E-11`, `1.E-10` (MA11, MA04, MA16).
+* Negative numbers carry a leading `-`: `-0.000001` (MA17), `-1.E-99` (MA26).
 * Numbers are right-justified on the 24-cell display (manual p.10).
 
-## 8. Why the rules look like this
+## 8. USING
+
+A USING mask formats a number for PRINT (ME01 to ME08).
+
+* The value is first **rounded to 10 digits**, as for the display, then
+  **truncated** to the mask: 2/3*3 (1.99999999999) gives `2.00` under
+  `##.##` and `2.00E 00` under `#.##^` (ME01, ME03); 1.236 gives `1.23` and
+  `1.23E 00`; the manual's `123.4567891` under `#######.###` gives
+  `123.456` (ME07). 0.004 under `##.##` is `0.00` (ME01).
+* Fixed format: **the first `#` is always kept for the sign**, so the
+  integer part may have one digit less than there are `#` before the
+  point. Under `##.##`, 1.5 and -1.5 fit (`1.50`, `-1.50`), and 10, 99.991,
+  99.996 and -12.5 are error 6 (ME01, ME02, ME08). Right-justified.
+* Floating format `#.##^`: one digit, the decimals, `E` and the exponent as
+  on the display; the sign takes no `#`: -1E-99 is `-1.00E-99`. 9.999E99
+  is `9.99E 99`: truncated, no overflow (ME03).
+
+## 9. Comparison and number to integer
+
+* Comparison sees all **12 digits**: `2/3*3<2` is true and `2/3*3=2` is
+  false (ME04).
+* Where a statement needs an integer (an index, a line number), the value
+  is **rounded to 10 digits, then truncated**, the rounding being the one
+  of a memory (section 2): A(2/3*3) is B, A(1.5) is A, A(2.9) is B (ME05),
+  `GOTO 2/3*3*5` goes to line 10 (ME06). A(0) and A(-1) are error 4.
+* A FOR limit is stored like a memory, 10 digits: `FOR I=1 TO 2/3*3` runs
+  for I = 1 and 2 (ME04), the limit being 2.
+
+## 10. Why the rules look like this
 
 Every rule above is the cheapest choice on a digit-serial BCD machine, not
 the most accurate one. That is the lens to read the rest of the machine
@@ -177,27 +204,26 @@ behaviours fit the data, prefer the one that is less code.
   loop was worth writing because the user sees the result.
 * Underflow to zero and overflow to error are the exponent going out of two
   digits; nothing else is checked.
-* Power through logarithms only (basic corpus B07, B08: a negative base is
-  error 1 even for `(-2)^2`), so no integer-power code path exists.
+* Power through logarithms only (MB01, MB02: a negative base is error 1 even
+  for `(-2)^2`), so no integer-power code path exists.
 
 8085 fit: none of this is foreign to the 8085. Twelve BCD digits are six
 packed bytes; DAA gives decimal addition; subtraction is 9's complement
-plus DAA, which is also how a 4-bit calculator CPU does it; the quirky
-alignment rounding is one nibble increment masked to 4 bits. The PC-1211's
-SC43157 is a 4-bit digit-serial CPU, so the 8085 is at least as capable at
-every step. The impedance mismatch, if any, will be in the functions
-(section D), where a table-driven or CORDIC algorithm may rely on digit
-operations that are awkward on bytes.
+plus DAA, which is also how a 4-bit calculator CPU does it; the alignment
+exception is one nibble test and one nibble clear. The PC-1211's SC43157 is
+a 4-bit digit-serial CPU, so the 8085 is at least as capable at every step.
+The functions (Functions.md) are digit-serial pseudo-division and
+pseudo-multiplication loops over one constant table, also a good fit.
 
-## 9. Executable model
+## 11. Executable model
 
-numeric_model.py implements sections 1 to 7 on integer mantissas and
-replays section A of Oracle_Math.md. It reproduces all 96 readings, the
-alignment exception of section 5 included. Its predictions for unread
-tests are printed. Any change to this document should keep that script
-agreeing with the corpus.
+pc1211_model.py implements this document and Functions.md on integer
+mantissas. `python3 math/pc1211_model.py` replays every line of
+Oracle_Math.md and reports the readings it does not reproduce (none). Any
+change to either document should keep it agreeing with the corpus; it is
+also the reference the 8085 code will be tested against.
 
-## 10. Consequences for the implementation
+## 12. Consequences for the implementation
 
 * Working format: 6 bytes of packed BCD mantissa (12 digits), 1 byte of
   exponent, 1 byte of sign and flags; this is what the data stack holds.
@@ -214,5 +240,6 @@ agreeing with the corpus.
 * Display conversion is a separate routine: copy, round to 10 digits with
   carry propagation, strip zeros, then choose fixed or floating by the
   10-position rule.
-* Functions (section D) are not covered here: how `^`, SIN, LN and friends
-  fill the 12 digits is measured separately.
+* USING, comparison and the number to integer conversion (sections 8 and 9)
+  belong to the math layer too: basic hands them a number and gets text, a
+  truth value or an integer back, and never looks at the digits.

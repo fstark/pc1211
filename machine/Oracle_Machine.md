@@ -23,24 +23,24 @@ at power on, the error display, how program and variables occupy memory
 
 ---
 
-## M. Power-on state
+## UA. Power-on state
 
-### M01 fresh. Write the lit annunciators after switching the machine off and on
+### UA01 fresh. Write the lit annunciators after switching the machine off and on
 =
 
-### M02 (same reading as D01 in the math corpus) angle mode after NEW
+### UA02 (same reading as MC05 in the math corpus) angle mode after NEW
 =
 
 ---
 
-## E. Memory, display and listing
+## UB. Memory, display and listing
 
-### E08 Error display format (P1)
+### UB01 Error display format (P1)
 10 PRINT 1/0
 RUN
 =
 
-### E12 Shared cells
+### UB02 Shared cells
 10 A=5:A$="X":PRINT A
 RUN
 =
@@ -51,7 +51,7 @@ RUN
 =
 =
 
-### E14 MEM and step counting (P1 for storage layout)
+### UB03 MEM and step counting (P1 for storage layout)
 NEW
 > MEM
 =
@@ -72,7 +72,7 @@ RUN
 > MEM
 =
 
-### E15 LIST format. Write all 24 columns between | |.
+### UB04 LIST format. Write all 24 columns between | |.
 10 PRINT "HI":A=1
 20 "AB" PRINT 1
 30 FOR I=1 TO 2:NEXT I
@@ -82,7 +82,7 @@ LIST
 = |                        |
 = |                        |
 
-### E16 Variables after RUN and CLEAR
+### UB05 Variables after RUN and CLEAR
 10 A=1:B$="X"
 RUN
 > A

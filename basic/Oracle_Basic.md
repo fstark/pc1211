@@ -29,194 +29,194 @@ From the instruction manual, settled without measurement: USING truncates
 always shows a 2-digit exponent; overflowing a format is error 6. PRINT with
 a comma splits the display into two 12-column halves; a number that does
 not fit loses its least significant decimals, a string its tail. Page 9:
-`2(π+4)` is an error, a `*` is required before a parenthesis (C08 checks).
+`2(π+4)` is an error, a `*` is required before a parenthesis (BB08 checks).
 
 ---
 
-## B. Operator precedence and unary signs (P1)
+## BA. Operator precedence and unary signs (P1)
 
 What this tells us: associativity of `^`, where unary minus binds relative
 to `^` and `*`, and how a sign directly after an operator is parsed. The
-value tests of the former section B are in math/Oracle_Math.md.
+values of `^` itself are in math section MB.
 
-### B01
+### BA01
 > 2^3^2
 = 512
 
-### B02
+### BA02
 > 3^4^2
 = 43046720.97
 
-### B03
+### BA03
 > -2^2
 = -4
 
-### B04
+### BA04
 > 2^-2
 = 0.25
 
-### B05
+### BA05
 > 2*-3
 = -6.
 
-### B06
+### BA06
 > 2--3
 = 5.
 
-### B25
+### BA07
 > -2^0.5
 =
 
-### B26
+### BA08
 > 2^3*2
 =
 
 ---
 
-## C. Implicit multiplication and function precedence (P1)
+## BB. Implicit multiplication and function precedence (P1)
 
-Enter C01 and C02 first; later tests reuse A=2 and B=3.
+Enter BB01 and BB02 first; later tests reuse A=2 and B=3.
 What this tells us: the exact precedence rules from manual page 27, including
 `2A^3`, functions applied without parentheses, and what happens when a sign
 follows a function.
 
-### C01
+### BB01
 > A=2
 =
 
-### C02
+### BB02
 > B=3
 =
 
-### C03
+### BB03
 > 2A
 =
 
-### C04
+### BB04
 > 2A^3
 =
 
-### C05
+### BB05
 > 2AB
 =
 
-### C06
+### BB06
 > AB^2
 =
 
-### C07
+### BB07
 > A^B^2
 =
 
-### C08
+### BB08
 > 2(A+B)
 =
 
-### C09
+### BB09
 > (A+B)2
 =
 
-### C10
+### BB10
 > A(2)
 =
 
-### C11
+### BB11
 > A B
 =
 
-### C12
+### BB12
 > 2π
 =
 
-### C13
+### BB13
 > π
 =
 
-### C14
+### BB14
 > π-3.141592654
 =
 
-### C15
+### BB15
 > πA^2
 =
 
-### C16
+### BB16
 > INT 2.5^2
 =
 
-### C17
+### BB17
 > INT(2.5)^2
 =
 
-### C18
+### BB18
 > 2√9
 =
 
-### C19
+### BB19
 > √9√4
 =
 
-### C20
+### BB20
 > √9+16
 =
 
-### C21
+### BB21
 > √(9+16)
 =
 
-### C22
+### BB22
 > INT -2.5
 =
 
-### C23
+### BB23
 > INT(-2.5)
 =
 
-### C24
+### BB24
 > ABS -2
 =
 
-### C25
+### BB25
 > ABS(-2)
 =
 
-### C26
+### BB26
 > LN ABS A
 =
 
-### C27
+### BB27
 > INT 2A
 =
 
-### C28
+### BB28
 > INT 2.5A
 =
 
-### C29
+### BB29
 > INT 2.5*A
 =
 
-### C30
+### BB30
 > 2^INT 2.5
 =
 
-### C31
+### BB31
 > -INT 2.5
 =
 
-### C32
+### BB32
 > INT INT 2.5
 =
 
-### C33
+### BB33
 > SGN -A
 =
 
 ---
 
-## E. Statements (P2 unless marked P1)
+## BC. Statements (P2 unless marked P1)
 
-### E01 PRINT layouts. Write all 24 columns between | |. (P1 for the number formatter)
+### BC01 PRINT layouts. Write all 24 columns between | |. (P1 for the number formatter)
 10 A=1.5:B$="AB"
 20 PRINT A,B$
 30 PRINT A;B$;"X"
@@ -228,7 +228,7 @@ RUN
 = |                        |
 = |                        |
 
-### E02 PRINT form 4 with numbers. 24 columns between | |.
+### BC02 PRINT form 4 with numbers. 24 columns between | |.
 10 PRINT 1/3,-1/3
 20 PRINT 1E10,1
 30 PRINT 123456789012,1
@@ -239,7 +239,7 @@ RUN
 = |                        |
 = |                        |
 
-### E03 USING stays in effect until the next USING (the formatter itself is math section F)
+### BC03 USING stays in effect until the next USING (the formatter itself is math section ME)
 10 USING "###.##":PRINT 1/3
 20 PRINT 2.5
 30 USING:PRINT 1/3
@@ -248,7 +248,7 @@ RUN
 =
 =
 
-### E05 FOR limits
+### BC04 FOR limits
 10 FOR I=1 TO 2.9:PRINT I:NEXT I
 20 FOR I=1 TO 3 STEP 1.5:PRINT I:NEXT I
 30 FOR I=1 TO 0:PRINT I:NEXT I
@@ -263,14 +263,14 @@ RUN
 =
 =
 
-### E06 FOR variable after the loop
+### BC05 FOR variable after the loop
 10 FOR I=1 TO 3:NEXT I:PRINT I
 20 FOR I=3 TO 1 STEP -1:NEXT I:PRINT I
 RUN
 =
 =
 
-### E07 IF forms
+### BC06 IF forms
 10 A=0.5:IF A PRINT "T"
 20 A=0:IF A PRINT "F"
 30 A=-1:IF A PRINT "N"
@@ -281,13 +281,13 @@ RUN
 =
 =
 
-### E09 Errors inside expressions
+### BC07 Errors inside expressions
 10 A=1E99:PRINT A*10/10
 20 PRINT "NEVER"
 RUN
 =
 
-### E10 Depth
+### BC08 Depth
 10 GOSUB 20
 20 GOSUB 30
 30 GOSUB 40
@@ -297,7 +297,7 @@ RUN
 RUN
 =
 
-### E11 Strings
+### BC09 Strings
 10 A$="ABCDEFGHIJ":PRINT A$
 20 PRINT A$="ABCDEFGX"
 30 B=A$
@@ -306,7 +306,7 @@ RUN
 =
 =
 
-### E13 INPUT as expression
+### BC10 INPUT as expression
 10 INPUT A:PRINT A*2
 RUN
 (type 1+2 ENTER)

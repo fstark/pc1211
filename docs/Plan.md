@@ -17,7 +17,7 @@ printer plays the CE-122.
 
 * The deliverable is 8085 assembly, written directly. No C twin to keep in
   sync. The one exception is the numeric core, whose rules and algorithms
-  are first pinned in a Python model (math/numeric_model.py) against the
+  are first pinned in a Python model (math/pc1211_model.py) against the
   oracle readings, then transcribed.
 * Assembler: the Macroassembler AS (asl), built from source. Macros, includes,
   structured directives, 8085 undocumented instructions.
@@ -34,8 +34,8 @@ printer plays the CE-122.
   step is one byte, keywords are one-byte tokens, so MEM reports the real
   figures.
 * Numbers carry 12 mantissa digits internally and display 10 (rounded), as
-  the service manual states and oracle tests A01-A68 confirm. Rules:
-  math/Numeric_Model.md.
+  the service manual states and math section MA confirms. Rules:
+  math/Numeric_Model.md and math/Functions.md.
 * Display: 24 cells for the LCD, the remaining 8 for the annunciators
   (DEF RUN PRO RESERVE, DEG RAD GRAD, SHIFT, BUSY, E). Characters outside
   20H-5FH (π, √, exponent marker) get fixed substitutes.
@@ -49,10 +49,11 @@ The work, the corpus and the code are split three ways, and the split is
 kept hard: a file belongs to one of the three.
 
 * **math/**: number representation, the four operations, display
-  conversion, and the mathematical functions. Its corpus is
-  math/Oracle_Math.md, its rules math/Numeric_Model.md and math/Functions.md,
-  its executable model math/numeric_model.py. Its code will be the numeric
-  core, with no knowledge of BASIC. Guiding principle: the original
+  conversion, the mathematical functions, USING formatting, comparison and
+  number to integer. Its corpus is math/Oracle_Math.md, its rules
+  math/Numeric_Model.md and math/Functions.md, its executable model
+  math/pc1211_model.py. Its code will be the numeric core, with no
+  knowledge of BASIC; basic never looks inside a number. Guiding principle: the original
   designers chose what was easiest to code on a 4-bit digit-serial BCD CPU,
   so when two rules fit the readings, the simpler one is right. This also
   shows where an 8085 would fit badly.
@@ -66,17 +67,14 @@ kept hard: a file belongs to one of the three.
 
 ## Order of work
 
-1. **Math, representation and operations.** Done: math/numeric_model.py
-   reproduces all 96 section A readings (2026-11-16). Rules in
+1. **Math, representation and operations.** Done (2026-11-16): rules in
    math/Numeric_Model.md, including one firmware accident in the alignment
    of add and subtract that has to be copied.
-2. **Math, functions.** Section D of the math corpus, with guard-digit
-   lines that expose all 12 digits. Then identify the algorithms: candidates
-   are tested in Python against the 12-digit values before any assembly.
-   Cross-checks: the same points on the Sharp EL-5100, and the PC-1500 ROM
-   (available, disassembled) if the PC-1500 gives the same digits, since a
-   shared lineage would hand us the algorithms. Output: math/Functions.md
-   with the algorithm of each function, and the Python model extended.
+2. **Math, functions, USING and conversions.** Done (2026-11-17): the
+   PC-1211 runs the PC-1500 ROM's function algorithms with three
+   differences (math/Functions.md); USING, comparison and number to
+   integer are in math/Numeric_Model.md. math/pc1211_model.py implements
+   all of it and reproduces every reading of math/Oracle_Math.md.
 3. **Math in 8085.** The numeric core in assembly, tested in the emulator
    against the Python model and the corpus. Needs the emulator and the
    assembler, which are built at this point (machine/ side, but no PC-1211
@@ -87,23 +85,13 @@ kept hard: a file belongs to one of the three.
    loader and the boot ROM, against machine/Oracle_Machine.md and the real
    Portal.
 
-## Where things stand (2026-11-16)
+## Where things stand (2026-11-17)
 
-* Math section A: complete, model agrees with every reading.
-* Math sections B and D: read and closed, decoded in math/Functions.md.
-  The PC-1211 runs the PC-1500's function algorithms: math/pc1500_model.py
-  emulates the PC-1500 ROM digit for digit and, with three PC-1211
-  differences switched on (the add bug, a 12-digit angle reduction, the
-  `^` checks), reproduces every function reading but the two `^` checks
-  it does not model. Plan: port those algorithms to the 8085 on top of the
-  PC-1211 arithmetic. Readings use two reserve keys that hold the guard
-  string (setup at the top of section D in math/Oracle_Math.md);
-  variables hold only 10 digits, so nothing can go through a variable.
-* Math section E (angle modes, π, DMS and DEG, √ edges, INT and SGN) is
-  read and matches the model; DEG goes through the add bug too (E10). The
-  functions are complete. Section F (USING formatting, 12-digit
-  comparison, number to integer) is the last math section to read.
-* Basic and machine corpora exist (basic/Oracle_Basic.md with B01 to B08
+* The math layer is specified: math/Oracle_Math.md (sections MA to ME, all
+  read), math/Numeric_Model.md, math/Functions.md. `python3
+  math/pc1211_model.py` replays the whole corpus and matches every reading;
+  it is the reference for the 8085 code.
+* Basic and machine corpora exist (basic/Oracle_Basic.md with BA01 to B08
   read, machine/Oracle_Machine.md) and wait their turn.
 * No emulator, assembler or 8085 code yet; that is step 3.
 

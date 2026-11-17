@@ -57,7 +57,7 @@ Observations from the expected-display chart:
 * After ON, the DEG and RUN annunciators are lit: power-on angle mode is
   degrees.
 * `5/9` ENTER displays `5.555555555E-01` in the chart. The production
-  machine shows `5.555555556E-01` (oracle test A40, read twice): the display
+  machine shows `5.555555556E-01` (oracle test MA40, read twice): the display
   rounds the 12-digit result to 10 digits, and the chart's last digit is
   wrong. The negative exponent is printed as `E-01` with no space. It is
   shown in floating point because 0.5555555556 needs 11 digit positions in
