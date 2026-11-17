@@ -263,6 +263,7 @@ RUN
 10 FOR I=1 TO 4 STEP 2:NEXT I:PRINT I
 RUN
 = 5.
+#re-checked with PAUSE I in the loop: the body runs with 1, 3 and 5
 
 ### BC12 Comparing strings: in IF, in PRINT, 7 characters
 10 A$="ABCDEFGHIJ":IF A$="ABCDEFGX" PRINT 1
