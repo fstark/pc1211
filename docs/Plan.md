@@ -15,10 +15,11 @@ printer plays the CE-122.
 
 ## Decisions
 
-* The deliverable is 8085 assembly, written directly. No C twin to keep in
-  sync. The one exception is the numeric core, whose rules and algorithms
-  are first pinned in a Python reference implementation (math/reference.py) against the
-  oracle readings, then transcribed.
+* The deliverable is 8085 assembly. Each layer is first pinned in a Python
+  reference implementation against the oracle readings, then transcribed
+  in one pass and tested against that reference: math/reference.py for
+  the numeric core, a basic reference for the language (revised
+  2026-11-17; originally only math had one). No C twin.
 * Assembler: the Macroassembler AS (asl), built from source. Macros, includes,
   structured directives, 8085 undocumented instructions.
 * Test bed: a purpose-built headless Portal emulator on the Mac, with a
@@ -79,10 +80,17 @@ kept hard: a file belongs to one of the three.
    against the Python reference implementation and the corpus. Needs the emulator and the
    assembler, which are built at this point (machine/ side, but no PC-1211
    behaviour involved yet).
-4. **Basic.** Tokenizer, evaluator, statements, storage, against
-   basic/Oracle_Basic.md. Decision to take early in this step: a
-   sequence interpreter shared by basic and math (math/Core.md, Size).
-5. **Machine.** Modes, display, keyboard, LIST, MEM, printer as CE-122, the
+4. **Basic, in Python.** Tokenizer, evaluator, statements, storage,
+   specified and implemented as a Python reference on top of
+   math/reference.py, against basic/Oracle_Basic.md and the manual.
+   It models the real machine's structures (the RAM map, one-byte
+   tokens, the data and function stacks) so MEM, depth limits and errors
+   come out right, and so the 8085 version is a transcription.
+5. **Basic in 8085.** The language in assembly in one pass, tested in the
+   emulator against the Python reference and the corpus. Decision to take
+   at the start of this step: a sequence interpreter shared by basic and
+   math (math/Core.md, Size).
+6. **Machine.** Modes, display, keyboard, LIST, MEM, printer as CE-122, the
    loader and the boot ROM, against machine/Oracle_Machine.md and the real
    Portal.
 
@@ -121,7 +129,7 @@ kept hard: a file belongs to one of the three.
   It still builds and runs its tests from archive/c-interpreter. Nothing new
   depends on it.
 
-## Open hardware questions, parked until step 5
+## Open hardware questions, parked until step 6
 
 * Serial: UART port numbers and baud clock.
 * Beep hardware on the Portal.

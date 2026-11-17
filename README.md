@@ -20,9 +20,6 @@ a real PC-1211.
   extracted reference from the instruction manual.
 * [docs/PC-1211_Service_Manual_Notes.md](docs/PC-1211_Service_Manual_Notes.md):
   RAM map, buffers and 12-digit arithmetic from the service manual.
-* [docs/Clarifications.md](docs/Clarifications.md): early decisions on
-  behavior; the manual and the oracle corpus take precedence where they
-  disagree.
 * [reference/](reference/): the PC-1211 instruction and service manuals, the
   CE-122 service manual, the Tandy PC-1 printer manual.
 * [tests/](tests/) and [samples/](samples/): BASIC programs. The tests were

@@ -203,7 +203,7 @@ Python.
 code (from 10^x on) is glue, pointer loads and calls to the operations
 (80 calls, about 9-10 bytes each).
 
-A sequence interpreter is kept in reserve, to decide in step 4:
+A sequence interpreter is kept in reserve, to decide in step 5 (basic in 8085):
 
 * `call fseq`, then 2 bytes per operation (opcode; destination and
   source as two 4-bit numbers: the temporaries, the constants, the
@@ -216,7 +216,7 @@ A sequence interpreter is kept in reserve, to decide in step 4:
   about 250 to 330 bytes in the math alone (the 80 calls fall into about
   70 short runs between control code, each paying `call fseq` and END).
 * Worth more if basic's expression evaluator uses the same mechanism,
-  hence the decision in step 4. Choices so far favour size, then speed: FDIV keeps its
+  hence the decision in step 5. Choices so far favour size, then speed: FDIV keeps its
 complement-and-add-back loop because the 8080's decimal subtraction is
 about 50% slower per byte than an add, which made the compare-first
 version 27 bytes smaller but 27% slower.
