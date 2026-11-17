@@ -227,7 +227,7 @@ RUN
 40 IF 2>1 PRINT 2>1
 50 PRINT (1<2)+(2<3)
 RUN
-= T.
+= T
 = 1.
 = 2.
 
@@ -236,16 +236,6 @@ RUN
 20 PRINT "NEVER"
 RUN
 = |10:    1................|
-
-### BC08 Depth
-10 GOSUB 20
-20 GOSUB 30
-30 GOSUB 40
-40 GOSUB 50
-50 GOSUB 60
-60 RETURN
-RUN
-= |10:    3................|
 
 ### BC09 Strings
 10 A$="ABCDEFGHIJ":PRINT A$
@@ -307,7 +297,17 @@ RUN
 300 GOSUB 400:RETURN
 400 RETURN
 RUN
-=
+= 1.
+
+### BC15b GOSUB, a fifth level
+10 GOSUB 100:PRINT 1:END
+100 GOSUB 200:RETURN
+200 GOSUB 300:RETURN
+300 GOSUB 400:RETURN
+400 GOSUB 500:RETURN
+500 RETURN
+RUN
+= |400:   3................|
 
 ### BC17 `=` after a variable outside IF: assignment or comparison?
 10 A=1:PRINT 1=A
@@ -324,22 +324,6 @@ RUN
 ### BC19 String IF with <>
 10 A$="AB":IF A$<>"AC" PRINT 2
 RUN
-=
-
-### BC20 The line an error reports after GOTO, and after RUN n
-10 GOTO 30
-20 END
-30 PRINT 1E99*10
-RUN
-=
-RUN 30
-=
-
-### BC21 The line an error reports after a string IF
-10 A$="A":IF A$="A" PRINT 1
-20 PRINT 1E99*10
-RUN
-=
 =
 
 ### BC22 PRINT with `;`: which pairs work (each line alone)

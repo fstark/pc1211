@@ -451,6 +451,7 @@ class Basic:
                     push_op('(', None)
                     p += 1
                 else:
+                    literal = b == CODE['"']
                     v, p = self.operand(p, push_op)
                     if v is not None:
                         push_val(v)
@@ -469,6 +470,12 @@ class Basic:
                     push_val(self.load(k, arg))
                 continue
             op = binop_at(r, p)
+            if op and literal:
+                # an operator after a string literal: error 1 with no line
+                # number (BC12; BC18 pending)
+                ex = Err(1)
+                ex.no_line = True
+                raise ex
             if op:
                 txt, n = op
                 if txt == '^':
@@ -792,7 +799,9 @@ class Basic:
                     p += 3               # EOL, then the next line number
                 # else p is the body of a line jumped to
         except Err as ex:
-            out.append(show_error(ex.code, self.line_of(here)))
+            line = None if getattr(ex, 'no_line', False) else \
+                self.line_of(here)
+            out.append(show_error(ex.code, line))
         except NeedInput:
             pass
 
