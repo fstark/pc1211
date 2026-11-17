@@ -41,7 +41,7 @@ values of `^` itself are in math section MB.
 
 ### BA01
 > 2^3^2
-= 512
+= 512.
 
 ### BA02
 > 3^4^2
@@ -49,7 +49,7 @@ values of `^` itself are in math section MB.
 
 ### BA03
 > -2^2
-= -4
+= -4.
 
 ### BA04
 > 2^-2
@@ -115,6 +115,46 @@ follows a function.
 ### BB28
 > INT 2.5A
 = 5.
+
+---
+
+## BD. Expression limits and spaces (P1)
+
+What this tells us: how deep an expression may go (the service manual gives
+a data stack of 8 stages and a function stack of 16, 15 for parentheses),
+which error an overflow gives, whether a missing `)` is closed for you, and
+whether a keyword may contain a space. BD01, BD05 and BD07 were reported in
+chat on 2026-11-17 and written down here; BD02 needs the error code.
+
+### BD01 10 values pending
+> 1^1^1^1^1^1^1^1^1^1
+= 1.
+
+### BD02 11 values pending. Write the error code.
+> 1^1^1^1^1^1^1^1^1^1^1
+=
+
+### BD03 15 pairs of parentheses
+> (((((((((((((((1)))))))))))))))
+=
+
+### BD04 16 pairs of parentheses
+> ((((((((((((((((1))))))))))))))))
+=
+
+### BD05 a missing parenthesis at the end of the line (DEG)
+> SIN(30
+= 0.5
+
+### BD06 a missing parenthesis before a colon
+10 A=(1+2:PRINT A
+RUN
+=
+
+### BD07 a space inside a keyword
+10 P RINT 1
+RUN
+= 1.
 
 ---
 

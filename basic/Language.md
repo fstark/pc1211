@@ -41,16 +41,17 @@ the 8085). Open questions are in section 8.
 * Lines are kept in line number order; entering a line moves the lines
   after it, a line with no body deletes. Lines 1-999. Program larger than
   the shared area: error 4. **manual** pp.32-33
-* Spaces outside strings are not stored: `A B` is `AB`. **oracle** BB11.
-  A keyword must be typed without spaces inside: **choice** (the PC-1500
-  drops spaces inside keywords too; open, section 8).
+* Spaces outside strings are not stored, inside keywords included: `A B`
+  is `AB`, `P RINT` is PRINT. **oracle** BB11, BD07
 * A keyword is recognised wherever its letters appear, the longest first;
   there is no word boundary. **PC-1500**
-* A run of letters ending in a period is an abbreviation: the first keyword
-  in table order that starts with those letters. The table order in
-  reference.py (KEYWORDS) gives every abbreviation in the manual's table
-  (pp.98-102): `D.` and `DE.` DEBUG, `DEG.` DEGREE, `IN.` INPUT, `CO.` CONT,
-  `T.` THEN, `S.` STOP. **manual**, mechanism **PC-1500**
+* Letters ending in a period are an abbreviation: the first keyword in
+  table order that starts with those letters. Any prefix works (`P.`,
+  `PR.`, `PRI.` are PRINT); the order decides only between keywords that
+  share it. The order in reference.py (KEYWORDS) gives every abbreviation
+  in the manual's table (pp.98-102): `D.` and `DE.` DEBUG, `DEG.` DEGREE,
+  `IN.` INPUT, `CO.` CONT, `T.` THEN, `S.` STOP, `PA.` PAUSE. **manual**,
+  mechanism **PC-1500**
 * After REM the rest of the line is stored as typed.
 
 ## 3. Expressions
@@ -83,9 +84,13 @@ Priorities, highest first (**manual** p.27):
 * Unary plus is ignored. Only A( and A$( take an index; `B(2)` is error 1.
 * Strings: a literal or a string variable. `=` and `<>` compare two strings;
   any other operation with a string is error 1. **choice**, BC09 pending.
-* Data stack 8 stages, function stack 16 (15 for parentheses): overflow
-  is error 1. **manual** (service manual p.2) for the sizes; how they are
-  counted and the error code are open (section 8).
+* At most 10 values at once, the one being built included: ten `1^`
+  terms work, eleven fail. **oracle** BD01, BD02. The service manual's 8
+  stages plus, presumably, two working registers. Function stack 16 stages
+  (15 for parentheses), **manual** (service manual p.2); BD03 and BD04 will
+  say how it counts. Overflow is error 1 until BD02 gives the code.
+* The end of the expression closes any open parenthesis: `SIN(30` is 0.5.
+  **oracle** BD05. Whether `:` does too is BD06.
 
 ## 4. Statements
 
@@ -130,10 +135,9 @@ of math/Oracle_Math.md through the tokenizer and the evaluator.
 
 ## 8. Open
 
-Candidate oracle tests, not in the corpus yet:
+Waiting for readings in basic/Oracle_Basic.md:
 
-* Stack depth. `((((((((((((((((1))))))))))))))))` with 15 and with 16
-  pairs; `1^1^1^1^1^1^1^1` (8 values pending) and with 9 ones. Gives the
-  limits and the error code.
-* `SIN(30`: does the machine close a parenthesis at the end of the line?
-* `10 P RINT 1` then LIST: are spaces dropped inside a keyword?
+* BD02: the error code of a stack overflow.
+* BD03, BD04: the parenthesis limit.
+* BD06: whether `:` closes an open parenthesis.
+* BC01-BC10: the statements.

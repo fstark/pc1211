@@ -71,9 +71,9 @@ FUNCTIONS = {TOK[f] for f in ('SIN', 'COS', 'TAN', 'ASN', 'ACS', 'ATN',
 
 def tokenize(text):
     """A typed line (no line number) to its stored bytes, without EOL.
-    Spaces outside strings are dropped (BB11); keywords are taken longest
-    first, or as a period abbreviation; letters, digits and signs are
-    stored as characters, one step each (UB03)."""
+    Spaces outside strings are dropped, inside keywords too (BB11, BD07);
+    keywords are taken longest first, or as a period abbreviation; letters,
+    digits and signs are stored as characters, one step each (UB03)."""
     out, i = [], 0
     s = ''.join(c.upper() if c.isascii() else c for c in text)   # π stays π
     while i < len(s):
@@ -102,21 +102,22 @@ def tokenize(text):
             i += m.end()
             continue
         if c.isalpha():
-            # a run of letters ending in a period is an abbreviation: the
-            # first keyword in table order with those letters (DEG. is
-            # DEGREE, not the function DEG)
-            m = re.match(r'[A-Z]+\.', s[i:])
-            ab = m and next((w for w in KEYWORDS
-                             if w.startswith(m.group(0)[:-1])), None)
-            if ab:
-                out.append(TOK[ab])
-                i += m.end()
-                continue
-            full = [w for w in KEYWORDS if s.startswith(w, i)]
-            if full:
-                w = max(full, key=len)
+            # letters ending in a period are an abbreviation: the first
+            # keyword in table order that starts with them (P. and PR. are
+            # PRINT, DEG. is DEGREE, not the function DEG)
+            pre, j = letters(s, i)
+            if j < len(s) and s[j] == '.':
+                ab = next((w for w in KEYWORDS if w.startswith(pre)), None)
+                if ab:
+                    out.append(TOK[ab])
+                    i = j + 1
+                    continue
+            # else the longest keyword; spaces inside it do not count (BD07)
+            best = max(((w, keyword_end(s, i, w)) for w in KEYWORDS),
+                       key=lambda m: (m[1] is not None, len(m[0])))
+            if best[1] is not None:
+                w, i = best
                 out.append(TOK[w])
-                i += len(w)
                 if w == 'REM':
                     out += [ord(ch) for ch in s[i:]]
                     break
@@ -124,6 +125,28 @@ def tokenize(text):
         out.append(ord(c))
         i += 1
     return out
+
+
+def letters(s, i):
+    """The letters from i, spaces skipped: (letters, index after)."""
+    t = ''
+    while i < len(s) and (s[i].isalpha() and s[i].isascii() or s[i] == ' '):
+        t += s[i].strip()
+        i += 1
+    while i > 0 and s[i - 1] == ' ':
+        i -= 1
+    return t, i
+
+
+def keyword_end(s, i, w):
+    """Index after keyword w typed at i, spaces allowed inside, or None."""
+    for ch in w:
+        while i < len(s) and s[i] == ' ':
+            i += 1
+        if i >= len(s) or s[i] != ch:
+            return None
+        i += 1
+    return i
 
 
 def detokenize(body):
@@ -171,7 +194,9 @@ def show(v):
 # Priorities, manual p.27 (higher binds tighter). '(' and the A( marker
 # have none: nothing reduces past them.
 P_REL, P_ADD, P_MUL, P_NEG, P_POW, P_FN, P_IMP, P_POW3 = range(8)
-DATA_STAGES = 8          # service manual p.2; how the 1211 counts: open
+DATA_STAGES = 10         # values, the current one included (BD01, BD02);
+                         # the service manual's 8 stages plus, presumably,
+                         # the two working registers
 FUNC_STAGES = 16         # 15 for parentheses: one stage is the bottom
 STACK_ERR = 1            # error code on overflow: open (Language.md)
 TERMINATORS = {ord(':'), ord(','), ord(';'), EOL, TOK['THEN'], TOK['TO'],
@@ -392,10 +417,14 @@ class Basic:
             raise Err(1)                 # a number, ( or a function (BB08..19)
         if expect:
             raise Err(1)
-        while ops and ops[-1][1] is not None:
-            reduce_one()
-        if ops:
-            raise Err(1)                 # unclosed parenthesis: open question
+        while ops:                       # the end closes what is open (BD05)
+            if ops[-1][1] is not None:
+                reduce_one()
+                continue
+            kind, _, arg = ops.pop()
+            if kind == 'A(':
+                k = M.to_int(num(vals.pop()))
+                push_val(self.load(k, arg))
         return vals[0], p
 
     def operand(self, p, push_op):
