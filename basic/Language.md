@@ -33,10 +33,14 @@ observable; picked for the 8085). Open questions are in section 8.
   table CodeOld, file type 80H, shared with the later "old BASIC" pockets):
   space 11H, `"` 12H, `$` 18H, π 19H, √ 1AH, `,` `;` `:` 1BH-1DH,
   `( ) > < = + - * / ^` 30H-39H, digits 40H-49H, `.` 4AH, the exponent
-  marker 4BH, A-Z 51H-6AH. 4CH `█` and 4EH `_` are the cursor, over a
-  character and at the end of the line (**oracle**, observed). Keywords: TO STEP THEN 90H-92H, the functions
+  marker 4BH, A-Z 51H-6AH. Keywords: TO STEP THEN 90H-92H, the functions
   SIN-DMS A0H-ADH, the commands RUN-CLOAD B0H-B7H, GRAD PRINT INPUT RADIAN
   DEGREE CLEAR C0H-C5H, IF-RETURN D0H-DEH. **tape dumps**
+* The cursors are display glyphs, probably never stored: `█` over a
+  character, `_` at the end of the line, and for insertion a frame (top
+  and bottom rows full, the corner dots of rows 2 and 6). The table's 4CH
+  `█` and 4EH `_` match the first two; whether 4DH (`~` in wav2bin) is the
+  insertion frame is a guess. **oracle**, observed; for the machine layer.
 * A stored line is the line number (2 steps), the body, and an end marker
   (1 step). **oracle** UB03 (no length byte, unlike the PC-1500). The line
   number is 3 BCD digits, hundreds in the first byte; the end marker is 00H.
@@ -102,9 +106,10 @@ Priorities, highest first (**manual** p.27):
   terms work, ten fail. **oracle** BD01, BD02. That is the service
   manual's 8 stages plus the current value. At most 15 open parentheses:
   15 nested pairs work, 16 fail. **oracle** BD03, BD04. The function
-  stack's 16 stages (service manual p.2) are 15 plus a bottom entry; how
-  operators and parentheses share it is untested. Either overflow is
-  error 1. **oracle** BD02, BD04
+  stack's 16 stages (service manual p.2) are 15 plus a bottom entry, and
+  unary signs share them with parentheses: `-(` seven times and `-1` (15
+  entries) works, eight times (17) fails. **oracle** BD08. Either overflow
+  is error 1. **oracle** BD02, BD04
 * The end of the expression, end of line or `:`, closes any open
   parenthesis: `SIN(30` is 0.5, `A=(1+2:PRINT A` prints 3. **oracle** BD05,
   BD06
@@ -187,5 +192,4 @@ of math/Oracle_Math.md through the tokenizer and the evaluator.
 
 ## 8. Open
 
-Waiting for readings in basic/Oracle_Basic.md: BD08 (whether signs and
-parentheses share the 15 entries), BC01, BC02, BC06-BC11.
+Waiting for readings in basic/Oracle_Basic.md: BC01, BC02, BC06-BC11.
