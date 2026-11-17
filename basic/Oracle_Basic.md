@@ -173,10 +173,10 @@ RUN
 40 PRINT A
 50 PRINT B$
 RUN
-= |                        |
-= |                        |
-= |                        |
-= |                        |
+= |         1.5AB          |
+= |1.5AB                   |
+= |                     1.5|
+= |AB                      |
 
 ### BC02 PRINT form 4 with numbers. 24 columns between | |.
 10 PRINT 1/3,-1/3
@@ -184,10 +184,10 @@ RUN
 30 PRINT 123456789012,1
 40 PRINT "ABCDEFGHIJKLMNOP","X"
 RUN
-= |                        |
-= |                        |
-= |                        |
-= |                        |
+= | 3.33333E-01-3.33333E-01|
+= |      1.E 10          1.|
+= | 1.23456E 11          1.|
+= |ABCDEFGHIJKLX           |
 
 ### BC03 USING stays in effect until the next USING (the formatter itself is math section ME)
 10 USING "###.##":PRINT 1/3
@@ -227,15 +227,15 @@ RUN
 40 IF 2>1 PRINT 2>1
 50 PRINT (1<2)+(2<3)
 RUN
-=
-=
-=
+= T.
+= 1.
+= 2.
 
 ### BC07 Errors inside expressions
 10 A=1E99:PRINT A*10/10
 20 PRINT "NEVER"
 RUN
-=
+= |10:    1................|
 
 ### BC08 Depth
 10 GOSUB 20
@@ -245,16 +245,15 @@ RUN
 50 GOSUB 60
 60 RETURN
 RUN
-=
+= |10:    3................|
 
 ### BC09 Strings
 10 A$="ABCDEFGHIJ":PRINT A$
 20 PRINT A$="ABCDEFGX"
-30 B=A$
 RUN
-=
-=
-=
+= |ABCDEFG                 |
+= |20:    1................|
+#cursor up after the error: the cursor is on the `=`
 
 ### BC10 INPUT as expression
 10 INPUT A:PRINT A*2
@@ -270,5 +269,46 @@ RUN
 
 ### BC11 FOR variable when the step overshoots the limit
 10 FOR I=1 TO 4 STEP 2:NEXT I:PRINT I
+RUN
+=
+
+### BC12 Comparing strings: in IF, in PRINT, 7 characters
+10 A$="ABCDEFGHIJ":IF A$="ABCDEFGX" PRINT 1
+20 IF "AB"<>"AC" PRINT 2
+30 PRINT "AB"="AB"
+RUN
+=
+=
+=
+
+### BC13 A string into a number variable
+10 A$="X":B=A$
+RUN
+=
+
+### BC14 PRINT with three items
+10 PRINT "A";"B";"C"
+20 PRINT 1;2;3
+RUN
+=
+=
+
+### BC15 GOSUB, four levels
+10 GOSUB 100:PRINT 1:END
+100 GOSUB 200:RETURN
+200 GOSUB 300:RETURN
+300 GOSUB 400:RETURN
+400 RETURN
+RUN
+=
+
+### BC16 The line a fifth GOSUB reports
+10 A=1
+20 GOSUB 100
+100 GOSUB 200
+200 GOSUB 300
+300 GOSUB 400
+400 GOSUB 500
+500 END
 RUN
 =

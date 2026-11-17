@@ -894,12 +894,13 @@ def loop_int(v):
 
 
 def half(v, t):
-    """One item of PRINT x, y in its 12 columns: a number right-justified,
-    losing decimals if too long (the mantissa's, before an exponent); a
-    string left-justified, losing its tail (manual p.57)."""
+    """One item of PRINT x, y in its 12 columns: a number right-justified
+    in 11 columns after a sign column, losing decimals if too long (the
+    mantissa's, before an exponent): 1/3 is ` 3.33333E-01` (BC02); a
+    string left-justified, losing its tail (manual p.57, BC02)."""
     if isinstance(v, str):
         return t[:12].ljust(12)
-    while len(t) > 12:
+    while len(t.lstrip('-')) > 11:
         m = re.match(r'(.*\..*?)\d(E.*)?$', t)
         if not m:
             break
