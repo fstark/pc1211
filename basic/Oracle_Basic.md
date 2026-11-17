@@ -156,7 +156,7 @@ RUN
 RUN
 = 1.
 
-### BD08 parentheses and signs on one stack? 8 `-(` and one value: 16 entries if they share the 15
+### BD08 parentheses and signs on one stack? 7 `-(` and `-1` is 15 entries, 8 is 17
 > -(-(-(-(-(-(-(-1
 = 1.
 > -(-(-(-(-(-(-(-(-1
