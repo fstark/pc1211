@@ -979,3 +979,231 @@ digat1: ani     0Fh
         ori     '0'
         pop     d
         ret
+
+; ---------------------------------------------------------------- compare, INT, SGN, to integer
+
+; Compare X (HL) and Y (DE) on all 12 digits (Numbers.md section 9,
+; reference.compare): A = 0 if equal, 1 if X > Y, FFh if X < Y, with Z and
+; S set to match. Neither number changes. Unequal numbers are compared by
+; the sign of X - Y computed by FSUB, as the reference does, so X - Y
+; overflowing is error 1 (CY set).
+FCMP:
+        push    h
+        push    d
+        mvi     c,V_SIZE
+fcmp1:  ldax    d
+        cmp     m
+        jnz     fcmp2
+        inr     l
+        inr     e
+        dcr     c
+        jnz     fcmp1
+        pop     d
+        pop     h
+        xra     a                       ; equal: A = 0, Z, CY clear
+        ret
+fcmp2:  pop     d
+        pop     h
+        push    d
+        xchg                            ; DE -> X
+        lxi     h,DV
+        call    FMOV                    ; DV = X
+        pop     d
+        lxi     h,DV
+        call    FSUB                    ; DV = X - Y
+        rc
+        lda     DV
+        ora     a
+        jm      fcmp3
+        mvi     a,1                     ; X > Y (also if X - Y came out 0)
+        ora     a
+        ret
+fcmp3:  mvi     a,0FFh
+        ora     a                       ; S set, CY clear
+        ret
+
+; X = INT X, the largest integer <= X, on all 12 digits (Numbers.md
+; section 10, reference.int_).
+FINT:
+        shld    XP
+        inr     l
+        inr     l
+        mov     a,m
+        ora     a
+        rz                              ; 0
+        dcr     l
+        mov     a,m
+        sui     EXP_BIAS
+        jm      fint_small              ; e < 0
+        cpi     11
+        rnc                             ; e >= 11: already an integer (CY clear)
+        ; Clear the digits after digit e (0 = first); B collects them.
+        mov     c,a                     ; C = e
+        mvi     b,0
+        ora     a
+        rar                             ; A = byte holding digit e, CY = e odd
+        mov     d,a
+        adi     V_MAN
+        add     l
+        sui     V_EXP
+        mov     l,a                     ; HL -> byte of digit e
+        mov     a,c
+        rar                             ; CY = e odd
+        jc      fint1
+        mov     a,m                     ; e even: clear the low digit here
+        ani     0Fh
+        mov     b,a
+        mov     a,m
+        ani     0F0h
+        mov     m,a
+fint1:  mov     a,d
+        inr     l                       ; whole bytes after it
+        inr     a
+        cpi     6
+        jnc     fint3
+        mov     e,a
+fint2:  mov     a,m
+        ora     b
+        mov     b,a
+        mvi     m,0
+        inr     l
+        inr     e
+        mov     a,e
+        cpi     6
+        jc      fint2
+fint3:  mov     a,b
+        ora     a
+        rz                              ; nothing cleared: done
+        lhld    XP
+        mov     a,m
+        ora     a
+        rp                              ; positive: truncation is the floor
+        ; Negative with a fraction: one unit more in magnitude, at digit e.
+        mov     a,d
+        adi     V_MAN
+        add     l
+        mov     l,a                     ; HL -> byte of digit e
+        mov     a,c
+        rar
+        mvi     a,10h                   ; e even: the high digit
+        jnc     fint4
+        mvi     a,01h                   ; e odd: the low digit
+fint4:  add     m
+        daa
+        mov     m,a
+        jnc     fint6
+fint5:  mov     a,d                     ; carry into the bytes above
+        ora     a
+        jz      fint7                   ; out of the top: 10^(e+1)
+        dcr     d
+        dcr     l
+        mov     a,m
+        adi     1                       ; the carry (ORA above cleared CY)
+        daa
+        mov     m,a
+        jc      fint5
+fint6:  ora     a
+        ret
+fint7:  lhld    XP                      ; mantissa 1000..., exponent + 1
+        inr     l
+        inr     m
+        inr     l
+        mvi     m,10h
+        ora     a
+        ret
+fint_small:
+        ; |X| < 1: 0, or -1 for a negative number.
+        lhld    XP
+        mov     a,m
+        ora     a
+        jp      fadd_zero
+        mvi     c,V_SIZE
+        call    clear_n
+        lhld    XP
+        mvi     m,SIGN_NEG
+fint_one:
+        inr     l
+        mvi     m,EXP_BIAS
+        inr     l
+        mvi     m,10h
+        ora     a
+        ret
+
+; X = SGN X: -1, 0 or 1 (Numbers.md section 10).
+FSGN:
+        shld    XP
+        inr     l
+        inr     l
+        mov     a,m
+        ora     a
+        rz
+        lhld    XP
+        mov     a,m
+        push    psw
+        mvi     c,V_SIZE
+        call    clear_n
+        pop     psw
+        lhld    XP
+        mov     m,a                     ; the sign stays
+        jmp     fint_one
+
+; HL = the number at DE as an integer, for an index or a line number
+; (Numbers.md section 9, reference.to_int): rounded to 10 digits, then
+; truncated. A magnitude above 9999 gives +-10000: every range basic
+; checks is well inside, so it still fails the check. Error 1 if the
+; rounding overflows. The number is not changed.
+FTOI:
+        lxi     h,DV
+        call    FMOV
+        lxi     h,DV
+        call    FROUND
+        rc
+        lxi     h,0
+        lda     DV + V_MAN
+        ora     a
+        rz                              ; 0 (CY clear)
+        lda     DV + V_EXP
+        cpi     EXP_BIAS
+        jc      ftoi_zero               ; |X| < 1: 0
+        sui     EXP_BIAS
+        cpi     4
+        jnc     ftoi_big
+        inr     a
+        mov     b,a                     ; B = digits before the point
+        mvi     c,0                     ; C = digit index
+ftoi1:  dad     h                       ; HL * 10
+        mov     d,h
+        mov     e,l
+        dad     h
+        dad     h
+        dad     d
+        mov     a,c
+        push    h
+        call    digit_at
+        pop     h
+        sui     '0'
+        mov     e,a
+        mvi     d,0
+        dad     d
+        inr     c
+        dcr     b
+        jnz     ftoi1
+        jmp     ftoi_sign
+ftoi_zero:
+        ora     a                       ; HL = 0, CY clear
+        ret
+ftoi_big:
+        lxi     h,10000
+ftoi_sign:
+        lda     DV
+        ora     a
+        rp                              ; CY clear
+        mov     a,h                     ; HL = -HL
+        cma
+        mov     h,a
+        mov     a,l
+        cma
+        mov     l,a
+        inx     h
+        ora     a
+        ret

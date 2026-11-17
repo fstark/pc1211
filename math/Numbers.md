@@ -190,6 +190,10 @@ A USING mask formats a number for PRINT (ME01 to ME08).
 
 * Comparison sees all **12 digits**: `2/3*3<2` is true and `2/3*3=2` is
   false (ME04).
+* Comparison **subtracts**: `IF 9E99>-9E99` is error 1 (ME09), the
+  overflow of 9E99 + 9E99; a compare that looked at the signs first would
+  have answered. The result is the sign of X - Y from the ordinary
+  subtract (section 5).
 * Where a statement needs an integer (an index, a line number), the value
   is **rounded to 10 digits, then truncated**, the rounding being the one
   of a memory (section 2): A(2/3*3) is B, A(1.5) is A, A(2.9) is B (ME05),

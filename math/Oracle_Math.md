@@ -1116,3 +1116,10 @@ RUN
 = |       6................|
 = |       6................|
 = |       6................|
+
+### ME09 Comparing two huge numbers of opposite sign (GREATER then END: signs compared first / error 1: compared by subtracting, 9E99 + 9E99 overflows)
+10 IF 9E99>-9E99 PRINT "GREATER"
+20 PRINT "END"
+RUN
+(write every displayed line, one per = ; add lines if needed)
+= |10:    1................|

@@ -851,9 +851,11 @@ def split_statements(body):
 
 def reading(txt):
     """A display in comparable form: no bars, no spaces; an error recorded
-    as `1....` and the implementation's 'ERROR 1' both become 'ERROR1'."""
+    as `1....` and the implementation's 'ERROR 1' both become 'ERROR1'.
+    An error in a program shows its line first (`10:    1....`, ME09);
+    the math corpus does not test the line, so it is dropped."""
     t = txt.strip().strip('|').strip()
-    mm = re.fullmatch(r'(\d)\.{3,}', t)
+    mm = re.fullmatch(r'(?:\d+:\s*)?(\d)\.{3,}', t)
     if mm:
         return 'ERROR' + mm.group(1)
     return re.sub(r'\s+', '', t)

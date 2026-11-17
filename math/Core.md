@@ -77,6 +77,10 @@ CORE_RAM, an address the including file defines, within one page.
 | FADD, FSUB | X = X + Y, X = X - Y, with the alignment bug (Numbers.md section 5); error 1 at exponent 100, X then undefined; below 1E-99 the result is 0 |
 | FMUL | X = X * Y, the exact product truncated to 12 digits; error 1 at exponent 100; below 1E-99, 0 |
 | FDIV | X = X / Y, the exact quotient truncated to 12 digits; divide by 0 is error 1 |
+| FCMP | A = 0, 1 or FFh for X = Y, X > Y, X < Y on all 12 digits, Z and S to match; neither changes. By the sign of X - Y, as the PC-1211 does: X - Y overflowing is error 1 (ME09) |
+| FINT | X = INT X, the floor on all 12 digits |
+| FSGN | X = SGN X: -1, 0 or 1 |
+| FTOI | HL = the number at DE as an index or line number: rounded to 10 digits, truncated; magnitudes above 9999 give +-10000, outside every range basic checks |
 | FDISP | Text at HL = the number at DE as the display shows it; ASCII, 0-terminated, at most 16 characters, length in B; error 1 if the rounding overflows (MA98); the number is not changed |
 
 Add and subtract copy Y's mantissa to a scratch register, shift the
@@ -102,6 +106,6 @@ with a space in the sign position (`1.E 10`), as the corpus records it;
 the Portal's display maps `E` to its own character (docs/Plan.md).
 
 python3 math/test_core.py also replays math/Oracle_Math.md with
-reference.py's add, sub, mul, div, round10, neg, abs and display
-running on the 8085, including inside the function algorithms: every
-reading matches.
+reference.py's add, sub, mul, div, round10, neg, abs, display, INT,
+SGN, compare and to_int running on the 8085, including inside the
+function algorithms: every reading matches.

@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "machine", "emu"))
 
 import reference as ref                     # noqa: E402
 from asm import assemble                     # noqa: E402
-from cpu import CPU, F_CY                    # noqa: E402
+from cpu import CPU, F_CY, F_S, F_Z                    # noqa: E402
 
 EXP_BIAS = 128
 SIGN_NEG = 0x80
@@ -401,7 +401,99 @@ class Display(CoreTest):
         print("\n  FDISP slowest: %d T-states" % slowest)
 
 
+def int_numbers(n, seed=11):
+    """Numbers for INT, SGN and to-integer: every exponent from -2 to 12,
+    fractions that are 0, small, or all nines, both signs."""
+    rnd = random.Random(seed)
+    xs = specials() + operands(n, seed)
+    for e in range(-2, 13):
+        for _ in range(40):
+            keep = min(12, max(1, e + 1))
+            head = str(rnd.randint(1, 9)) + "".join(rnd.choice("09") if rnd.random() < 0.5
+                                                    else rnd.choice("0123456789")
+                                                    for _ in range(keep - 1))
+            tail = rnd.choice(["", "0" * 11, "9" * 11, "0" * 10 + "1", "5",
+                               "".join(rnd.choice("0123456789") for _ in range(11))])
+            digits = (head + tail)[:12].ljust(12, "0")
+            xs.append((rnd.random() < 0.5, e, int(digits)))
+        xs.append((True, e, 999999999999))
+        xs.append((False, e, 999999999950))
+    return xs
+
+
+def to_int_clamped(x):
+    k = ref.to_int(x)
+    return max(-10000, min(10000, k))
+
+
+class CompareInt(CoreTest):
+    def test_fcmp(self):
+        cpu, bad = self.core.cpu, []
+        pairs = add_pairs(3000, seed=90) + [(x, x) for x in specials()]
+        for x, y in pairs:
+            want = expected(ref.compare, x, y)
+            cpu.load(X_PAGE_END - 8, Val.encode(x))
+            cpu.load(Y_PAGE_END - 8, Val.encode(y))
+            cpu.hl, cpu.de, cpu.sp = X_PAGE_END - 8, Y_PAGE_END - 8, STACK
+            cpu.call(self.core.img.sym["FCMP"], max_cycles=10 ** 7)
+            if cpu.flag(F_CY):
+                got = ref.Err(cpu.a)
+            else:
+                got = {0: 0, 1: 1, 0xFF: -1}.get(cpu.a, "A=%02X" % cpu.a)
+                flags_ok = (cpu.flag(F_Z) == (got == 0)) and (cpu.flag(F_S) == (got == -1))
+                if not flags_ok:
+                    bad.append("%s, %s: flags %02X for %s" % (show(x), show(y), cpu.f, got))
+            if (cpu.read(X_PAGE_END - 8, 8) != Val.encode(x)
+                    or cpu.read(Y_PAGE_END - 8, 8) != Val.encode(y)):
+                bad.append("%s, %s: an operand changed" % (show(x), show(y)))
+            if not same(got, want):
+                bad.append("%s, %s: got %s, want %s" % (show(x), show(y), got, want))
+        if bad:
+            self.fail("FCMP: %d wrong\n  %s" % (len(bad), "\n  ".join(bad[:10])))
+
+    def test_fint(self):
+        self.check("FINT", ref.int_, int_numbers(1000))
+
+    def test_fsgn(self):
+        self.check("FSGN", ref.sgn, int_numbers(300))
+
+    def test_ftoi(self):
+        cpu, bad = self.core.cpu, []
+        for x in int_numbers(1000) + [ref.literal("2.9"), ref.literal("1.5")]:
+            want = expected(to_int_clamped, x)
+            cpu.load(Y_PAGE_END - 8, Val.encode(x))
+            cpu.de, cpu.sp = Y_PAGE_END - 8, STACK
+            cpu.call(self.core.img.sym["FTOI"], max_cycles=10 ** 7)
+            if cpu.flag(F_CY):
+                got = ref.Err(cpu.a)
+            else:
+                got = cpu.hl - 0x10000 if cpu.hl & 0x8000 else cpu.hl
+            if not same(got, want):
+                bad.append("%s: got %s, want %s" % (show(x), got, want))
+        if bad:
+            self.fail("FTOI: %d wrong\n  %s" % (len(bad), "\n  ".join(bad[:10])))
+
+
 class Corpus(CoreTest):
+    def compare(self, x, y):
+        cpu = self.core.cpu
+        cpu.load(X_PAGE_END - 8, Val.encode(x))
+        cpu.load(Y_PAGE_END - 8, Val.encode(y))
+        cpu.hl, cpu.de, cpu.sp = X_PAGE_END - 8, Y_PAGE_END - 8, STACK
+        cpu.call(self.core.img.sym["FCMP"], max_cycles=10 ** 7)
+        if cpu.flag(F_CY):
+            raise ref.Err(cpu.a)
+        return {0: 0, 1: 1, 0xFF: -1}[cpu.a]
+
+    def to_int(self, x):
+        cpu = self.core.cpu
+        cpu.load(Y_PAGE_END - 8, Val.encode(x))
+        cpu.de, cpu.sp = Y_PAGE_END - 8, STACK
+        cpu.call(self.core.img.sym["FTOI"], max_cycles=10 ** 7)
+        if cpu.flag(F_CY):
+            raise ref.Err(cpu.a)
+        return cpu.hl - 0x10000 if cpu.hl & 0x8000 else cpu.hl
+
     def display(self, x):
         cpu = self.core.cpu
         cpu.load(Y_PAGE_END - 8, Val.encode(x))
@@ -420,7 +512,8 @@ class Corpus(CoreTest):
 
     ROUTED = {"add": "FADD", "sub": "FSUB", "mul": "FMUL", "div": "FDIV",
               "round10": "FROUND", "neg": "FNEG", "absv": "FABS",
-              "display": "FDISP"}
+              "display": "FDISP", "int_": "FINT", "sgn": "FSGN",
+              "compare": "FCMP", "to_int": "FTOI"}
 
     def test_replay(self):
         import contextlib
@@ -432,6 +525,10 @@ class Corpus(CoreTest):
                 calls[name] += 1
                 if name == "FDISP":
                     return self.display(x)
+                if name == "FCMP":
+                    return self.compare(x, y)
+                if name == "FTOI":
+                    return self.to_int(x)
                 got, _, _ = self.core.call(name, x, y)
                 if isinstance(got, ref.Err):
                     raise got
