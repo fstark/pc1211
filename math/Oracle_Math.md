@@ -488,6 +488,14 @@ note: no error indicator
 > 9.999999999E99+9E89
 = |       1................|
 
+### MA99 the MA98 value stored in a memory: does the store overflow, and what does A hold afterwards? (error 1, then 5. if the store is abandoned / error 1, then something else if A was written / no error if the store clamps or truncates)
+> A=5
+= 5.
+> A=9.999999999E99+9E89
+= |       1................|
+> A
+= 5.
+
 ---
 
 ## MB. Power, root and division edges

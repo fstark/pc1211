@@ -1,0 +1,75 @@
+# The 8085 numeric core
+
+How math/core/ holds numbers and how its routines are called. The rules
+the routines implement are math/Numbers.md and math/Functions.md;
+math/reference.py is the reference they are tested against
+(math/test_core.py).
+
+## Values, 8 bytes
+
+A value is 8 bytes, typed, and the same layout is used everywhere: in a
+memory, on the data stack, in the core's registers. 8 bytes because the
+RAM map (docs/PC-1211_Service_Manual_Notes.md) gives every memory 8 bytes
+and MEM counts them; the same 8 bytes hold a number or a string.
+
+| Offset | Number | String |
+|---|---|---|
+| 0 | Type and sign: 00H positive, 80H negative | String type: bits 0-6 not 0 (step 4) |
+| 1 | Exponent + 128 (29..227), 0 for zero | Up to 7 characters (step 4) |
+| 2-7 | 12 digits, packed BCD, most significant first | |
+
+* A value is a number when bits 0-6 of byte 0 are 0. Basic checks this;
+  the math routines assume a number.
+* Normalised: the first digit is not 0, so byte 2 is at least 10H. Zero
+  is all 8 bytes 0, with no sign (Numbers.md section 1); a number is zero
+  exactly when byte 2 is 0. A cleared memory is the number 0.
+* A memory holds a number rounded to 10 digits (Numbers.md section 2):
+  storing is FMOV then FROUND, which leaves digits 11 and 12 at 0.
+  Loading is FMOV. On the data stack all 12 digits are live.
+* Every routine takes and returns this canonical form; the test harness
+  rejects anything else (bad BCD nibble, unnormalised mantissa, a signed
+  zero, type bits set).
+* An add that carries out of the 12 digits gets the carry back in CY and
+  normalises by one right shift; no overflow digits are stored.
+* The 14-digit windows of Numbers.md section 11 (two overflow digits
+  above the 12, the PC-1500 ROM's bytes 1 to 7) are scratch registers
+  inside the routines that need them (the function loops, maybe multiply
+  and divide), 7 bytes each. They are not values.
+
+Why binary and biased for the exponent: comparing two exponents is an
+unsigned compare, the difference of two exponents (up to 198) fits in a
+byte, and the condition of the add bug (Numbers.md section 5,
+eY < 0 <= eX) is two compares with 128. Display conversion turns the
+exponent into two digits once. The sign shares byte 0 with the type
+because the exponent's 199 values fill byte 1.
+
+Why packed BCD: adding is the inner loop of multiply, divide and every
+function, and packed BCD adds two digits per DAA. Its cost on the 8085 is
+the one-digit shift (there is no RLD); multiply and divide can avoid most
+of them by working a byte, two digits, at a time.
+
+## Placement
+
+No value crosses a 256-byte boundary. Routines step through a value with
+INR L / DCR L and INR E / DCR E (4 T-states) instead of INX / DCX (6).
+Memories are 8-byte aligned, so they qualify; the data stack and the
+core's scratch registers are placed to.
+
+## Calling convention
+
+* HL points to the destination, DE to the source. A binary operation
+  computes X op Y into X (HL), Y (DE) is read only and may be in ROM. A
+  unary operation works on X in place.
+* Return: CY clear on success. CY set on error, with A holding the
+  error code the display shows (1 for overflow and divide by zero).
+* Registers are not preserved unless the routine says so.
+
+## Routines
+
+| Name | Does |
+|---|---|
+| FMOV | X = Y, any value; also load and plain copy |
+| FNEG | X = -X; zero stays unsigned |
+| FABS | X = \|X\| |
+| FROUND | X = X rounded to 10 digits, half away from zero; error 1 if that carries the exponent to 100, X unchanged |
+| FST | X = Y rounded to 10 digits: a store into a memory; on error 1 the memory keeps its old value (MA99) |

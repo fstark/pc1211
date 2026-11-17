@@ -1,0 +1,258 @@
+#!/usr/bin/env python3
+"""The 8085 numeric core (math/core/) against the reference (reference.py).
+
+    python3 math/test_core.py           all tests
+    python3 math/test_core.py -v        with names
+
+The core is assembled with asl and run in the 8085 emulator
+(machine/emu). Each routine is called on many operands, special and
+random, and its result compared with reference.py bit for bit in the
+layout of math/Core.md.
+"""
+import os
+import random
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "..", "machine", "emu"))
+
+import reference as ref                     # noqa: E402
+from asm import assemble                     # noqa: E402
+from cpu import CPU, F_CY                    # noqa: E402
+
+EXP_BIAS = 128
+SIGN_NEG = 0x80
+STACK = 0xF000
+# Operands end exactly on a page boundary, to catch a routine that steps
+# a pointer across one (math/Core.md, Placement).
+X_PAGE_END, Y_PAGE_END = 0x8300, 0x8100
+
+
+# ------------------------------------------------------------ the formats
+
+class Val:
+    """A value, 8 bytes (math/Core.md): type and sign, exponent, 12 digits."""
+    size = 8
+
+    @staticmethod
+    def encode(x):
+        n, e, m = x
+        if m == 0:
+            return bytes(8)
+        return bytes([SIGN_NEG if n else 0, e + EXP_BIAS]) + bytes.fromhex("%012d" % m)
+
+    @staticmethod
+    def decode(b):
+        """8 bytes -> reference number; ValueError if not a canonical number."""
+        b = bytes(b)
+        if b[0] & ~SIGN_NEG & 0xFF:
+            raise ValueError("type bits set in %s" % b.hex())
+        digits = b[2:].hex()
+        if not digits.isdigit():
+            raise ValueError("bad BCD in %s" % b.hex())
+        m = int(digits)
+        if m == 0:
+            if b[0] or b[1]:
+                raise ValueError("non-canonical zero %s" % b.hex())
+            return ref.ZERO
+        if m < ref.TEN11:
+            raise ValueError("not normalised: %s" % b.hex())
+        e = b[1] - EXP_BIAS
+        if not -99 <= e <= 99:
+            raise ValueError("exponent out of range: %s" % b.hex())
+        return (bool(b[0]), e, m)
+
+
+def show(x):
+    return ref.fmt12(x) if isinstance(x, tuple) else str(x)
+
+
+# ------------------------------------------------------------ operands
+
+def specials():
+    """Values the corpus shows to matter: zero, ones, the 12-digit results
+    of 1/3*3 and 2/3*3, the extremes, and 10-digit memory values."""
+    one, two, three = ref.ONE, ref.from_int(2), ref.from_int(3)
+    third = ref.div(one, three)
+    vals = [
+        ref.ZERO, one, two, ref.from_int(10), ref.from_int(9),
+        third, ref.mul(third, three),                         # 0.999999999999
+        ref.mul(ref.div(two, three), three),                  # 1.99999999999
+        ref.literal("0.5"), ref.literal("1E-99"), ref.literal("1.5E-99"),
+        ref.literal("1E99"), (False, 99, 999999999999),       # largest 12-digit
+        ref.literal("9999999999"), ref.literal("1E11"), ref.literal("1E12"),
+        ref.literal("0.0000000001"), ref.PI,
+    ]
+    return vals + [ref.neg(v) for v in vals if v[2]]
+
+
+def random_number(rnd):
+    """A random number, biased towards the cases arithmetic gets wrong:
+    runs of 9s and 0s, short mantissas, exponents near 0 and near +-99."""
+    kind = rnd.random()
+    if kind < 0.05:
+        return ref.ZERO
+    if kind < 0.25:
+        digits = "".join(rnd.choice("09") for _ in range(12))
+    elif kind < 0.45:
+        digits = "%010d00" % rnd.randrange(10 ** 10)          # a memory value
+    elif kind < 0.55:
+        digits = str(rnd.randrange(1, 10)) + "0" * 11
+    else:
+        digits = "%012d" % rnd.randrange(10 ** 12)
+    digits = digits.lstrip("0")
+    if not digits:
+        digits = "1"
+    m = int(digits.ljust(12, "0"))
+    r = rnd.random()
+    if r < 0.4:
+        e = rnd.randint(-3, 3)
+    elif r < 0.55:
+        e = rnd.choice([-99, -98, 98, 99])
+    else:
+        e = rnd.randint(-99, 99)
+    return (rnd.random() < 0.5, e, m)
+
+
+def operands(n, seed=1211):
+    rnd = random.Random(seed)
+    return specials() + [random_number(rnd) for _ in range(n)]
+
+
+# ------------------------------------------------------------ the core
+
+class Core:
+    """The assembled core in an emulated 8085."""
+    _image = None
+
+    def __init__(self):
+        if Core._image is None:
+            Core._image = assemble(os.path.join(HERE, "core", "test_main.asm"))
+        self.img = Core._image
+        self.cpu = CPU()
+        self.img.load_into(self.cpu)
+
+    def call(self, name, x, y=None):
+        """Run routine name with HL -> x and DE -> y. Returns (result,
+        T-states, Y bytes after the call): result is the number at HL, or
+        ref.Err when the routine sets CY, with the bytes at HL in x_after."""
+        cpu = self.cpu
+        xa, ya = X_PAGE_END - 8, Y_PAGE_END - 8
+        cpu.load(xa, Val.encode(x))
+        if y is not None:
+            cpu.load(ya, Val.encode(y))
+        cpu.hl, cpu.de, cpu.sp = xa, ya, STACK
+        t = cpu.call(self.img.sym[name.upper()], max_cycles=10 ** 8)
+        y_after = cpu.read(ya, 8) if y is not None else None
+        if cpu.flag(F_CY):
+            err = ref.Err(cpu.a)
+            err.x_after = cpu.read(xa, 8)
+            return err, t, y_after
+        return Val.decode(cpu.read(xa, 8)), t, y_after
+
+
+def expected(fn, *args):
+    try:
+        return fn(*args)
+    except ref.Err as e:
+        return e
+
+
+def same(a, b):
+    if isinstance(a, ref.Err) or isinstance(b, ref.Err):
+        return isinstance(a, ref.Err) and isinstance(b, ref.Err) and a.code == b.code
+    return a == b
+
+
+class CoreTest(unittest.TestCase):
+    core = None
+
+    @classmethod
+    def setUpClass(cls):
+        cls.core = Core()
+
+    def check(self, name, fn, cases, binary=False, keep_on_error=False):
+        """Compare routine name with reference fn on every case: a case is
+        x, or (x, y) when binary. With keep_on_error, X must be unchanged
+        when the routine fails. Fails with the first mismatches; returns
+        the slowest call (T-states, operands)."""
+        bad, slowest = [], (0, None)
+        for case in cases:
+            args = case if binary else (case,)
+            want = expected(fn, *args)
+            try:
+                got, t, y_after = self.core.call(name, *args)
+            except ValueError as e:
+                bad.append("%s: %s" % (", ".join(map(show, args)), e))
+                continue
+            if binary and y_after != Val.encode(args[1]):
+                bad.append("%s: Y changed" % ", ".join(map(show, args)))
+            elif (keep_on_error and isinstance(got, ref.Err)
+                  and got.x_after != Val.encode(args[0])):
+                bad.append("%s: X changed on error" % ", ".join(map(show, args)))
+            elif not same(got, want):
+                bad.append("%s: got %s, want %s" % (", ".join(map(show, args)),
+                                                     show(got), show(want)))
+            slowest = max(slowest, (t, args), key=lambda s: s[0])
+        if bad:
+            self.fail("%s: %d of %d wrong\n  %s" % (name, len(bad), len(cases),
+                                                    "\n  ".join(bad[:10])))
+        return slowest
+
+
+# ------------------------------------------------------------ tests
+
+class Layout(unittest.TestCase):
+    def test_round_trip(self):
+        for x in operands(5000):
+            self.assertEqual(Val.decode(Val.encode(x)), x)
+
+    def test_examples(self):
+        self.assertEqual(Val.encode(ref.ZERO).hex(), "0000000000000000")
+        self.assertEqual(Val.encode(ref.ONE).hex(), "0080100000000000")
+        self.assertEqual(Val.encode(ref.neg(ref.literal("1.5E-99"))).hex(),
+                         "801d150000000000")
+
+    def test_rejects(self):
+        for bad in ("0080000000000000",     # zero with an exponent
+                    "8000000000000000",     # signed zero
+                    "00800a0000000000",     # bad BCD
+                    "0080010000000000",     # not normalised
+                    "0180100000000000",     # not a number
+                    "00e4100000000000"):    # exponent 100
+            with self.assertRaises(ValueError, msg=bad):
+                Val.decode(bytes.fromhex(bad))
+
+
+# Values whose rounding carries through all 10 digits, at exponent 99
+# (error 1) and below.
+NINES = [(n, e, 999999999950 + k) for n in (False, True)
+         for e in (-99, -1, 0, 98, 99) for k in (-1, 0, 49)]
+
+
+class Simple(CoreTest):
+    def test_fmov(self):
+        self.check("FMOV", lambda x, y: y,
+                   list(zip(operands(500), operands(500, seed=7))), binary=True)
+
+    def test_fneg(self):
+        self.check("FNEG", ref.neg, operands(2000))
+
+    def test_fabs(self):
+        self.check("FABS", ref.absv, operands(2000))
+
+    def test_fround(self):
+        self.check("FROUND", ref.round10, operands(2000) + NINES, keep_on_error=True)
+
+    def test_fst(self):
+        # On error the memory keeps its old value (MA99).
+        five = ref.from_int(5)
+        self.check("FST", lambda x, y: ref.round10(y),
+                   [(five, y) for y in operands(2000) + NINES],
+                   binary=True, keep_on_error=True)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -93,7 +93,15 @@ kept hard: a file belongs to one of the three.
   it is the reference for the 8085 code.
 * Basic and machine corpora exist (basic/Oracle_Basic.md with BA01 to B08
   read, machine/Oracle_Machine.md) and wait their turn.
-* No emulator, assembler or 8085 code yet; that is step 3.
+* Step 3 has started. The test bed exists: asl built by
+  tools/build-asl.sh, an 8085 core in C driven from Python
+  (machine/emu, `make -C machine/emu test`). The number layout and
+  calling convention of the 8085 core are in math/Core.md: one typed
+  8-byte value layout everywhere (type and sign, exponent, 12 BCD
+  digits; a memory holds it rounded to 10). math/core/ holds the
+  assembly and `python3 math/test_core.py` compares it with
+  math/reference.py. Written so far: move, negate, absolute value,
+  rounding to 10 digits, store.
 
 ## What is kept from the C version
 

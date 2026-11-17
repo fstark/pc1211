@@ -122,7 +122,9 @@ printing it; this is what makes `1/3*3-1` and `A=1/3*3:PRINT A-1` differ.
   9.99999999999E99 is kept inside the expression; rounding it to 10 digits
   for the display or a memory carries into exponent 100, and that is error
   1 too. `9.999999999E99+9E89-1E99` = `9.E 99` (MA97): the sum
-  9.99999999999E99 survived; shown directly it is error 1 (MA98).
+  9.9999999999E99 survived; shown directly it is error 1 (MA98).
+  Stored in a memory it is error 1 as well, and the memory keeps its old
+  value (MA99): the store is abandoned, not half done.
 * Results below 1E-99 become 0, with no error: `1E-99/10` and `1E-99/2`
   both give `0.` (MA30, MA31). `1.5E-99*2` = `3.E-99` (MA24).
 * In manual mode an error is shown as the error code followed by 16 dots,
@@ -266,6 +268,7 @@ also the reference the 8085 code will be tested against.
 
 * Working format: 6 bytes of packed BCD mantissa (12 digits), 1 byte of
   exponent, 1 byte of sign and flags; this is what the data stack holds.
+  The exact layout and calling convention are in math/Core.md.
   A memory (8 bytes in the service manual RAM map) stores the value rounded
   to 10 digits (section 2); the conversion on store is the display rounding
   without the formatting.
