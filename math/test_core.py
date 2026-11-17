@@ -581,6 +581,15 @@ class Toolkit(CoreTest):
         print("\n  ENGINE slowest: %d T-states" % slowest)
 
 
+class Functions(CoreTest):
+    def test_fsqr(self):
+        xs = operands(3000, seed=61) + [ref.from_int(k) for k in (2, 3, 4, 10, 99, 100)]
+        xs += [ref.literal("1E99"), ref.literal("1E-99"), (False, 99, 999999999999),
+               (False, -99, 999999999999), (False, 0, 999999999999)]
+        t, args = self.check("FSQR", ref.sqr, xs, keep_on_error=True)
+        print("\n  FSQR slowest: %d T-states (%s)" % (t, show(args[0])))
+
+
 def mask_text(ip, nd, point, flt):
     return "#" * ip + ("." if point else "") + "#" * nd + ("^" if flt else "")
 
@@ -682,7 +691,8 @@ class Corpus(CoreTest):
     ROUTED = {"add": "FADD", "sub": "FSUB", "mul": "FMUL", "div": "FDIV",
               "round10": "FROUND", "neg": "FNEG", "absv": "FABS",
               "display": "FDISP", "int_": "FINT", "sgn": "FSGN",
-              "compare": "FCMP", "to_int": "FTOI", "using": "FUSING"}
+              "compare": "FCMP", "to_int": "FTOI", "using": "FUSING",
+              "sqr": "FSQR"}
 
     def test_replay(self):
         import contextlib

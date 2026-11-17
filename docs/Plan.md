@@ -103,7 +103,7 @@ kept hard: a file belongs to one of the three.
   math/reference.py. Written so far: move, negate, absolute value,
   rounding to 10 digits, store, the four operations (add with the
   add bug), display conversion, compare, INT, SGN, number to integer,
-  USING.
+  USING, and of the functions so far the window toolkit and √.
   The corpus replays with all of these running on the 8085.
 
 ## What is kept from the C version

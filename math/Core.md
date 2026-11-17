@@ -83,6 +83,7 @@ CORE_RAM, an address the including file defines, within one page.
 | FSGN | X = SGN X: -1, 0 or 1 |
 | FTOI | HL = the number at DE as an index or line number: rounded to 10 digits, truncated; magnitudes above 9999 give +-10000, outside every range basic checks |
 | FUSING | Text at HL = the number at DE under a USING mask; basic passes B = # before the point, C = # after, A bit 0 = point, bit 1 = floating; error 6 if it does not fit, error 1 if the rounding overflows; text as FDISP |
+| FSQR | X = square root of X, the exact root truncated; negative is error 1, X unchanged |
 | FDISP | Text at HL = the number at DE as the display shows it; ASCII, 0-terminated, at most 16 characters, length in B; error 1 if the rounding overflows (MA98); the number is not changed |
 
 Inside the core, mantissas are worked on in **windows**: 7-byte scratch
@@ -135,6 +136,11 @@ work on windows:
   summed from the table. Mode 0 uses the logarithm tables and grows P by
   P >> k; mode 1 uses the arctangent tables and grows P by the remainder
   >> 2k.
+
+FSQR is the first function on the toolkit: the remainder, the odd
+number and the root are three windows; `mkdig` builds v * 10^p and
+`setdig` places a root digit. Up to about 200000 T-states (100 ms),
+mostly rebuilding 2 * 10^p for every subtraction; not optimised.
 
 Each is tested against the reference on its own (random windows, every
 k0 from 0 to 20 and a few far levels). Not optimised: ENGINE takes up to

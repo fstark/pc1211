@@ -144,6 +144,7 @@ WMODE           equ     CORE_RAM + 81   ; functions: 0 logarithm tables, 1 arcta
 WJ              equ     CORE_RAM + 82   ; functions: level 0..12
 WQ              equ     CORE_RAM + 83   ; functions: count at this level
 WR              equ     CORE_RAM + 84   ; functions: pointer to the remainder window
+SQE             equ     CORE_RAM + 86   ; square root: the result's biased exponent
 QBUF            equ     CORE_RAM + 88   ; 13 bytes: the counts q[0..12]
 WP              equ     CORE_RAM + 104  ; window: P (engine)
 WZ              equ     CORE_RAM + 112  ; window: the amount P grows by
@@ -1656,6 +1657,128 @@ qsm3:   lda     WJ
         mvi     c,7
         call    nib_shrn
         jmp     qsm1
+
+; Window at HL = v * 10^p: A = p (0..13), B = v (0..9). Uses A, C, H, L.
+mkdig:
+        push    psw
+        push    h
+        mvi     c,7
+        call    clear_n
+        pop     h
+        pop     psw
+        ; fall through
+
+; Digit p (A, 0..13, counted from the right) of the window at HL |= B.
+; The digit is expected to be 0. Uses A, C, L.
+setdig:
+        ora     a
+        rar                             ; A = byte from the right, CY = high digit
+        push    psw
+        cma
+        inr     a
+        adi     6
+        add     l
+        mov     l,a                     ; HL -> that byte
+        pop     psw
+        mov     a,b
+        jnc     sdg1
+        rlc
+        rlc
+        rlc
+        rlc
+sdg1:   ora     m
+        mov     m,a
+        ret
+
+; ---------------------------------------------------------------- square root
+; X = square root of X (Functions.md, reference.sqr; $F0E9): digit by
+; digit subtraction of odd numbers, 12 root digits, the exact root
+; truncated. Negative is error 1 (MD12), X unchanged.
+;
+; S1 is the remainder r, S2 the odd number (2 z + 10^p), S3 the root z.
+FSQR:
+        shld    XP
+        mov     a,m
+        ora     a
+        jm      err_ovf                 ; negative
+        inr     l
+        inr     l
+        mov     a,m
+        ora     a
+        rz                              ; 0 (CY clear)
+        lxi     d,S1
+        call    copy_man7               ; r = the mantissa
+        lhld    XP
+        inr     l
+        mov     a,m
+        rar
+        jnc     fsq1                    ; even exponent
+        lxi     h,S1
+        mvi     c,7
+        call    nib_shln                ; odd: r = shl(r)
+fsq1:   lhld    XP
+        inr     l
+        mov     a,m
+        adi     EXP_BIAS
+        rar                             ; floor(e / 2), biased
+        sta     SQE
+        lxi     h,S2
+        mvi     a,11
+        mvi     b,1
+        call    mkdig                   ; odd = 10^11
+        lxi     h,S3
+        mvi     c,7
+        call    clear_n                 ; z = 0
+        mvi     a,11
+        sta     WJ                      ; p
+fsq2:   xra     a
+        sta     WQ                      ; d
+fsq3:   lxi     h,S1
+        lxi     d,S2
+        call    wcmp
+        jc      fsq4                    ; r < odd
+        mvi     c,7
+        call    bcd_subn                ; r -= odd
+        lxi     h,T_MAN
+        lda     WJ
+        mvi     b,2
+        call    mkdig
+        lxi     h,S2
+        lxi     d,T_MAN
+        mvi     c,7
+        xra     a
+        call    bcd_addn                ; odd += 2 * 10^p
+        lxi     h,WQ
+        inr     m
+        jmp     fsq3
+fsq4:   lda     WQ
+        mov     b,a
+        lda     WJ
+        lxi     h,S3
+        call    setdig                  ; digit p of z = d
+        lda     WJ
+        ora     a
+        jz      fsq5
+        dcr     a
+        lxi     h,T_MAN
+        mvi     b,9
+        call    mkdig
+        lxi     h,S2
+        lxi     d,T_MAN
+        mvi     c,7
+        call    bcd_subn                ; odd = odd - 10^p + 10^(p-1)
+        lxi     h,S1
+        mvi     c,7
+        call    nib_shln                ; r = shl(r)
+        lxi     h,WJ
+        dcr     m
+        jmp     fsq2
+fsq5:   lda     SQE
+        mov     e,a
+        mvi     d,0
+        mvi     b,0
+        lxi     h,S3
+        jmp     NORM
 
 ; The constant table (AUX_CONST, $FBE9; Functions.md, Constants), as
 ; windows: log10(1+10^-k) * 10^k for k = 0..11, log10 e, then
