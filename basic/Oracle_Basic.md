@@ -156,6 +156,10 @@ RUN
 RUN
 = 1.
 
+### BD08 parentheses and signs on one stack? 8 `-(` and one value: 16 entries if they share the 15
+> -(-(-(-(-(-(-(-1
+=
+
 ---
 
 ## BC. Statements (P2 unless marked P1)
@@ -188,9 +192,9 @@ RUN
 20 PRINT 2.5
 30 USING:PRINT 1/3
 RUN
-=
-=
-=
+= 0.33
+= 2.50
+= 3.333333333E-01
 
 ### BC04 FOR limits
 10 FOR I=1 TO 2.9:PRINT I:NEXT I
@@ -199,20 +203,20 @@ RUN
 40 PRINT "END"
 RUN
 (write every displayed line, one per = ; add lines if needed)
-=
-=
-=
-=
-=
-=
-=
+= 1.
+= 2.
+= 1.
+= 2.
+= 3.
+= 1.
+= END
 
 ### BC05 FOR variable after the loop
 10 FOR I=1 TO 3:NEXT I:PRINT I
 20 FOR I=3 TO 1 STEP -1:NEXT I:PRINT I
 RUN
-=
-=
+= 3.
+= 1.
 
 ### BC06 IF forms
 10 A=0.5:IF A PRINT "T"
@@ -262,3 +266,7 @@ RUN
 (press ENTER alone)
 =
 
+### BC11 FOR variable when the step overshoots the limit
+10 FOR I=1 TO 4 STEP 2:NEXT I:PRINT I
+RUN
+=

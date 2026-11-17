@@ -28,10 +28,18 @@ Err = M.Err
 
 # ---------------------------------------------------------------- memory map
 # Main RAM (service manual p.7): reserve program, the shared area (program
-# up from PROG, flexible memories A(27).. down from TOP), W-Z, the stacks.
-# A-V live in a separate 176-byte block (display-chip RAM, p.8).
+# up from PROG, flexible memories A(27).. down from TOP), W-Z, the GOSUB
+# and FOR stacks. Above it, standing for the display chips' RAM (p.8): the
+# 80-step input buffer and A-V. One address space, so the evaluator reads
+# a typed line and a program line alike.
 RESERVE, PROG, TOP, WZ, STACKS, RAM_SIZE = 0, 48, 1472, 1472, 1504, 1536
 AREA = TOP - PROG                         # 1424 steps
+GOSUB_STK, GOSUB_ENTRY = STACKS, 2        # 4 return addresses
+FOR_STK, FOR_ENTRY = STACKS + 8, 6        # 4 loops (layout: for_)
+DEPTH = 4
+INBUF, INBUF_SIZE = RAM_SIZE, 80
+AV = INBUF + INBUF_SIZE                   # A-V, 22 cells
+MEM_SIZE = AV + 22 * 8
 
 EOL = 0x0D                                # end of a stored line
 STR_MARK = 0x01                           # byte 0 of a string cell
@@ -207,10 +215,12 @@ class Basic:
     """The PC-1211: RAM, angle mode, the program and its execution."""
 
     def __init__(self):
-        self.ram = bytearray(RAM_SIZE)
-        self.av = bytearray(22 * 8)
+        self.ram = bytearray(MEM_SIZE)
         self.mode = 'DEG'
         self.plen = 0                    # program bytes from PROG
+        self.mask = None                 # the USING mask, None for none
+        self.gosubs = self.fors = 0      # stack depths
+        self.keys = []                   # lines typed at INPUT (replay)
 
     # ------------------------------------------------------------ cells
     def cell(self, n):
@@ -218,7 +228,7 @@ class Basic:
         flexible memories growing down from TOP. Error 4 when the cell
         would reach into the program (manual p.49)."""
         if 1 <= n <= 22:
-            return self.av, (n - 1) * 8
+            return self.ram, AV + (n - 1) * 8
         if 23 <= n <= 26:
             return self.ram, WZ + (n - 23) * 8
         if n >= 27:
@@ -257,13 +267,13 @@ class Basic:
         return v
 
     def clear(self):
-        self.av[:] = bytes(len(self.av))
+        self.ram[AV:MEM_SIZE] = bytes(MEM_SIZE - AV)
         self.ram[PROG + self.plen:STACKS] = bytes(STACKS - PROG - self.plen)
 
     def new(self):
         self.plen = 0
         self.ram[PROG:STACKS] = bytes(STACKS - PROG)
-        self.av[:] = bytes(len(self.av))
+        self.ram[AV:MEM_SIZE] = bytes(MEM_SIZE - AV)
 
     # ------------------------------------------------------------ program
     def lines(self):
@@ -280,7 +290,7 @@ class Basic:
         moving the lines after it (manual p.33)."""
         m = re.match(r'\s*(\d+)(.*)', text)
         num, body = int(m.group(1)), tokenize(m.group(2))
-        if not 1 <= num <= 999:
+        if not 1 <= num <= 999 or len(body) + 3 > INBUF_SIZE:
             raise Err(1)
         new = bytes([num >> 8, num & 0xFF] + body + [EOL]) if body else b''
         at, old = PROG + self.plen, 0
@@ -296,14 +306,21 @@ class Basic:
         self.ram[at:at + len(new) + len(tail)] = new + tail
         self.plen += len(new) - old
 
-    def find(self, target):
-        """Body offset of a line number, or of a label line `"AB"`."""
+    def find(self, v):
+        """Body offset of the line a GOTO, GOSUB, RUN or LIST value names:
+        a line number 1-999, or a string naming a label (`"AB"` heading a
+        line), first 7 characters. Error 2 if there is none (manual
+        pp.61-62)."""
+        if not isinstance(v, str):
+            v = M.to_int(v)
+            if not 1 <= v <= 999:
+                raise Err(2)
         for n, b, e in self.lines():
-            if isinstance(target, str):
+            if isinstance(v, str):
                 if self.ram[b] == ord('"') and \
-                        self.string_at(b)[0] == target:
+                        self.string_at(b)[0][:7] == v[:7]:
                     return b
-            elif n == target:
+            elif n == v:
                 return b
         raise Err(2)
 
@@ -478,94 +495,249 @@ class Basic:
         return self.store(n, v), p
 
     def statement(self, p, out):
-        """One statement at p. Returns (p after it, jump): jump is None,
-        'END', or the body offset to continue at."""
+        """One statement at p. Returns where to go on: the `:` or EOL
+        after it, the body of a line jumped to, or None to stop."""
         r = self.ram
+        if r[p] == ord('"'):             # a label heads the line
+            _, p = self.string_at(p)
         b = r[p]
         if b == TOK['LET']:
-            b, p = r[p + 1], p + 1
+            return self.let(p + 1)
         if b == TOK['REM']:
-            return self.ram.index(EOL, p), None
-        if b == TOK['PRINT']:
+            return r.index(EOL, p)
+        if b in (TOK['PRINT'], TOK['PAUSE']):
             return self.print_(p + 1, out)
-        if b in (TOK['END'], TOK['STOP']):
-            return p + 1, 'END'
+        if b == TOK['USING']:
+            return self.using_(p + 1)
+        if b == TOK['END']:
+            return None
+        if b == TOK['STOP']:             # manual p.70; CONT is machine's
+            out.append(show_string('BREAK AT %d' % self.line_of(p)))
+            return None
         if b == TOK['GOTO']:
             v, p = self.expr(p + 1)
-            return p, self.find(v if isinstance(v, str) else M.to_int(v))
+            return self.find(v)
+        if b == TOK['GOSUB']:
+            v, p = self.expr(p + 1)
+            target = self.find(v)
+            if self.gosubs == DEPTH:
+                raise Err(3)
+            put16(r, GOSUB_STK + GOSUB_ENTRY * self.gosubs, p)
+            self.gosubs += 1
+            return target
+        if b == TOK['RETURN']:
+            if not self.gosubs:
+                raise Err(3)
+            self.gosubs -= 1
+            return get16(r, GOSUB_STK + GOSUB_ENTRY * self.gosubs)
+        if b == TOK['IF']:
+            return self.if_(p + 1, out)
+        if b == TOK['FOR']:
+            return self.for_(p + 1)
+        if b == TOK['NEXT']:
+            return self.next_(p + 1)
+        if b == TOK['INPUT']:
+            return self.input_(p + 1)
         if b in (TOK['DEGREE'], TOK['RADIAN'], TOK['GRAD']):
             self.mode = {TOK['DEGREE']: 'DEG', TOK['RADIAN']: 'RAD',
                          TOK['GRAD']: 'GRAD'}[b]
-            return p + 1, None
+            return p + 1
         if b == TOK['CLEAR']:
             self.clear()
-            return p + 1, None
+            return p + 1
+        if b == TOK['BEEP']:             # the sound is the machine layer's
+            _, p = self.expr(p + 1)
+            return p
         if b >= 0x80:
             raise NotImplementedError(NAME[b])
-        _, p = self.assign(p)
-        return p, None
+        return self.let(p)
+
+    def let(self, p):
+        """Assignments, several separated by commas (manual p.53)."""
+        while True:
+            _, p = self.assign(p)
+            if self.ram[p] != ord(','):
+                return p
+            p += 1
+
+    def if_(self, p, out):
+        """IF: a number is true when > 0, a string when not empty; false
+        goes to the next line. THEN n is GOTO n (manual pp.62-63). The
+        statements after the condition need LET: `IF A B=1` reads AB=1
+        as the condition."""
+        v, p = self.expr(p)
+        true = v != '' if isinstance(v, str) else (not v[0] and v[2] != 0)
+        if not true:
+            return self.ram.index(EOL, p)
+        if self.ram[p] == TOK['THEN']:
+            v, p = self.expr(p + 1)
+            return self.find(v)
+        return self.statement(p, out)
+
+    def for_(self, p):
+        """FOR v = a TO b [STEP c]: the limit and the step are kept as
+        integers, at most 3 digits; step 0 is error 1 (manual p.66,
+        BC04). An entry: where to loop back (2 bytes), the cell (1), limit
+        and step as two 12-bit signed numbers (3)."""
+        r = self.ram
+        n, s, p = self.target(p)
+        if s or r[p] != ord('='):
+            raise Err(1)
+        v, p = self.expr(p + 1)
+        if r[p] != TOK['TO']:
+            raise Err(1)
+        lim, p = self.expr(p + 1)
+        step = M.ONE
+        if r[p] == TOK['STEP']:
+            step, p = self.expr(p + 1)
+        lim, step = loop_int(lim), loop_int(step)
+        if step == 0:
+            raise Err(1)
+        if self.fors == DEPTH:
+            raise Err(3)
+        self.store(n, num(v))
+        e = FOR_STK + FOR_ENTRY * self.fors
+        put16(r, e, p)
+        r[e + 2] = n
+        r[e + 3:e + 6] = (((lim & 0xFFF) << 12) | (step & 0xFFF)).to_bytes(3, 'big')
+        self.fors += 1
+        return p
+
+    def next_(self, p):
+        """NEXT v: the innermost loop must be v's (else error 4; none at
+        all is error 3). The variable is stepped only while it stays
+        within the limit, so it ends on the last value used: FOR I=1 TO 3
+        leaves 3 (BC05). The body runs at least once (BC04)."""
+        r = self.ram
+        n = None
+        if r[p] < 0x80 and chr(r[p]).isalpha():
+            n, s, p = self.target(p)
+        if not self.fors:
+            raise Err(3)
+        e = FOR_STK + FOR_ENTRY * (self.fors - 1)
+        if n is not None and r[e + 2] != n:
+            raise Err(4)
+        x = int.from_bytes(r[e + 3:e + 6], 'big')
+        lim, step = sign12(x >> 12), sign12(x & 0xFFF)
+        n = r[e + 2]
+        new = M.add(self.load(n, False), M.from_int(step))
+        c = M.compare(new, M.from_int(lim))
+        if c > 0 if step > 0 else c < 0:
+            self.fors -= 1
+            return p
+        self.store(n, new)
+        return get16(r, e)
+
+    def input_(self, p):
+        """INPUT [message ,|;] v, ...: each typed line is evaluated as an
+        expression; a string variable takes the text as typed unless it
+        starts with a quote. ENTER alone skips the rest of the line
+        (manual p.54-56, BC10 pending)."""
+        r = self.ram
+        while True:
+            if r[p] == ord('"'):
+                _, p = self.string_at(p)
+                if r[p] in (ord(','), ord(';')):
+                    p += 1
+            n, s, p = self.target(p)
+            if not self.keys:
+                raise NeedInput()
+            typed = self.keys.pop(0)
+            if typed is None:
+                return r.index(EOL, p)
+            if s and not typed.startswith('"'):
+                v = typed
+            else:
+                v = self.evaluate(tokenize(typed))
+                if isinstance(v, str) != s:
+                    raise Err(1)
+            self.store(n, v)
+            if r[p] != ord(','):
+                return p
+            p += 1
+
+    def using_(self, p):
+        """USING "mask" sets the format of numbers, USING alone cancels
+        it; it stays until the next USING (BC03). In PRINT, a `;` follows."""
+        r = self.ram
+        if r[p] == ord('"'):
+            self.mask, p = self.string_at(p)
+        else:
+            self.mask = None
+        if r[p] == ord(';'):
+            p += 1
+        return p
+
+    def text(self, v):
+        if isinstance(v, str):
+            return v
+        return M.using(v, self.mask) if self.mask else M.display(v)
 
     def print_(self, p, out):
-        """PRINT: one display. `,` splits it into two 12-column halves,
-        `;` joins (layout rules: BC01, BC02, not read yet)."""
+        """PRINT and PAUSE: one display. One number right-justified, a
+        string left-justified; `,` puts two items in 12-column halves,
+        numbers right, strings left; `;` joins from the left (manual
+        pp.56-58; layout BC01, BC02 pending)."""
+        r = self.ram
+        if r[p] == TOK['USING']:
+            p = self.using_(p + 1)
+        if r[p] in (ord(':'), EOL):
+            out.append(' ' * COLS)
+            return p
         items, seps = [], []
         while True:
             v, p = self.expr(p)
             items.append(v)
-            if self.ram[p] in (ord(','), ord(';')):
-                seps.append(chr(self.ram[p]))
+            if r[p] in (ord(','), ord(';')):
+                seps.append(chr(r[p]))
                 p += 1
                 continue
             break
-        if seps == [','] and len(items) == 2:
-            half = [(M.display(v).rjust(12) if not isinstance(v, str)
-                     else v[:12].ljust(12)) for v in items]
-            out.append(half[0] + half[1])
-        elif len(items) == 1:
-            out.append(show(items[0]))
+        if len(items) == 1:
+            t = self.text(items[0])
+            out.append(t[:COLS].ljust(COLS) if isinstance(items[0], str)
+                       else t.rjust(COLS))
+        elif seps == [',']:
+            out.append(''.join(half(v, self.text(v)) for v in items))
         else:
-            out.append(show_string(''.join(
-                v if isinstance(v, str) else M.display(v) for v in items)))
-        return p, None
+            out.append(show_string(''.join(self.text(v) for v in items)))
+        return p
 
     def run_from(self, p, out):
-        """Execute from body offset p until the end of the program, END,
-        or an error (shown with its line, and the run stops)."""
+        """Execute from p until the end of the program, END or an error:
+        the error shows with its line and the run stops."""
         r = self.ram
-        if r[p] == ord('"'):             # a label
-            _, p = self.string_at(p)
+        here = p
         try:
-            while p < PROG + self.plen:
-                p, jump = self.statement(p, out)
-                if jump == 'END':
+            while True:
+                here = p
+                p = self.statement(p, out)
+                if p is None:
                     return
-                if jump is not None:
-                    p = jump
-                elif r[p] == ord(':'):
+                if r[p] == ord(':'):
                     p += 1
-                    continue
                 elif r[p] == EOL:
-                    p += 1
-                    if p >= PROG + self.plen:
+                    if p + 1 >= PROG + self.plen:
                         return
-                    p += 2               # line number
-                else:
-                    raise Err(1)
-                if r[p] == ord('"'):
-                    _, p = self.string_at(p)
+                    p += 3               # EOL, then the next line number
+                # else p is the body of a line jumped to
         except Err as ex:
-            out.append(show_error(ex.code, self.line_of(p)))
+            out.append(show_error(ex.code, self.line_of(here)))
+        except NeedInput:
+            pass
 
     # ------------------------------------------------------------ RUN mode
     def command(self, text):
-        """A line typed in RUN mode after `>`: the displays it produces."""
+        """A line typed in RUN mode after `>`: the displays it produces.
+        The line goes to the input buffer and runs from there."""
         out = []
         body = tokenize(text)
         if not body:
             return out
-        buf = bytes(body + [EOL])
-        b = body[0]
+        r = self.ram
         try:
+            self.to_buffer(body)
+            b, p = r[INBUF], INBUF + 1
             if b == TOK['NEW']:
                 self.new()
             elif b == TOK['CLEAR']:
@@ -575,39 +747,49 @@ class Basic:
                 out.append(show_string('%dSTEPS %dMEMORIES'
                                        % (steps, steps // 8)))
             elif b == TOK['LIST']:
+                start = self.find(self.expr(p)[0]) if r[p] != EOL else None
                 for n, bb, e in self.lines():
-                    out.append(show_string('%d:' % n + detokenize(
-                        self.ram[bb:e])))
+                    if start is None or bb >= start:
+                        out.append(show_string('%d:' % n + detokenize(
+                            r[bb:e])))
             elif b == TOK['RUN']:
-                lines = list(self.lines())
-                if lines:
-                    self.run_from(lines[0][1], out)
+                # RUN keeps the variables; it resets the stacks and, as a
+                # choice, USING
+                self.gosubs = self.fors = 0
+                self.mask = None
+                if r[p] != EOL:
+                    start = self.find(self.expr(p)[0])
+                else:
+                    start = PROG + 2 if self.plen else None
+                if start is not None:
+                    self.run_from(start, out)
             elif b in (TOK['DEGREE'], TOK['RADIAN'], TOK['GRAD']):
                 self.mode = {TOK['DEGREE']: 'DEG', TOK['RADIAN']: 'RAD',
                              TOK['GRAD']: 'GRAD'}[b]
             else:
-                out.append(self.calculate(buf))
+                if self.is_assignment(INBUF):
+                    v, p = self.assign(INBUF)
+                else:
+                    v, p = self.expr(INBUF)
+                if r[p] != EOL:
+                    raise Err(1)
+                out.append(show(v))
         except Err as ex:
             out.append(show_error(ex.code))
         return out
 
-    def calculate(self, buf):
-        """An expression or an assignment typed in RUN mode: the display.
-        It is evaluated from the input buffer, placed here at the top of
-        main RAM's stack page for want of a modelled buffer chip."""
-        base = STACKS - len(buf)
-        keep = bytes(self.ram[base:STACKS])
-        self.ram[base:STACKS] = buf
-        try:
-            if self.is_assignment(base):
-                v, p = self.assign(base)
-            else:
-                v, p = self.expr(base)
-            if self.ram[p] != EOL:
-                raise Err(1)
-            return show(v)
-        finally:
-            self.ram[base:STACKS] = keep
+    def to_buffer(self, body):
+        if len(body) + 1 > INBUF_SIZE:
+            raise Err(1)                 # the keyboard stops at 80 steps
+        self.ram[INBUF:INBUF + len(body) + 1] = bytes(body + [EOL])
+
+    def evaluate(self, body):
+        """A line typed at INPUT: its value, from the input buffer."""
+        self.to_buffer(body)
+        v, p = self.expr(INBUF)
+        if self.ram[p] != EOL:
+            raise Err(1)
+        return v
 
     def is_assignment(self, p):
         """Whether the line at p starts with a target and `=`."""
@@ -624,6 +806,44 @@ class Basic:
                 if depth == 0:
                     break
         return r[q] == ord('=')
+
+
+class NeedInput(Exception):
+    """INPUT found no typed line: the replay stops the run there."""
+
+
+def put16(r, a, v):
+    r[a:a + 2] = v.to_bytes(2, 'big')
+
+
+def get16(r, a):
+    return int.from_bytes(r[a:a + 2], 'big')
+
+
+def sign12(x):
+    return x - 0x1000 if x & 0x800 else x
+
+
+def loop_int(v):
+    """A FOR limit or step: its integer part, at most 3 digits."""
+    k = M.to_int(num(v))
+    if abs(k) > 999:
+        raise Err(1)
+    return k
+
+
+def half(v, t):
+    """One item of PRINT x, y in its 12 columns: a number right-justified,
+    losing decimals if too long (the mantissa's, before an exponent); a
+    string left-justified, losing its tail (manual p.57)."""
+    if isinstance(v, str):
+        return t[:12].ljust(12)
+    while len(t) > 12:
+        m = re.match(r'(.*\..*?)\d(E.*)?$', t)
+        if not m:
+            break
+        t = m.group(1) + (m.group(2) or '')
+    return t[:12].rjust(12)
 
 
 def num(v):
@@ -649,7 +869,7 @@ def binary(op, a, b):
             if not (isinstance(a, str) and isinstance(b, str)) or \
                     op not in ('=', '<>'):
                 raise Err(1)
-            c = 0 if a == b else 1
+            c = 0 if a[:7] == b[:7] else 1      # 7 characters (p.63)
         else:
             c = M.compare(a, b)
         t = {'=': c == 0, '<>': c != 0, '<': c < 0, '>': c > 0,
@@ -683,6 +903,22 @@ def same(ours, recorded):
     return M.same(ours.strip(), recorded)
 
 
+def typed_after(lines, k):
+    """What the corpus says to type at INPUT after the command on line k:
+    `(type 1+2 ENTER)` gives '1+2', `(press ENTER alone)` gives None."""
+    keys = []
+    for ln in lines[k + 1:]:
+        if ln.startswith('> ') or re.fullmatch(
+                r'(RUN|NEW|LIST|CLEAR|MEM)', ln.strip()):
+            break
+        m = re.match(r'\(type (.*?)(?: with the quotes,)? ENTER\)', ln)
+        if m:
+            keys.append(m.group(1))
+        elif re.match(r'\(press ENTER alone\)', ln):
+            keys.append(None)
+    return keys
+
+
 def replay(path, programs=True, verbose=False):
     """Replay one corpus on a machine kept across its entries (later
     entries reuse earlier memories, as on the real machine). An entry that
@@ -704,17 +940,15 @@ def replay(path, programs=True, verbose=False):
             m.new()
         queue, cmd, shown = [], None, False
         try:
-            for ln in lines:
-                if ln.startswith('> '):
-                    cmd = ln[2:].strip()
+            for k, ln in enumerate(lines):
+                if ln.startswith('> ') or re.fullmatch(
+                        r'(RUN|NEW|LIST|CLEAR|MEM)', ln.strip()):
+                    cmd = ln.lstrip('> ').strip()
+                    m.keys = typed_after(lines, k)
                     queue = m.command(cmd)
                     shown = bool(queue)
                 elif re.match(r'^\d+ ?\S', ln):
                     m.enter(ln)
-                elif re.fullmatch(r'(RUN|NEW|LIST|CLEAR|MEM)', ln.strip()):
-                    cmd = ln.strip()
-                    queue = m.command(cmd)
-                    shown = bool(queue)
                 elif ln.startswith('(') and 'NEW' in ln:
                     m.new()
                 elif ln.startswith('='):

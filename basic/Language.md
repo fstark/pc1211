@@ -97,22 +97,57 @@ Priorities, highest first (**manual** p.27):
 
 ## 4. Statements
 
-Written so far: LET (and the assignment without it), PRINT, GOTO (line or
-label), END, STOP, REM, CLEAR, DEGREE, RADIAN, GRAD. The others raise
-"not yet" in the replay.
+All the statements of the manual except AREAD, CONT, DEBUG and the
+cassette and printer ones, which belong to the machine layer.
 
-* Assigning a number to a string variable or a string to a number variable
-  is error 1. A string is cut to 7 characters. **manual** p.47
-* PRINT: one item right-justified (number) or left-justified (string);
-  `,` puts two items in 12-column halves; `;` joins. **manual**, layout to
-  be checked by BC01 and BC02.
-* A label is a string at the start of a line; GOTO with a string goes to
-  the first line with that label. Error 2 if none. **manual** p.33
+* Assignment, with or without LET, several separated by commas. A number
+  into a string variable or a string into a number variable is error 1; a
+  string is cut to 7 characters. **manual** p.53, p.47
+* PRINT and PAUSE: one item, a number right-justified or a string
+  left-justified; `,` puts two items in 12-column halves (numbers right,
+  losing decimals; strings left, losing their tail); `;` joins from the
+  left. `PRINT USING "m";` sets the format first. **manual** pp.56-58;
+  BC01, BC02 pending.
+* USING "mask" formats every number printed until the next USING; USING
+  alone cancels it. **oracle** BC03. RUN cancels it: **choice**.
+* GOTO, GOSUB, THEN, RUN and LIST take a line number 1-999 or a string:
+  the line headed by that label, first 7 characters. Error 2 if none.
+  **manual** pp.61-64
+* IF: a number is true when > 0, a string when not empty. True runs the
+  rest of the line, false goes to the next line. `THEN n` is `GOTO n`. The
+  statements after the condition need LET: `IF A B=1` reads `AB=1` as the
+  condition. **manual** pp.62-63, BC06 pending.
+* String comparison looks at the first 7 characters. **manual** p.63,
+  BC09 pending.
+* GOSUB and RETURN: 4 levels, a fifth GOSUB or a RETURN without one is
+  error 3. RETURN goes on after the GOSUB statement. **manual** p.64, BC08
+  pending.
+* FOR v = a TO b STEP c: the limit and the step are integer parts (`TO
+  2.9` is `TO 2`, `STEP 1.5` is `STEP 1`), at most 3 digits, else error 1;
+  step 0 is error 1. The body runs at least once (`FOR I=1 TO 0` runs it
+  once). NEXT adds the step only while the result stays within the limit,
+  so the variable ends on the last value used: 3 after `FOR I=1 TO 3`.
+  **manual** p.66, **oracle** BC04, BC05. With a step that overshoots
+  (`TO 4 STEP 2` ends on 3): BC11 pending.
+* NEXT must name the innermost loop, else error 4; NEXT with no loop is
+  error 3; a fifth FOR is error 3. **manual** pp.66-68
+* INPUT: each typed line is evaluated as an expression (`1+2` gives 3);
+  a string variable takes the text as typed unless it starts with a
+  quote. ENTER alone skips the rest of the line. **manual** pp.54-56, BC10
+  pending.
+* STOP shows `BREAK AT n` and ends the run (CONT is the machine's). END
+  ends it. BEEP evaluates its count; the sound is the machine's.
+* The GOSUB stack holds 4 return addresses of 2 bytes, the FOR stack 4
+  entries of 6 bytes (where to loop back, the cell, the limit and the step
+  as two 12-bit numbers): the 32 bytes of the service manual's map.
+  **choice**
 
 ## 5. RUN mode
 
-A line typed after `>` is a command (RUN, NEW, CLEAR, MEM, LIST, DEGREE,
-RADIAN, GRAD) or an expression or assignment, whose value is displayed.
+A line typed after `>` goes to the 80-step input buffer and is a command
+(RUN [n], NEW, CLEAR, MEM, LIST [n], DEGREE, RADIAN, GRAD) or an
+expression or assignment, whose value is displayed. RUN keeps the
+variables and empties the GOSUB and FOR stacks.
 
 ## 6. Displays
 
@@ -138,4 +173,5 @@ of math/Oracle_Math.md through the tokenizer and the evaluator.
 
 ## 8. Open
 
-Waiting for readings in basic/Oracle_Basic.md: BC01-BC10, the statements.
+Waiting for readings in basic/Oracle_Basic.md: BD08 (whether signs and
+parentheses share the 15 entries), BC01, BC02, BC06-BC11.
