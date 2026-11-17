@@ -8,9 +8,11 @@ A program file is a PC-1211 program plus `#` lines:
     # steps N           the length the book gives, in steps, the
                         subroutines it uses included
     # uses x.bas        another file loaded with it (subroutines)
+    # run               no driver: the program alone, started by RUN
     #> L                typed at the driver's >>> prompt: run label L
     #? text             typed at an INPUT (`#?` alone: ENTER alone)
-    #= text             a display, in order (spaces do not count)
+    #= text             a display, in order (spaces do not count); with
+                        none, only the steps and a clean run are checked
     # erratum: ...      a book display corrected, and why (a reading)
 
 Each program is loaded with driver.bas and run from the driver, the
@@ -32,7 +34,8 @@ _spec.loader.exec_module(B)
 
 
 def parse(path):
-    lines, meta = [], {'steps': None, 'uses': [], 'keys': [], 'shows': []}
+    lines, meta = [], {'steps': None, 'uses': [], 'keys': [], 'shows': [],
+                       'driver': True}
     with open(path, encoding='utf-8') as f:
         for ln in f:
             ln = ln.rstrip('\n')
@@ -40,6 +43,8 @@ def parse(path):
                 lines.append(ln)
             elif ln.startswith('# steps '):
                 meta['steps'] = int(ln.split()[2])
+            elif ln.strip() == '# run':
+                meta['driver'] = False
             elif ln.startswith('# uses '):
                 meta['uses'] += ln.split()[2:]
             elif ln.startswith('#>') or ln.startswith('#?'):
@@ -68,9 +73,12 @@ def check(path):
         problems.append('%d steps, the book says %d' % (own.plen,
                                                        meta['steps']))
     m = B.Basic()
-    for f in ['driver.bas'] + meta['uses'] + [os.path.basename(path)]:
+    first = ['driver.bas'] if meta['driver'] else []
+    for f in first + meta['uses']:
         for ln in parse(os.path.join(HERE, f))[0]:
             m.enter(ln)
+    for ln in lines:
+        m.enter(ln)
     m.keys = list(meta['keys'])
     try:
         out = m.command('RUN')
@@ -81,7 +89,7 @@ def check(path):
         if got is None or squash(got) != squash(want):
             problems.append('display %d: book %r, ours %r' % (
                 k + 1, want, got.strip() if got else None))
-    if len(out) > len(meta['shows']):
+    if meta['shows'] and len(out) > len(meta['shows']):
         problems.append('more displays: %r' % [d.strip() for d in
                                                out[len(meta['shows']):]])
     return problems
