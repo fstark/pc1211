@@ -1,0 +1,25 @@
+# Electronics-Ohm's Law, p.81
+# steps 178
+10 "OHM"CLEAR:INPUT"P?",P
+20 INPUT"I?",I
+30 INPUT"E?",E
+40 INPUT"R?",R
+50 IF PI LET E=P/I
+60 IF PE LET I=P/E
+70 IF PR LET I=√(P/R)
+80 IF IE LET R=E/I
+90 IF IR LET P=IIR
+100 IF ER LET I=E/R
+110 IF PIER=0 THEN 50
+120 PRINT"P= ";P:PRINT"I= ";I
+130 PRINT"E= ";E:PRINT"R= ";R:GOTO 1
+#
+#> OHM
+#? 18
+#?
+#?
+#? 2
+#= P= 18.
+#= I= 3.
+#= E= 6.
+#= R= 2.

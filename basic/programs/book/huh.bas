@@ -1,0 +1,26 @@
+# Games - "Huh?", p.115
+# seed
+# steps 266
+10 "HUH"H=0:L=1:Q=0:Z=0
+20 L=10L*(L<ᴇ10)+L*(L>ᴇ9):R=π+983R:R=R-INT R:T=π+977T:T=T-INT T
+30 N=INT(LR+LT/997):N=N+(N=0):PAUSE N
+40 J=INT LOG 10N:INPUT"YOUR GUESS?",G:IF G=N PAUSE"YES!":GOTO 60
+50 PAUSE"NO!":L=L/(1+99*(L>1)):H=H-J
+60 H=H+J:Z=Z+J:Q=Q+1:IF Q<13 THEN 20
+70 BEEP 3:S=100H/Z:USING"####.##"
+80 PRINT"YOUR SCORE= ";S;"%":GOTO 1
+#
+#> HUH
+#= 1
+#? 1
+#= YES!
+#= 32
+#? 32
+#= YES!
+#= 50247
+#? 52674
+#= NO!
+#= 2319
+#? 2319
+#= YES!
+#= YOUR SCORE= 52.27%

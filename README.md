@@ -17,6 +17,9 @@ a real PC-1211.
   [reference.py](basic/reference.py) the Python reference; it replays the
   basic, machine and math corpora. [run.py](basic/run.py) runs a .bas
   file through it.
+  [programs/](basic/programs/): 121 programs from the book 119 Practical
+  Programs for the TRS-80 Pocket Computer and one by aldweb, with their
+  published sizes and sessions; `check.py` runs them against the reference.
   [PC1500_Interpreter.md](basic/PC1500_Interpreter.md): the PC-1500 ROM's
   interpreter, as a model.
 * [machine/](machine/): everything around the language.

@@ -5,8 +5,10 @@ What basic/reference.py implements, and where each rule comes from:
 basic/Oracle_Basic.md or machine/Oracle_Machine.md), **PC-1500** (the ROM's
 interpreter, basic/PC1500_Interpreter.md, used where the 1211 gives no
 reading and nothing contradicts it), **tape dumps** (the codes of PC-1211
-programs saved to tape, as docs/wav2bin.c reads them), **choice** (not
-observable; picked for the 8085). Open questions are in section 8.
+programs saved to tape, as docs/wav2bin.c reads them), **book** (the
+programs of 119 Practical Programs for the TRS-80 Pocket Computer, in
+basic/programs/book: their published step counts and example sessions),
+**choice** (not observable; picked for the 8085). Open questions are in section 8.
 
 ## 1. Memory
 
@@ -50,9 +52,12 @@ observable; picked for the 8085). Open questions are in section 8.
   **oracle** UB03, **manual** p.33. `>=`, `<=` and `<>` are one step each
   (82H-84H), and LIST shows them with no space. **tape dumps**, **oracle**
   UB06
-* π, √ and the exponent marker are characters of their own. In the
-  replay, an `E` right after digits, followed by a digit or a sign, is the
-  exponent marker; any other `E` is the letter. **manual**, **tape dumps**
+* π, √ and the exponent marker are characters of their own. In text, an
+  `E` right after digits, followed by a digit or a sign, is the exponent
+  marker; any other `E` is the letter. The EXP key pressed with no
+  mantissa is written `ᴇ`: `ᴇ-9` is a number, 1E-9, one step for the
+  marker (the book's Bessel, Black Holes, Huh?, Derivatives, MPH, whose
+  step counts and results confirm it). **manual**, **tape dumps**, **book**
 * A string in a cell is kept in the same codes.
 * Lines are kept in line number order; entering a line moves the lines
   after it, a line with no body deletes. Lines 1-999. Program larger than
@@ -206,4 +211,15 @@ of math/Oracle_Math.md through the tokenizer and the evaluator.
 
 ## 8. Open
 
-Nothing waiting: every reading matches.
+Waiting for readings in basic/Oracle_Basic.md: BC27-BC30, each raised by
+a book program that the reference does not run as printed.
+
+## 9. The book programs
+
+`python3 basic/programs/check.py` loads each program of basic/programs/
+and checks its length against the published one and its example session
+against the reference. 121 programs: 94 match fully, 24 differ only in
+how the book writes numbers (the author retyped `9.999977889E-01` as
+`.9999977889`; the oracle corpora decide formats), 3 wait for BC27-BC30.
+Book mistakes are kept in the files as `# erratum:` lines, step counts
+the transcription could not reach as `# steps N, M here`.

@@ -1,0 +1,28 @@
+# Graphing Helper - Creating a "Nice" Axis, p.127
+# steps 237
+10 "GR"INPUT"SMALLEST VAL?";A
+20 INPUT"LARGEST VAL?";B
+30 INPUT"NUMBER OF DIVS?";C
+40 E=1:F=(B-A)/C:D=10^INT LOG F
+50 IF B<=D*INT (A/D)+CD THEN 80
+60 E=E+1:IF E/4<>INT (E/4) LET D=8D/5
+70 D=5D/4:GOTO 50
+80 A=D*INT (A/D):B=A+CD:C=(B-A)/C
+90 PRINT"START AT ";A
+100 PRINT"END AT ";B
+110 PRINT"INCREMENT= ";C:GOTO 1
+#
+#> GR
+#? -3.4
+#? 3.27
+#? 10
+#= START AT -4.
+#= END AT 6.
+#= INCREMENT= 1.
+#> GR
+#? 17.7
+#? 32.7
+#? 10
+#= START AT 16.
+#= END AT 36.
+#= INCREMENT= 2.

@@ -1,0 +1,17 @@
+# Differential Equations, p.67
+# etc
+# steps 171
+10 "DE"INPUT"X0?",V,"Y0?",W,"INC?",I
+20 X=V:Y=W:GOSUB"FX":A=IZ:X=V+I/2:Y=W+A/2:GOSUB"FX":B=IZ:Y=W+B/2:GOSUB"FX"
+30 C=IZ:X=V+I:Y=W+C:GOSUB"FX":D=IZ:V=V+I:W=W+(A+2B+2C+D)/6:PRINT V,W:GOTO 20
+900 "FX"Z=X+Y:RETURN
+#
+#> DE
+#? 0
+#? 0
+#? .5
+#= 0.5 0.1484375
+#= 1. 0.717346
+#= 1.5 1.979375363
+#= 2. 4.383970325
+#= 2.5 8.672013583

@@ -1,0 +1,15 @@
+# Factorial-Three Versions, p.101
+# steps 117
+10 "FA1"INPUT X:Y=1:FOR Z=1 TO X:Y=YZ:NEXT Z:PRINT Y:GOTO 1
+20 "FA2"INPUT X:Y=0:FOR Z=1 TO X:Y=Y+LOG Z:NEXT Z:Z=INT Y:PRINT 10^(Y-Z);" E";Z:GOTO 1
+30 "FA3"INPUT X:PRINT √2πX*X^X/EXP X:GOTO 1
+#
+#> FA1
+#? 9
+#= 362880.
+#> FA2
+#? 9
+#= 3.628799993 E5.
+#> FA3
+#? 9
+#= 359536.8728

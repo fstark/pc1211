@@ -1,0 +1,11 @@
+# Wind Chill Index, p.285
+# steps 124
+10 "WCI"INPUT"TEMP? (F) ";T
+20 INPUT"WIND? (MPH) ";W
+30 X=91.4-(91.4-T)*(.474266+.303439*√W-.0202886W)
+40 USING"####":PRINT"WIND CHILL = ";X:GOTO 1
+#
+#> WCI
+#? 32
+#? 17
+#= WIND CHILL = 9

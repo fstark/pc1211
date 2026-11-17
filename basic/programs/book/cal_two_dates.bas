@@ -1,0 +1,17 @@
+# Calendar - Two Dates, p.21
+# uses cal_dj.bas cal_jd.bas
+# steps 494
+50 "2DATES"INPUT"FIRST DATE M1?",M,"D1?",D,"Y1?",Y:GOSUB "DJ"
+60 A=J:INPUT"2ND DATE M2?",M,"D2?",D,"Y2?",Y:GOSUB "DJ":GOTO 90
+70 INPUT"# DAYS FROM DATE?",N:J=J+N:GOSUB "JD"
+80 PRINT"NEW M.D.Y.=";M;D;Y:GOTO 1
+90 PRINT J-A;" DAYS BETWEEN":GOTO 1
+#
+#> 2DATES
+#? 11
+#? 16
+#? 1982
+#? 12
+#? 25
+#? 1982
+#= 39. DAYS BETWEEN

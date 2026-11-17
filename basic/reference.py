@@ -58,6 +58,9 @@ CHARS.update({0x40 + i: str(i) for i in range(10)})
 CHARS.update({0x51 + i: chr(65 + i) for i in range(26)})
 CODE = {c: b for b, c in CHARS.items()}
 PI, SQR, EXPM = 0x19, 0x1A, 0x4B          # π, √, the exponent marker
+# In text, an E right after digits is the exponent marker; the EXP key
+# pressed with no mantissa before it is written ᴇ: `ᴇ-9` is 1E-9.
+EXP_KEY = 'ᴇ'
 
 
 def is_letter(b):
@@ -149,6 +152,10 @@ def tokenize(text):
             continue
         if c == '√':
             out.append(SQR)
+            i += 1
+            continue
+        if c == EXP_KEY:                 # the EXP key typed first: 1E..
+            out.append(EXPM)
             i += 1
             continue
         if c.isdigit() or c == '.':
@@ -281,6 +288,8 @@ class Basic:
         self.mask = None                 # the USING mask, None for none
         self.gosubs = self.fors = 0      # stack depths
         self.keys = []                   # lines typed at INPUT (replay)
+        self.budget = None               # statements per RUN, for tools
+        self.out_of_time = False
 
     # ------------------------------------------------------------ cells
     def cell(self, n):
@@ -515,12 +524,14 @@ class Basic:
             return M.PI, p + 1
         if b == CODE['"']:
             return self.string_at(p)
-        if is_digit(b) or b == CODE['.']:
+        if is_digit(b) or b in (CODE['.'], EXPM):
             q, txt = p, ''
             while is_digit(r[q]) or r[q] in (CODE['.'], EXPM) or \
                     (r[q] in (CODE['-'], CODE['+']) and r[q - 1] == EXPM):
                 txt += 'E' if r[q] == EXPM else CHARS[r[q]]
                 q += 1
+            if txt.startswith('E'):      # no mantissa: 1 (the book's E-9,
+                txt = '1' + txt          # E26, E10)
             return M.literal(txt), q
         if is_letter(b):
             s = r[p + 1] == CODE['$']
@@ -786,9 +797,14 @@ class Basic:
         the error shows with its line and the run stops."""
         r = self.ram
         here = p
+        count = 0
         try:
             while True:
                 here = p
+                count += 1
+                if self.budget and count > self.budget:
+                    self.out_of_time = True  # a program that never stops,
+                    return                   # for the replay tools
                 p = self.statement(p, out)
                 if p is None:
                     return

@@ -1,0 +1,30 @@
+# Curve Fit - Parabolic, p.55
+# steps 337
+10 "CFP"CLEAR:GOTO 30
+20 H=H+XXXX:I=I+Y:J=J+XY:K=K+XXY:L=L+YY
+30 BEEP 1:INPUT"X?",X,"Y?",Y:D=D+1:E=E+X:F=F+XX:G=G+XXX:GOTO 20
+40 M=DFH+2EGF-FFF-EEH-DGG:A=(HFI+EGK+FJG-FFK-EJH-IGG)/M
+50 B=(DJH+IGF+FEK-FJF-IEH-DGK)/M:C=(DFK+EJF+IEG-FFI-EEK-DJG)/M
+60 R=(AI+BJ+CK-II/D)/(L-II/D):PRINT"Y=A+BX+CX^2"
+70 PRINT"A= ";A:PRINT"B= ";B:PRINT"C= ";C:PRINT"R^2= ";R
+80 INPUT"NEW X?",X:PRINT A+BX+CXX:GOTO 80
+90 GOTO 1
+#
+#> CFP
+#? 0
+#? 1.1
+#? 1
+#? 3.1
+#? 2
+#? 6.9
+#? 3
+#? 12.9
+#?
+#= Y=A+BX+CX^2
+#= A= 1.12
+#= B= 0.92
+#= C= 1
+#= R^2= .9999010391
+#? 4
+#= 20.8
+#?

@@ -373,3 +373,23 @@ RUN 20
 20 PRINT Z$
 RUN
 = FULL
+
+### BC27 The last digit of a sum of products (the book's Coordinate Translation shows 7.600457683)
+10 DEGREE:S=SIN 20:K=COS 20:PRINT 9S-17S+25K-14K
+RUN
+=
+
+### BC28 `,` then `;` in one PRINT (the book's Deal 'Em). Write all 24 columns between | |.
+10 A$="8":B$="CLUBS":PRINT A$," OF ";B$
+RUN
+=
+
+### BC29 An assignment ending with a comma (the book's Quadratic Equations)
+10 S=5,:PRINT S
+RUN
+=
+
+### BC30 `PC=` (the book's Triangles in Space)
+10 PC=5:PRINT P;C
+RUN
+=
