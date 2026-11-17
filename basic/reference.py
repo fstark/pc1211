@@ -197,8 +197,8 @@ P_REL, P_ADD, P_MUL, P_NEG, P_POW, P_FN, P_IMP, P_POW3 = range(8)
 DATA_STAGES = 9          # values, the current one included (BD01, BD02):
                          # the service manual's 8 stages and the value
                          # being built
-FUNC_STAGES = 16         # 15 for parentheses: one stage is the bottom
-STACK_ERR = 1            # error code on overflow: open (Language.md)
+FUNC_STAGES = 16         # 15 parentheses (BD03, BD04): one stage is the bottom
+STACK_ERR = 1            # error code on overflow (BD02, BD04)
 TERMINATORS = {ord(':'), ord(','), ord(';'), EOL, TOK['THEN'], TOK['TO'],
                TOK['STEP']}
 
@@ -417,7 +417,7 @@ class Basic:
             raise Err(1)                 # a number, ( or a function (BB08..19)
         if expect:
             raise Err(1)
-        while ops:                       # the end closes what is open (BD05)
+        while ops:                       # the end closes what is open (BD05, BD06)
             if ops[-1][1] is not None:
                 reduce_one()
                 continue

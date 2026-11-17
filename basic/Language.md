@@ -86,11 +86,14 @@ Priorities, highest first (**manual** p.27):
   any other operation with a string is error 1. **choice**, BC09 pending.
 * At most 9 values at once, the one being built included: nine `1^`
   terms work, ten fail. **oracle** BD01, BD02. That is the service
-  manual's 8 stages plus the current value. Function stack 16 stages
-  (15 for parentheses), **manual** (service manual p.2); BD03 and BD04 will
-  say how it counts. Overflow is error 1 until BD02 gives the code.
-* The end of the expression closes any open parenthesis: `SIN(30` is 0.5.
-  **oracle** BD05. Whether `:` does too is BD06.
+  manual's 8 stages plus the current value. At most 15 open parentheses:
+  15 nested pairs work, 16 fail. **oracle** BD03, BD04. The function
+  stack's 16 stages (service manual p.2) are 15 plus a bottom entry; how
+  operators and parentheses share it is untested. Either overflow is
+  error 1. **oracle** BD02, BD04
+* The end of the expression, end of line or `:`, closes any open
+  parenthesis: `SIN(30` is 0.5, `A=(1+2:PRINT A` prints 3. **oracle** BD05,
+  BD06
 
 ## 4. Statements
 
@@ -135,9 +138,4 @@ of math/Oracle_Math.md through the tokenizer and the evaluator.
 
 ## 8. Open
 
-Waiting for readings in basic/Oracle_Basic.md:
-
-* BD02: the error code of a stack overflow.
-* BD03, BD04: the parenthesis limit.
-* BD06: whether `:` closes an open parenthesis.
-* BC01-BC10: the statements.
+Waiting for readings in basic/Oracle_Basic.md: BC01-BC10, the statements.

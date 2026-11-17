@@ -124,7 +124,7 @@ What this tells us: how deep an expression may go (the service manual gives
 a data stack of 8 stages and a function stack of 16, 15 for parentheses),
 which error an overflow gives, whether a missing `)` is closed for you, and
 whether a keyword may contain a space. BD01, BD05 and BD07 were reported in
-chat on 2026-11-17 and written down here; BD02 needs the error code.
+chat on 2026-11-17 and written down here.
 
 ### BD01 9 values pending
 > 1^1^1^1^1^1^1^1^1
@@ -132,15 +132,15 @@ chat on 2026-11-17 and written down here; BD02 needs the error code.
 
 ### BD02 10 values pending. Write the error code.
 > 1^1^1^1^1^1^1^1^1^1
-=
+= |       1................|
 
 ### BD03 15 pairs of parentheses
 > (((((((((((((((1)))))))))))))))
-=
+= 1.
 
 ### BD04 16 pairs of parentheses
 > ((((((((((((((((1))))))))))))))))
-=
+= |       1................|
 
 ### BD05 a missing parenthesis at the end of the line (DEG)
 > SIN(30
@@ -149,7 +149,7 @@ chat on 2026-11-17 and written down here; BD02 needs the error code.
 ### BD06 a missing parenthesis before a colon
 10 A=(1+2:PRINT A
 RUN
-=
+= 3.
 
 ### BD07 a space inside a keyword
 10 P RINT 1
