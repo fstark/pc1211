@@ -12,4 +12,6 @@
 #? 25
 #? 1982
 #= MOON LIT ABOUT 0.27
-#= HEADED FOR A NEW MOON.
+#= HEADED FOR A FULL MOON.
+# erratum: the book shows NEW; M is +0.276 and the real machine takes
+# that IF as true (BC26), and June 25, 1982 was 4 days after new moon

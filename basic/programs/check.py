@@ -11,6 +11,7 @@ A program file is a PC-1211 program plus `#` lines:
     #> L                typed at the driver's >>> prompt: run label L
     #? text             typed at an INPUT (`#?` alone: ENTER alone)
     #= text             a display, in order (spaces do not count)
+    # erratum: ...      a book display corrected, and why (a reading)
 
 Each program is loaded with driver.bas and run from the driver, the
 typed lines in order, as the book's examples show them. Its own lines
