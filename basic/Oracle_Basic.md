@@ -367,3 +367,9 @@ RUN 20
 = 2.
 # and in def mode, shift-A and shift-B behaved as expected
 # and also RUN "A" and RUN "B"
+
+### BC26 IF on a positive fraction, then LET a string (the book's Moon program says NEW)
+10 M=0.27616:Z$="NEW":IF M LET Z$="FULL"
+20 PRINT Z$
+RUN
+=
