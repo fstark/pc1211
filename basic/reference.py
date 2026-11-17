@@ -599,7 +599,7 @@ class Basic:
         if b == TOK['NEXT']:
             return self.next_(p + 1)
         if b == TOK['INPUT']:
-            return self.input_(p + 1)
+            return self.input_(p + 1, out)
         if b in (TOK['DEGREE'], TOK['RADIAN'], TOK['GRAD']):
             self.mode = {TOK['DEGREE']: 'DEG', TOK['RADIAN']: 'RAD',
                          TOK['GRAD']: 'GRAD'}[b]
@@ -692,12 +692,12 @@ class Basic:
         self.store(n, M.add(cur, M.from_int(step)))
         return get16(r, e)
 
-    def input_(self, p):
+    def input_(self, p, out):
         """INPUT [message ,|;] v, ...: each typed line is evaluated as an
         expression; a string variable takes the text as typed unless it
         starts with a quote. An error in the typed line shows with no line
-        number (BC10). ENTER alone skips the rest of the line (manual
-        pp.54-56)."""
+        number and INPUT waits again: after CL the value is typed anew
+        (BC10). ENTER alone skips the rest of the line (manual pp.54-56)."""
         r = self.ram
         while True:
             if r[p] == CODE['"']:
@@ -705,21 +705,22 @@ class Basic:
                 if r[p] in (CODE[','], CODE[';']):
                     p += 1
             n, s, p = self.target(p)
-            if not self.keys:
-                raise NeedInput()
-            typed = self.keys.pop(0)
-            if typed is None:
-                return r.index(EOL, p)
-            if s and not typed.startswith('"'):
-                v = typed
-            else:
+            while True:
+                if not self.keys:
+                    raise NeedInput()
+                typed = self.keys.pop(0)
+                if typed is None:
+                    return r.index(EOL, p)
+                if s and not typed.startswith('"'):
+                    v = typed
+                    break
                 try:
                     v = self.evaluate(tokenize(typed))
                     if isinstance(v, str) != s:
                         raise Err(1)
+                    break
                 except Err as ex:
-                    ex.typed = True          # shown with no line (BC10)
-                    raise
+                    out.append(show_error(ex.code))     # no line (BC10)
             self.store(n, v)
             if r[p] != CODE[',']:
                 return p
@@ -791,8 +792,7 @@ class Basic:
                     p += 3               # EOL, then the next line number
                 # else p is the body of a line jumped to
         except Err as ex:
-            line = None if getattr(ex, 'typed', False) else self.line_of(here)
-            out.append(show_error(ex.code, line))
+            out.append(show_error(ex.code, self.line_of(here)))
         except NeedInput:
             pass
 

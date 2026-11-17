@@ -296,8 +296,9 @@ RUN
 10 PRINT "A";"B";"C"
 20 PRINT 1;2;3
 RUN
-=
-=
+= |AB                      |
+= |20:    1................|
+#cursor up after the error: the cursor is on the `2` of `;2;`
 
 ### BC15 GOSUB, four levels
 10 GOSUB 100:PRINT 1:END
@@ -305,17 +306,6 @@ RUN
 200 GOSUB 300:RETURN
 300 GOSUB 400:RETURN
 400 RETURN
-RUN
-=
-
-### BC16 The line a fifth GOSUB reports
-10 A=1
-20 GOSUB 100
-100 GOSUB 200
-200 GOSUB 300
-300 GOSUB 400
-400 GOSUB 500
-500 END
 RUN
 =
 
@@ -350,4 +340,15 @@ RUN 30
 20 PRINT 1E99*10
 RUN
 =
+=
+
+### BC22 PRINT with `;`: which pairs work (each line alone)
+10 PRINT 1;2:END
+20 PRINT "A";1:END
+30 PRINT 1;"A";"B":END
+RUN
+=
+RUN 20
+=
+RUN 30
 =

@@ -158,7 +158,8 @@ cassette and printer ones, which belong to the machine layer.
 * INPUT: each typed line is evaluated as an expression (`1+2` gives 3);
   a string variable takes the text as typed unless it starts with a
   quote; `"X"` into a number variable is error 1. An error in the typed
-  line shows with no line number. ENTER alone ends the line with no
+  line shows with no line number and does not end the run: after CL
+  the value is typed again. ENTER alone ends the line with no
   display. **manual** pp.54-56, **oracle** BC10
 * STOP shows `BREAK AT n` and ends the run (CONT is the machine's). END
   ends it. BEEP evaluates its count; the sound is the machine's.
@@ -202,10 +203,12 @@ Waiting for readings in basic/Oracle_Basic.md: BC13-BC21.
 
 Not matching yet:
 
-* BC01: `PRINT A;B$;"X"` shows `1.5AB`, the third item lost. BC14.
+* BC01, BC14: `PRINT A;B$;"X"` shows `1.5AB` and `PRINT "A";"B";"C"`
+  shows `AB`, the third item lost; `PRINT 1;2;3` is error 1 at the `2`.
+  BC22.
 * BC06: `T.` recorded for `PRINT "T"`, to confirm.
 * BC08, BC12: the line an error reports. A fifth GOSUB at line 50 reports
   `10:`; a string comparison error in an IF, and one in a line started by
   `RUN 30`, report no line. Falling through to a line sets it (BC09,
   `20:`), RUN sets the first line (UB01). Perhaps only those two set it,
-  or the string comparison clears it. BC16, BC20, BC21.
+  or the string comparison clears it. BC20, BC21.
