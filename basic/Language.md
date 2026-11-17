@@ -44,7 +44,8 @@ observable; picked for the 8085). Open questions are in section 8.
 * The body is one step per keyword and one per character: digits, letters,
   signs, `:`, quotes and string contents. Numbers are kept as typed.
   **oracle** UB03, **manual** p.33. `>=`, `<=` and `<>` are one step each
-  (82H-84H). **tape dumps**, UB06 pending.
+  (82H-84H), and LIST shows them with no space. **tape dumps**, **oracle**
+  UB06
 * π, √ and the exponent marker are characters of their own. In the
   replay, an `E` right after digits, followed by a digit or a sign, is the
   exponent marker; any other `E` is the letter. **manual**, **tape dumps**
@@ -186,6 +187,5 @@ of math/Oracle_Math.md through the tokenizer and the evaluator.
 
 ## 8. Open
 
-Waiting for readings: UB06 in machine/Oracle_Machine.md (the steps of
-`<>` and `<=`); in basic/Oracle_Basic.md BD08 (whether signs and
+Waiting for readings in basic/Oracle_Basic.md: BD08 (whether signs and
 parentheses share the 15 entries), BC01, BC02, BC06-BC11.
