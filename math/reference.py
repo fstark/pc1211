@@ -303,20 +303,24 @@ def exp_(x):
     return ten_power(mul(x, LOG10E))
 
 
-def log_engine(r, k0, logmode):
-    """$F2EC..$F382: pseudo-division of the remainder by P = 1 with
-    P += P >> k after each subtraction, 13 steps; then the logarithm summed
-    from the table, last digit first, shifting right between steps."""
+def engine(r, k0, logmode):
+    """$F2EC..$F382, the one loop under LOG (logarithm tables) and ATN
+    (arctangent tables): pseudo-division of r by P = 1, 13 steps; after
+    each subtraction P grows by P >> k (logarithm) or by the remainder
+    before the subtraction >> 2k (arctangent, vectoring), skipped past
+    live(k). Then the result is summed from the table, last digit first,
+    shifting right between steps."""
     p = TEN11
     qs = []
     for j in range(13):
         k = k0 + j
         q = 0
         while r >= p:
+            z = p if logmode else r
             r -= p
             q += 1
             if mult_limit(k, logmode):
-                p = (p + shr(p, k)) % TEN14
+                p = (p + shr(z, k if logmode else 2 * k)) % TEN14
         qs.append(q)
         if j < 12:
             r = shl(r)
@@ -326,6 +330,10 @@ def log_engine(r, k0, logmode):
         if j > 0:
             s = shr(s)
     return s
+
+
+def log_engine(r, k0, logmode=True):
+    return engine(r, k0, logmode)
 
 
 def log_(x, natural):
@@ -458,31 +466,10 @@ def trig(x, fn):
 
 
 def atan_engine(t):
-    """$F2EC with the atan tables (vectoring): X = 1, Y' = t; per level
-    while Y' >= X: Z = Y'; Y' -= X; X += Z >> 2k (skipped for k >= 7);
-    count. The angle is summed from the table."""
+    """$F2EC with the arctangent tables (vectoring), on t = (+, e, m) with
+    e < 0: the angle in degrees."""
     n, e, m = t
-    k0 = -e
-    xw, yw = TEN11, m
-    qs = []
-    for j in range(13):
-        k = k0 + j
-        q = 0
-        while yw >= xw:
-            z = yw
-            yw -= xw
-            q += 1
-            if mult_limit(k, False):
-                xw = (xw + shr(z, 2 * k)) % TEN14
-        qs.append(q)
-        if j < 12:
-            yw = shl(yw)
-    s = 0
-    for j in range(12, -1, -1):
-        s = (s + qs[j] * TABLE[table_index(k0 + j, False)]) % TEN14
-        if j > 0:
-            s = shr(s)
-    return normalize(False, e + 1, s)
+    return normalize(False, e + 1, engine(m, -e, False))
 
 
 def arc(x, fn):

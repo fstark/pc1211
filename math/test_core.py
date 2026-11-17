@@ -496,6 +496,91 @@ class Aliasing(CoreTest):
             self.fail("%d wrong\n  %s" % (len(bad), "\n  ".join(bad[:10])))
 
 
+def wenc(w):
+    """A window (an int below 10^14) as 7 bytes."""
+    return bytes.fromhex("%014d" % w)
+
+
+def wdec(b):
+    return int(bytes(b).hex())
+
+
+W_A, W_B = 0x8300 - 7, 0x8100 - 7          # windows end on a page boundary
+
+
+def engine_inputs(n, seed):
+    """(r, k0) pairs: the mantissas the functions hand the loops (12
+    digits), smaller remainders, and every k0 from 0 to 20 plus a few far
+    levels where every step has shifted out."""
+    rnd = random.Random(seed)
+    out = []
+    for _ in range(n):
+        r = rnd.choice([rnd.randrange(10 ** 11, 10 ** 12), rnd.randrange(10 ** 12),
+                        rnd.randrange(10 ** 6)])
+        k0 = rnd.choice(list(range(21)) + [30, 50, 98])
+        out.append((r, k0))
+    return out
+
+
+class Toolkit(CoreTest):
+    def go(self, name, wa=None, wb=None, **regs):
+        cpu = self.core.cpu
+        if wa is not None:
+            cpu.load(W_A, wenc(wa))
+        if wb is not None:
+            cpu.load(W_B, wenc(wb))
+        cpu.hl, cpu.de, cpu.sp = W_A, W_B, STACK
+        for k, v in regs.items():
+            setattr(cpu, k, v)
+        return cpu.call(self.core.img.sym[name], max_cycles=10 ** 8)
+
+    def test_wcmp_bcd_subn(self):
+        rnd = random.Random(31)
+        cpu, bad = self.core.cpu, []
+        for _ in range(3000):
+            a = rnd.randrange(10 ** 14)
+            b = rnd.choice([rnd.randrange(10 ** 14), a, a + rnd.randint(-5, 5)]) % 10 ** 14
+            self.go("WCMP", a, b)
+            if cpu.flag(F_CY) != (a < b) or cpu.flag(F_Z) != (a == b):
+                bad.append("wcmp %d %d: flags %02X" % (a, b, cpu.f))
+            self.go("BCD_SUBN", a, b, c=7)
+            got = wdec(cpu.read(W_A, 7))
+            if got != (a - b) % 10 ** 14 or cpu.flag(F_CY) != (a >= b):
+                bad.append("sub %d %d: got %d, CY %d" % (a, b, got, cpu.flag(F_CY)))
+        if bad:
+            self.fail("%d wrong\n  %s" % (len(bad), "\n  ".join(bad[:10])))
+
+    def test_pdiv(self):
+        cpu, bad = self.core.cpu, []
+        qbuf = self.core.img.sym["QBUF"]
+        for logmode in (True, False):
+            for r, k0 in engine_inputs(600, seed=41 + logmode):
+                want = ref.pseudo_divide(r, k0, logmode)
+                self.go("PDIV", r, a=k0, b=0 if logmode else 1)
+                got = list(cpu.read(qbuf, 13))
+                if got != want:
+                    bad.append("%s r=%d k0=%d: got %s, want %s" % (
+                        "log" if logmode else "atan", r, k0, got, want))
+        if bad:
+            self.fail("%d wrong\n  %s" % (len(bad), "\n  ".join(bad[:10])))
+
+    def test_engine(self):
+        cpu, bad, slowest = self.core.cpu, [], 0
+        ws = self.core.img.sym["WS"]
+        for logmode in (True, False):
+            for r, k0 in engine_inputs(600, seed=51 + logmode):
+                want = ref.engine(r, k0, logmode)
+                t = self.go("ENGINE", r, a=k0, b=0 if logmode else 1)
+                slowest = max(slowest, t)
+                got = wdec(cpu.read(ws, 7))
+                if got != want:
+                    bad.append("%s r=%d k0=%d: got %d, want %d" % (
+                        "log" if logmode else "atan", r, k0, got, want))
+        if bad:
+            self.fail("%d wrong\n  %s" % (len(bad), "\n  ".join(bad[:10])))
+        print("\n  ENGINE slowest: %d T-states" % slowest)
+
+
 def mask_text(ip, nd, point, flt):
     return "#" * ip + ("." if point else "") + "#" * nd + ("^" if flt else "")
 

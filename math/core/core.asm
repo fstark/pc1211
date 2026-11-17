@@ -120,7 +120,7 @@ FST:
         jmp     FROUND
 
 ; ---------------------------------------------------------------- scratch
-; CORE_RAM: 80 bytes of RAM within one page, set by the including file.
+; CORE_RAM: 128 bytes of RAM within one page, set by the including file.
 ; A window (Numbers.md section 11) is 7 bytes: two overflow digits, then
 ; the 12 digits of a mantissa.
 
@@ -139,6 +139,15 @@ UFLG            equ     CORE_RAM + 72   ; USING: bit 0 point, bit 1 floating
 UIP             equ     CORE_RAM + 73   ; USING: # before the point
 UND             equ     CORE_RAM + 74   ; USING: # after the point
 UEXP            equ     CORE_RAM + 75   ; USING: exponent, signed
+K0              equ     CORE_RAM + 80   ; functions: first table level
+WMODE           equ     CORE_RAM + 81   ; functions: 0 logarithm tables, 1 arctangent
+WJ              equ     CORE_RAM + 82   ; functions: level 0..12
+WQ              equ     CORE_RAM + 83   ; functions: count at this level
+WR              equ     CORE_RAM + 84   ; functions: pointer to the remainder window
+QBUF            equ     CORE_RAM + 88   ; 13 bytes: the counts q[0..12]
+WP              equ     CORE_RAM + 104  ; window: P (engine)
+WZ              equ     CORE_RAM + 112  ; window: the amount P grows by
+WS              equ     CORE_RAM + 120  ; window: the engine's sum
 
 ; ---------------------------------------------------------------- digit helpers
 ; All take HL -> the most significant byte and keep HL. The ...n forms
@@ -1378,3 +1387,300 @@ digit_or0:
         jmp     digit_at
 dgo1:   mvi     a,'0'
         ret
+
+; ---------------------------------------------------------------- window toolkit
+; The loops under the functions (Functions.md, "Shared loops", LOG, ATN),
+; on 7-byte windows. Window arithmetic is modulo 10^14.
+
+; Compare the windows at HL and DE: CY set if (HL) < (DE), Z set if
+; equal. Keeps HL, DE. Uses A, B, C.
+wcmp:
+        push    h
+        push    d
+        mvi     c,7
+wcmp1:  ldax    d
+        mov     b,a
+        mov     a,m
+        cmp     b
+        jnz     wcmp2
+        inr     l
+        inr     e
+        dcr     c
+        jnz     wcmp1
+wcmp2:  pop     d
+        pop     h
+        ret
+
+; (HL) = (HL) - (DE), C bytes BCD; CY set if there was no borrow. The
+; 8080 manual's decimal subtraction: 99h + carry - subtrahend + minuend,
+; DAA. Keeps HL, DE. Uses A, B, C.
+bcd_subn:
+        push    h
+        push    d
+        dcr     c
+        mov     a,l
+        add     c
+        mov     l,a
+        mov     a,e
+        add     c
+        mov     e,a
+        inr     c
+        stc                             ; no borrow into the last byte
+bcds1:  ldax    d
+        mov     b,a
+        mvi     a,99h
+        aci     0
+        sub     b
+        add     m
+        daa
+        mov     m,a
+        dcr     l
+        dcr     e
+        dcr     c
+        jnz     bcds1
+        pop     d
+        pop     h
+        ret
+
+; (HL) = (DE), C bytes. Keeps HL, DE. Uses A, C.
+copy_n:
+        push    h
+        push    d
+cpn1:   ldax    d
+        mov     m,a
+        inr     l
+        inr     e
+        dcr     c
+        jnz     cpn1
+        pop     d
+        pop     h
+        ret
+
+; DE -> table entry T(A) for level k = A, in the tables WMODE selects:
+; logarithm TABLE[min(k, 12)], arctangent TABLE[min(k + 13, 19)].
+table_ptr:
+        mov     e,a
+        lda     WMODE
+        ora     a
+        mov     a,e
+        jnz     tbp1
+        cpi     13
+        jc      tbp2
+        mvi     a,12
+        jmp     tbp2
+tbp1:   cpi     7
+        jc      tbp3
+        mvi     a,6
+tbp3:   adi     13
+tbp2:   mov     e,a                     ; index * 7
+        add     a
+        add     a
+        add     a
+        sub     e
+        adi     TABLE & 0FFh
+        mov     e,a
+        mvi     d,TABLE >> 8            ; the table does not cross a page
+        ret
+
+; CY set if level A is live: the pseudo-multiplication step is done only
+; while k < 13 (logarithm) or k < 7 (arctangent).
+live:
+        mov     b,a
+        lda     WMODE
+        ora     a
+        mov     a,b
+        jnz     live1
+        cpi     13
+        ret
+live1:  cpi     7
+        ret
+
+; A = level k = K0 + WJ.
+level:
+        push    b
+        lda     WJ
+        mov     b,a
+        lda     K0
+        add     b
+        pop     b
+        ret
+
+; QBUF[WJ] = WQ.
+store_q:
+        lda     WJ
+        adi     QBUF & 0FFh
+        mov     l,a
+        mvi     h,QBUF >> 8
+        lda     WQ
+        mov     m,a
+        ret
+
+; q[0..12] (QBUF) = pseudo_divide(window at HL, k0 = A, tables B):
+; at each level count how many times T(k) can be subtracted, then shift
+; the remainder left one digit. The remainder is used up.
+PDIV:
+        sta     K0
+        mov     a,b
+        sta     WMODE
+        shld    WR
+        xra     a
+        sta     WJ
+pdv1:   xra     a
+        sta     WQ
+        call    level
+        call    table_ptr               ; DE -> T(k)
+pdv2:   lhld    WR
+        call    wcmp
+        jc      pdv3                    ; remainder < T(k)
+        mvi     c,7
+        call    bcd_subn
+        lxi     h,WQ
+        inr     m
+        jmp     pdv2
+pdv3:   call    store_q
+        lda     WJ
+        cpi     12
+        rz
+        inr     a
+        sta     WJ
+        lhld    WR
+        mvi     c,7
+        call    nib_shln
+        jmp     pdv1
+
+; WS = engine(window at HL, k0 = A, tables B): reference.engine, the
+; loop under LOG (B = 0) and ATN (B = 1). The window is used up.
+ENGINE:
+        call    VEC
+        jmp     QSUM
+
+; q[0..12] = the counts of the engine's pseudo-division: P = 10^11; at
+; each level, while the remainder >= P, subtract P and grow P by P >> k
+; (logarithm) or by the remainder before the subtraction >> 2k
+; (arctangent), while the level is live.
+VEC:
+        sta     K0
+        mov     a,b
+        sta     WMODE
+        shld    WR
+        lxi     h,WP
+        mvi     c,7
+        call    clear_n
+        mvi     a,10h
+        sta     WP + 1                  ; P = 10^11
+        xra     a
+        sta     WJ
+vec1:   xra     a
+        sta     WQ
+vec2:   lhld    WR
+        lxi     d,WP
+        call    wcmp
+        jc      vec5                    ; remainder < P
+        lda     WMODE                   ; WZ = P, or the remainder
+        ora     a
+        lxi     d,WP
+        jz      vec3
+        lhld    WR
+        xchg
+vec3:   lxi     h,WZ
+        mvi     c,7
+        call    copy_n
+        lhld    WR
+        lxi     d,WP
+        mvi     c,7
+        call    bcd_subn                ; remainder -= P
+        lxi     h,WQ
+        inr     m
+        call    level
+        call    live
+        jnc     vec2
+        mov     c,a                     ; shift: k, or 2k
+        lda     WMODE
+        ora     a
+        mov     a,c
+        jz      vec4
+        add     a
+vec4:   cpi     14
+        jnc     vec2                    ; shifted out entirely
+        ora     a
+        jz      vec4a
+        lxi     h,WZ
+        mvi     c,7
+        call    shr_digitsn
+vec4a:  lxi     h,WP
+        lxi     d,WZ
+        mvi     c,7
+        xra     a
+        call    bcd_addn                ; P += WZ, modulo 10^14
+        jmp     vec2
+vec5:   call    store_q
+        lda     WJ
+        cpi     12
+        rz
+        inr     a
+        sta     WJ
+        lhld    WR
+        mvi     c,7
+        call    nib_shln
+        jmp     vec1
+
+; WS = sum of q[j] * T(K0 + j), from j = 12 down to 0, shifting right one
+; digit between levels (modulo 10^14).
+QSUM:
+        lxi     h,WS
+        mvi     c,7
+        call    clear_n
+        mvi     a,12
+        sta     WJ
+qsm1:   call    level
+        call    table_ptr
+        lda     WJ
+        adi     QBUF & 0FFh
+        mov     l,a
+        mvi     h,QBUF >> 8
+        mov     b,m                     ; B = q[j]
+        lxi     h,WS
+qsm2:   mov     a,b
+        ora     a
+        jz      qsm3
+        mvi     c,7
+        call    bcd_addn                ; WS += T (CY clear from ORA)
+        dcr     b
+        jmp     qsm2
+qsm3:   lda     WJ
+        ora     a
+        rz
+        dcr     a
+        sta     WJ
+        mvi     b,0
+        mvi     c,7
+        call    nib_shrn
+        jmp     qsm1
+
+; The constant table (AUX_CONST, $FBE9; Functions.md, Constants), as
+; windows: log10(1+10^-k) * 10^k for k = 0..11, log10 e, then
+; atan(10^-k) in degrees * 10^(k-1) for k = 0..5, then 180/pi * 10^-1.
+        if      (($ & 0FFh) + 140) > 100h
+        align   100h                    ; the table must not cross a page
+        endif
+TABLE:
+        db      00h, 30h,10h,29h,99h,56h,64h
+        db      00h, 41h,39h,26h,85h,15h,82h
+        db      00h, 43h,21h,37h,37h,82h,64h
+        db      00h, 43h,40h,77h,47h,93h,19h
+        db      00h, 43h,42h,72h,76h,86h,27h
+        db      00h, 43h,42h,92h,31h,04h,45h
+        db      00h, 43h,42h,94h,26h,47h,56h
+        db      00h, 43h,42h,94h,46h,01h,89h
+        db      00h, 43h,42h,94h,47h,97h,32h
+        db      00h, 43h,42h,94h,48h,16h,86h
+        db      00h, 43h,42h,94h,48h,18h,82h
+        db      00h, 43h,42h,94h,48h,19h,01h
+        db      00h, 43h,42h,94h,48h,19h,03h
+        db      00h, 45h,00h,00h,00h,00h,00h
+        db      00h, 57h,10h,59h,31h,37h,50h
+        db      00h, 57h,29h,38h,69h,76h,83h
+        db      00h, 57h,29h,57h,60h,41h,45h
+        db      00h, 57h,29h,57h,79h,32h,21h
+        db      00h, 57h,29h,57h,79h,51h,11h
+        db      00h, 57h,29h,57h,79h,51h,31h

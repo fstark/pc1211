@@ -53,7 +53,7 @@ of them by working a byte, two digits, at a time.
 No value crosses a 256-byte boundary. Routines step through a value with
 INR L / DCR L and INR E / DCR E (4 T-states) instead of INX / DCX (6).
 Memories are 8-byte aligned, so they qualify; the data stack and the
-core's scratch registers are placed to. The core's scratch is 80 bytes at
+core's scratch registers are placed to. The core's scratch is 128 bytes at
 CORE_RAM, an address the including file defines, within one page.
 
 ## Calling convention
@@ -116,6 +116,30 @@ Measured worst cases so far: about 60000 T-states for FMUL (30 ms) and
 FDISP writes the exponent marker as a plain `E` and a positive exponent
 with a space in the sign position (`1.E 10`), as the corpus records it;
 the Portal's display maps `E` to its own character (docs/Plan.md).
+
+## Function toolkit
+
+The loops under the functions (Functions.md, "Shared loops", LOG, ATN)
+work on windows:
+
+* `wcmp` compares two windows; `bcd_subn` subtracts with the 8080
+  manual's decimal subtraction (99h + carry - subtrahend + minuend, DAA:
+  the carry means no borrow), so the loops compare first and then
+  subtract, with no complement to build.
+* TABLE is the PC-1500's constant table ($FBE9) as 20 windows, placed so
+  it does not cross a page; `table_ptr` picks T(k) for the logarithm or
+  arctangent levels, `live` says whether a level still grows P.
+* PDIV is pseudo_divide: the counts q[0..12] of the 13 levels.
+* ENGINE (VEC then QSUM) is the one loop under LOG and ATN
+  (reference.engine): pseudo-division by a growing P, then the result
+  summed from the table. Mode 0 uses the logarithm tables and grows P by
+  P >> k; mode 1 uses the arctangent tables and grows P by the remainder
+  >> 2k.
+
+Each is tested against the reference on its own (random windows, every
+k0 from 0 to 20 and a few far levels). Not optimised: ENGINE takes up to
+about 245000 T-states (120 ms), mostly copying and comparing windows
+through the general helpers.
 
 python3 math/test_core.py also replays math/Oracle_Math.md with
 reference.py's add, sub, mul, div, round10, neg, abs, display, INT,
