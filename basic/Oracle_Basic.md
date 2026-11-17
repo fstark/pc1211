@@ -312,3 +312,10 @@ RUN
 500 END
 RUN
 =
+
+### BC17 `=` after a variable outside IF: assignment or comparison?
+10 A=1:PRINT 1=A
+20 PRINT A=1
+RUN
+=
+=
