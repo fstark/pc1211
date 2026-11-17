@@ -121,48 +121,53 @@ FST:
 
 ; ---------------------------------------------------------------- scratch
 ; CORE_RAM: 80 bytes of RAM within one page, set by the including file.
+; A window (Numbers.md section 11) is 7 bytes: two overflow digits, then
+; the 12 digits of a mantissa.
 
-T_MAN           equ     CORE_RAM        ; 6 bytes: a mantissa (add)
+T_MAN           equ     CORE_RAM        ; window: Y (add)
 XP              equ     CORE_RAM + 8    ; pointer to X
 YP              equ     CORE_RAM + 10   ; pointer to Y
 YSGN            equ     CORE_RAM + 12   ; Y's sign as used (negated by FSUB)
 CNT             equ     CORE_RAM + 13   ; loop counter (multiply, divide)
-FIRST           equ     CORE_RAM + 14   ; divide: no digit produced yet
-ADJ             equ     CORE_RAM + 15   ; divide: exponent adjustment
 YPTR            equ     CORE_RAM + 16   ; multiply: pointer into Y's mantissa
-S1              equ     CORE_RAM + 24   ; 7 bytes: X (multiply), remainder (divide)
-S2              equ     CORE_RAM + 32   ; 7 bytes: 10 X (multiply), -Y (divide)
-S3              equ     CORE_RAM + 40   ; 7 bytes: Y (divide)
-ACC             equ     CORE_RAM + 48   ; 13 bytes: product; quotient (divide)
+S1              equ     CORE_RAM + 24   ; window: X (add, multiply), remainder (divide)
+S2              equ     CORE_RAM + 32   ; window: 10 X (multiply), -Y (divide)
+S3              equ     CORE_RAM + 40   ; window: Y (divide)
+ACC             equ     CORE_RAM + 48   ; 13 bytes: product; quotient window (divide)
 DV              equ     CORE_RAM + 64   ; 8 bytes: the value being displayed
 UFLG            equ     CORE_RAM + 72   ; USING: bit 0 point, bit 1 floating
 UIP             equ     CORE_RAM + 73   ; USING: # before the point
 UND             equ     CORE_RAM + 74   ; USING: # after the point
 UEXP            equ     CORE_RAM + 75   ; USING: exponent, signed
 
-; ---------------------------------------------------------------- mantissa helpers
-; All take HL -> the most significant byte and keep HL. Without a count
-; in C they work on 6 bytes (12 digits).
+; ---------------------------------------------------------------- digit helpers
+; All take HL -> the most significant byte and keep HL. The ...n forms
+; take the length in bytes in C; the others work on 6 bytes (12 digits).
 
-; Shift right A digits (1..11), truncating; zeros come in at the top.
+; Shift right A digits (1 .. 2C-1), truncating; zeros come in at the top.
 ; Uses A, B, C, D, E.
 shr_digits:
+        mvi     c,6
+shr_digitsn:
         push    h
+        push    b                       ; C = length
         ora     a
-        rar                             ; A = bytes, CY = odd digit
+        rar                             ; A = whole bytes, CY = odd digit
         push    psw
         ora     a
         jz      shrd_nib
-        mov     b,a
-        mov     a,l
-        adi     5
+        mov     b,a                     ; B = whole bytes
+        mov     e,c
+        mov     a,c
+        sub     b
+        mov     c,a                     ; C = bytes that move
+        mov     a,e
+        dcr     a
+        add     l
         mov     l,a                     ; HL -> last byte (destination)
         sub     b
         mov     e,a
         mov     d,h                     ; DE -> source, B bytes higher
-        mvi     a,6
-        sub     b
-        mov     c,a
 shrd1:  ldax    d
         mov     m,a
         dcr     l
@@ -176,16 +181,18 @@ shrd2:  mvi     m,0
         jnz     shrd2
 shrd_nib:
         pop     psw
+        pop     b
         pop     h
         rnc
         mvi     b,0
-        ; fall through
+        jmp     nib_shrn
 
 ; Shift right one digit; B (00h or 10h) is the digit shifted in at the
 ; top, as a high nibble. Uses A, B, C, D.
 nib_shr:
-        push    h
         mvi     c,6
+nib_shrn:
+        push    h
 nibr1:  mov     a,m
         rrc
         rrc
@@ -204,7 +211,7 @@ nibr1:  mov     a,m
         pop     h
         ret
 
-; Shift left A digits (1..11); zeros come in at the bottom.
+; Shift left A digits (1..11) over 6 bytes; zeros come in at the bottom.
 ; Uses A, B, C, D, E.
 shl_digits:
         push    h
@@ -265,10 +272,7 @@ nibl1:  mov     a,m
         pop     h
         ret
 
-; (HL) = (HL) + (DE) + CY, 6 bytes BCD (C bytes for bcd_addn); CY out.
-; Keeps HL, DE, B. Uses A, C.
-bcd_add6:
-        mvi     c,6
+; (HL) = (HL) + (DE) + CY, C bytes BCD; CY out. Keeps HL, DE, B. Uses A, C.
 bcd_addn:
         push    h
         push    d
@@ -294,10 +298,8 @@ bcda1:  ldax    d
         pop     h
         ret
 
-; (HL) = 999999999999 - (HL), digit by digit, no borrow; 6 bytes (C for
-; comp9n). Keeps HL. Uses A, C.
-comp9:
-        mvi     c,6
+; (HL) = 99..99 - (HL), C bytes, digit by digit, no borrow. Keeps HL.
+; Uses A, C.
 comp9n:
         push    h
 comp1:  mvi     a,99h
@@ -309,9 +311,7 @@ comp1:  mvi     a,99h
         pop     h
         ret
 
-; (HL) = (HL) + 1, 6 bytes BCD (C for bcd_incn). Keeps HL. Uses A, C.
-bcd_inc6:
-        mvi     c,6
+; (HL) = (HL) + 1, C bytes BCD. Keeps HL. Uses A, C.
 bcd_incn:
         push    h
         mov     a,c
@@ -329,233 +329,14 @@ binc1:  mov     a,m
         pop     h
         ret
 
-; ---------------------------------------------------------------- add, subtract
-; X = X + Y and X = X - Y (Numbers.md section 5, reference.add). The
-; operand with the smaller exponent is shifted right, truncating. The
-; PC-1211 alignment bug: when Y is the one shifted, eY < 0 <= eX and the
-; first digit shifted out is 8 or 9, the last kept digit becomes 0.
-; Error 1 if the sum reaches exponent 100 (X is then undefined); a result
-; below 1E-99 is 0.
+; (HL) = 10^(2C) - (HL): the ten's complement, C bytes. Keeps HL. Uses A, C.
+tens_compn:
+        push    b
+        call    comp9n
+        pop     b
+        jmp     bcd_incn
 
-FSUB:
-        ldax    d
-        xri     SIGN_NEG
-        jmp     fadd0
-FADD:
-        ldax    d
-fadd0:  sta     YSGN
-        shld    XP
-        xchg
-        shld    YP                      ; HL -> Y
-        inr     l
-        inr     l
-        mov     a,m
-        ora     a
-        rz                              ; Y = 0: X unchanged, CY clear
-        lxi     d,T_MAN                 ; T = Y's mantissa
-        mvi     c,6
-fadd1:  mov     a,m
-        stax    d
-        inr     l
-        inr     e
-        dcr     c
-        jnz     fadd1
-        lhld    XP
-        inr     l
-        mov     b,m                     ; B = X exponent
-        inr     l
-        mov     a,m
-        ora     a
-        jz      fadd_y                  ; X = 0: the result is Y
-        lhld    YP
-        inr     l
-        mov     c,m                     ; C = Y exponent
-        mov     a,b
-        sub     c
-        jz      fadd_comb               ; same exponent: no shift
-        jc      fadd_xs
-        ; X has the larger exponent: shift T right A digits.
-        cpi     12
-        rnc                             ; Y vanishes: X unchanged, CY clear
-        mov     d,a                     ; D = shift
-        mvi     e,0                     ; E = alignment bug
-        mov     a,c
-        cpi     EXP_BIAS
-        jnc     fadd2                   ; eY >= 0
-        mov     a,b
-        cpi     EXP_BIAS
-        jc      fadd2                   ; eX < 0
-        lda     T_MAN + 5
-        ani     0Fh
-        cpi     8
-        jc      fadd2                   ; first digit out below 8
-        inr     e
-fadd2:  push    d
-        mov     a,d
-        lxi     h,T_MAN
-        call    shr_digits
-        pop     d
-        mov     a,e
-        ora     a
-        jz      fadd_comb
-        lda     T_MAN + 5
-        ani     0F0h                    ; last kept digit = 0
-        sta     T_MAN + 5
-        jmp     fadd_comb
-fadd_xs:
-        ; Y has the larger exponent: shift X right, X takes Y's exponent.
-        cma
-        inr     a                       ; A = eY - eX
-        cpi     12
-        jnc     fadd_y                  ; X vanishes: the result is Y
-        lhld    XP
-        inr     l
-        mov     m,c
-        inr     l
-        call    shr_digits
-fadd_comb:
-        lhld    XP
-        lda     YSGN
-        xra     m
-        mov     b,a                     ; bit 7: signs differ
-        inr     l
-        inr     l                       ; HL -> X mantissa
-        lxi     d,T_MAN
-        mov     a,b
-        ani     SIGN_NEG                ; CY clear
-        jnz     fadd_diff
-        call    bcd_add6
-        rnc
-        ; Carry out of 12 digits: shift right, 1 on top, exponent + 1.
-        mvi     b,10h
-        call    nib_shr
-        dcr     l                       ; X exponent
-        mov     a,m
-        cpi     EXP_BIAS + 99
-        jz      fadd_ovf
-        inr     m
-        ora     a
-        ret
-fadd_ovf:
-        mvi     a,ERR_OVERFLOW
-        stc
-        ret
-
-fadd_diff:
-        ; X + (999999999999 - T) + 1: carry out when |X| >= |T|.
-        xchg
-        call    comp9                   ; on T
-        xchg
-        stc
-        call    bcd_add6
-        jc      fadd_norm               ; sign stays X's
-        call    comp9                   ; |T| - |X| = ten's complement
-        call    bcd_inc6
-        lhld    XP
-        lda     YSGN
-        mov     m,a                     ; sign is Y's
-fadd_norm:
-        ; Shift left over the leading zeros, exponent down; 0 if nothing
-        ; is left or the exponent falls below -99.
-        lhld    XP
-        inr     l
-        inr     l
-        mvi     b,0                     ; B = leading zero digits
-        mvi     c,6
-fnrm1:  mov     a,m
-        ora     a
-        jnz     fnrm2
-        inr     b
-        inr     b
-        inr     l
-        dcr     c
-        jnz     fnrm1
-        jmp     fadd_zero
-fnrm2:  ani     0F0h
-        jnz     fnrm3
-        inr     b
-fnrm3:  mov     a,b
-        ora     a
-        rz                              ; already normalised, CY clear
-        lhld    XP
-        inr     l
-        mov     a,m
-        sub     b
-        cpi     EXP_BIAS - 99
-        jc      fadd_zero
-        mov     m,a
-        inr     l
-        mov     a,b
-        call    shl_digits
-        ora     a
-        ret
-fadd_zero:
-        lhld    XP
-        xra     a                       ; CY clear
-        mvi     c,V_SIZE
-fzero1: mov     m,a
-        inr     l
-        dcr     c
-        jnz     fzero1
-        ret
-
-fadd_y:
-        ; The result is Y, with the sign it has in this operation.
-        lhld    YP
-        xchg
-        lhld    XP
-        call    FMOV
-        lhld    XP
-        lda     YSGN
-        mov     m,a
-        ora     a                       ; CY clear
-        ret
-
-; ---------------------------------------------------------------- multiply, divide
-
-; Write the result of a multiply or divide into X. HL = biased exponent
-; as a 16-bit signed number, B = sign, DE -> 6 bytes of mantissa
-; (normalised). Exponent 100 or more: error 1. -100 or less: 0.
-fmd_finish:
-        mov     a,h
-        ora     a
-        jnz     fmdf_hi
-        mov     a,l
-        cpi     EXP_BIAS + 100
-        jnc     fadd_ovf
-        cpi     EXP_BIAS - 99
-        jc      fadd_zero
-        mov     c,a
-        lhld    XP
-        mov     m,b
-        inr     l
-        mov     m,c
-        inr     l
-        mvi     c,6
-fmdf1:  ldax    d
-        mov     m,a
-        inr     l
-        inr     e
-        dcr     c
-        jnz     fmdf1
-        ora     a                       ; CY clear
-        ret
-fmdf_hi:
-        jm      fadd_zero               ; far below -99
-        jmp     fadd_ovf
-
-; Sign of X * Y or X / Y into B. Uses A, H, L.
-fmd_sign:
-        lhld    YP
-        mov     b,m
-        lhld    XP
-        mov     a,m
-        xra     b
-        ani     SIGN_NEG
-        mov     b,a
-        ret
-
-; (DE) = 00h followed by the 6 mantissa bytes at HL. Uses A, C.
+; (DE) = a window holding the 6 mantissa bytes at HL. Uses A, C.
 copy_man7:
         xra     a
         stax    d
@@ -578,13 +359,285 @@ clr1:   mov     m,a
         jnz     clr1
         ret
 
+; ---------------------------------------------------------------- normalize
+; X (at XP) = the number with sign B, the window at HL, and exponent DE
+; (biased, 16-bit signed) for the window's 12 lower digits: shift right,
+; truncating, while the overflow digits are not 0 (exponent + 1 each),
+; left while the first digit is 0 (exponent - 1 each); exponent 100 or
+; more is error 1 (X unchanged), -100 or less gives 0, an empty window
+; gives 0 (Numbers.md section 11, reference.normalize). The window is
+; used up.
+NORM:
+        push    h
+        mvi     c,7
+norm1:  mov     a,m
+        ora     a
+        jnz     norm2
+        inr     l
+        dcr     c
+        jnz     norm1
+        pop     h
+        jmp     zero_x
+norm2:  pop     h
+norm3:  mov     a,m                     ; overflow digits
+        ora     a
+        jz      norm4
+        push    b
+        push    d
+        mvi     b,0
+        mvi     c,7
+        call    nib_shrn
+        pop     d
+        pop     b
+        inx     d
+        jmp     norm3
+norm4:  inr     l                       ; HL -> the 12 digits
+        push    h
+        mvi     c,0                     ; C = leading zero digits
+norm5:  mov     a,m
+        ora     a
+        jnz     norm6
+        inr     c
+        inr     c
+        inr     l
+        jmp     norm5
+norm6:  ani     0F0h
+        jnz     norm7
+        inr     c
+norm7:  pop     h
+        mov     a,c
+        ora     a
+        jz      norm8
+        mov     a,e
+        sub     c
+        mov     e,a
+        mov     a,d
+        sbi     0
+        mov     d,a
+        mov     a,c
+        push    b
+        push    d
+        call    shl_digits
+        pop     d
+        pop     b
+norm8:  mov     a,d
+        ora     a
+        jnz     norm_hi
+        mov     a,e
+        cpi     EXP_BIAS + 100
+        jnc     err_ovf
+        cpi     EXP_BIAS - 99
+        jc      zero_x
+        xchg                            ; DE -> the 12 digits
+        lhld    XP
+        mov     m,b
+        inr     l
+        mov     m,a
+        inr     l
+        mvi     c,6
+norm9:  ldax    d
+        mov     m,a
+        inr     l
+        inr     e
+        dcr     c
+        jnz     norm9
+        ora     a                       ; CY clear
+        ret
+norm_hi:
+        jm      zero_x                  ; far below -99
+err_ovf:
+        mvi     a,ERR_OVERFLOW
+        stc
+        ret
+
+; X (at XP) = 0. CY clear.
+zero_x:
+        lhld    XP
+        mvi     c,V_SIZE
+        jmp     clear_n                 ; XRA there clears CY
+
+; ---------------------------------------------------------------- add, subtract
+; X = X + Y and X = X - Y (Numbers.md section 5, reference.add). The
+; operand with the smaller exponent is shifted right, truncating. The
+; PC-1211 alignment bug: when Y is the one shifted, eY < 0 <= eX and the
+; first digit shifted out is 8 or 9, the last kept digit becomes 0.
+; X's and Y's mantissas go into windows (S1, T_MAN); X is written by
+; NORM at the end, so X and Y may be the same number. Error 1 if the sum
+; reaches exponent 100 (X unchanged); a result below 1E-99 is 0.
+
+FSUB:
+        ldax    d
+        xri     SIGN_NEG
+        jmp     fadd0
+FADD:
+        ldax    d
+fadd0:  sta     YSGN
+        shld    XP
+        xchg
+        shld    YP                      ; HL -> Y
+        inr     l
+        inr     l
+        mov     a,m
+        ora     a
+        rz                              ; Y = 0: X unchanged, CY clear
+        lxi     d,T_MAN
+        call    copy_man7               ; T = Y's mantissa
+        lhld    XP
+        inr     l
+        mov     b,m                     ; B = X exponent
+        inr     l
+        mov     a,m
+        ora     a
+        jz      fadd_y                  ; X = 0: the result is Y
+        lxi     d,S1
+        call    copy_man7               ; S1 = X's mantissa
+        lhld    YP
+        inr     l
+        mov     c,m                     ; C = Y exponent
+        mov     a,b
+        sub     c
+        jz      fadd_comb               ; same exponent: no shift
+        jc      fadd_xs
+        ; X has the larger exponent: shift T right A digits.
+        cpi     12
+        rnc                             ; Y vanishes: X unchanged, CY clear
+        mov     d,a                     ; D = shift
+        mvi     e,0                     ; E = alignment bug
+        mov     a,c
+        cpi     EXP_BIAS
+        jnc     fadd2                   ; eY >= 0
+        mov     a,b
+        cpi     EXP_BIAS
+        jc      fadd2                   ; eX < 0
+        lda     T_MAN + 6
+        ani     0Fh
+        cpi     8
+        jc      fadd2                   ; first digit out below 8
+        inr     e
+fadd2:  push    b
+        push    d
+        mov     a,d
+        lxi     h,T_MAN + 1
+        call    shr_digits
+        pop     d
+        pop     b
+        mov     a,e
+        ora     a
+        jz      fadd_comb
+        lda     T_MAN + 6
+        ani     0F0h                    ; last kept digit = 0
+        sta     T_MAN + 6
+        jmp     fadd_comb
+fadd_xs:
+        ; Y has the larger exponent: shift X's window right.
+        cma
+        inr     a                       ; A = eY - eX
+        cpi     12
+        jnc     fadd_y                  ; X vanishes: the result is Y
+        push    b
+        lxi     h,S1 + 1
+        call    shr_digits
+        pop     b
+        mov     b,c                     ; B = the larger exponent
+fadd_comb:
+        mov     e,b
+        mvi     d,0                     ; DE = the larger exponent
+        lhld    XP
+        mov     b,m                     ; B = X's sign
+        lda     YSGN
+        xra     b
+        ani     SIGN_NEG                ; CY clear
+        lxi     h,S1
+        jnz     fadd_diff
+        push    d
+        lxi     d,T_MAN
+        mvi     c,7
+        call    bcd_addn                ; a carry lands in the overflow digits
+        pop     d
+        jmp     NORM
+fadd_diff:
+        ; S1 + (10^14 - 1 - T) + 1: carry out when |X| >= |Y|.
+        push    d
+        push    b
+        lxi     h,T_MAN
+        mvi     c,7
+        call    comp9n
+        lxi     h,S1
+        lxi     d,T_MAN
+        mvi     c,7
+        stc
+        call    bcd_addn
+        pop     b
+        pop     d
+        jc      NORM                    ; sign stays X's
+        mvi     c,7
+        call    tens_compn              ; |Y| - |X|
+        lda     YSGN
+        mov     b,a                     ; sign is Y's
+        jmp     NORM
+
+fadd_y:
+        ; The result is Y, with the sign it has in this operation.
+        lhld    YP
+        xchg
+        lhld    XP
+        call    FMOV
+        lhld    XP
+        lda     YSGN
+        mov     m,a
+        ora     a                       ; CY clear
+        ret
+
+; ---------------------------------------------------------------- multiply, divide
+
+; Sign of X * Y or X / Y into B. Uses A, H, L.
+fmd_sign:
+        lhld    YP
+        mov     b,m
+        lhld    XP
+        mov     a,m
+        xra     b
+        ani     SIGN_NEG
+        mov     b,a
+        ret
+
+; DE = biased exponent of X plus (or minus, fmd_expm) Y's, 16-bit. Uses A, H, L.
+fmd_expp:
+        lhld    YP
+        inr     l
+        mov     e,m
+        mvi     d,0
+        lhld    XP
+        inr     l
+        mov     l,m
+        mvi     h,0
+        dad     d
+        xchg
+        ret
+fmd_expm:
+        lhld    YP
+        inr     l
+        mov     a,m
+        cma
+        mov     e,a
+        mvi     d,0FFh
+        inx     d                       ; DE = -bY
+        lhld    XP
+        inr     l
+        mov     l,m
+        mvi     h,0
+        dad     d
+        xchg
+        ret
+
 ; X = X * Y: the exact product truncated to 12 digits (Numbers.md
 ; section 4, reference.mul). Error 1 at exponent 100; below 1E-99, 0.
 ;
 ; The 24-digit product is built in ACC from Y's last byte to its first:
 ; for each byte, add X (S1) as many times as its low digit and 10 X (S2)
 ; as many times as its high digit into ACC's top 7 bytes, then shift ACC
-; right one byte. No digit shifts in the loop.
+; right one byte. No digit shifts in the loop. NORM then keeps the top 12
+; digits of the product (ACC+1 .. ACC+7 as a window).
 FMUL:
         shld    XP
         xchg
@@ -593,13 +646,13 @@ FMUL:
         inr     l
         mov     a,m
         ora     a
-        jz      fadd_zero               ; Y = 0
+        jz      zero_x                  ; Y = 0
         lhld    XP
         inr     l
         inr     l
         mov     a,m
         ora     a
-        jz      fadd_zero               ; X = 0
+        jz      zero_x                  ; X = 0
         lxi     d,S1
         call    copy_man7               ; S1 = X
         lxi     h,S1
@@ -658,35 +711,15 @@ fmul2:  ldax    d
         dcr     a
         sta     CNT
         jnz     fmul_byte
-        ; The product is in ACC+1 .. ACC+12, 24 digits. If its first digit
-        ; is 0, shift up one digit; otherwise the exponent gains 1.
-        mvi     b,1
-        lda     ACC + 1
-        ani     0F0h
-        jnz     fmul3
-        lxi     h,ACC + 1
-        mvi     c,7
-        call    nib_shln
-        mvi     b,0
-fmul3:  ; exponent: eX + eY + B, biased: bX + bY - 128 + B
-        lhld    XP
-        inr     l
-        mov     e,m
-        mvi     d,0
-        lhld    YP
-        inr     l
-        mov     l,m
-        mvi     h,0
+        ; The product is ACC+1 .. ACC+12. As a window, its first 14 digits
+        ; carry the exponent eX + eY - 1 for their lower 12.
+        call    fmd_expp
+        lxi     h,-EXP_BIAS - 1
         dad     d
-        mov     e,b
-        dad     d                       ; + B (D is 0)
-        lxi     d,-EXP_BIAS
-        dad     d
-        push    h
+        xchg
         call    fmd_sign
-        pop     h
-        lxi     d,ACC + 1
-        jmp     fmd_finish
+        lxi     h,ACC + 1
+        jmp     NORM
 
 ; ACC (top 7 bytes) += (DE), 7 bytes, B times. Keeps DE. Uses A, B, C, H, L.
 acc_add_times:
@@ -705,11 +738,11 @@ aat1:   mvi     c,7
 ; section 4, reference.div). Divide by 0 is error 1; error 1 at exponent
 ; 100; below 1E-99, 0.
 ;
-; Restoring division, one digit at a time: subtract Y from the remainder
-; (add its ten's complement) until it goes negative, add Y back, shift
-; the remainder left one digit. If the first digit is 0 (|X| < |Y|) it is
-; dropped and the exponent loses 1: the 12 digits kept are then those of
-; floor(X * 10^12 / Y) either way.
+; As the reference: q = floor(X * 10^12 / Y), 12 or 13 digits, with the
+; exponent eX - eY - 1, normalised. q is found by restoring division, one
+; digit at a time: subtract Y from the remainder (add its ten's
+; complement) until it goes negative, add Y back, shift the remainder
+; left one digit.
 FDIV:
         shld    XP
         xchg
@@ -718,13 +751,13 @@ FDIV:
         inr     l
         mov     a,m
         ora     a
-        jz      fadd_ovf                ; Y = 0: error 1
+        jz      err_ovf                 ; Y = 0: error 1
         lhld    XP
         inr     l
         inr     l
         mov     a,m
         ora     a
-        jz      fadd_zero               ; X = 0
+        jz      zero_x                  ; X = 0
         lxi     d,S1
         call    copy_man7               ; S1 = remainder = X
         lhld    YP
@@ -743,17 +776,12 @@ fdiv1:  mov     a,m
         jnz     fdiv1
         lxi     h,S2
         mvi     c,7
-        call    comp9n
-        mvi     c,7
-        call    bcd_incn                ; S2 = 10^14 - Y
+        call    tens_compn              ; S2 = 10^14 - Y
         lxi     h,ACC
-        mvi     c,6
-        call    clear_n                 ; quotient
-        mvi     a,12
+        mvi     c,7
+        call    clear_n                 ; q
+        mvi     a,13
         sta     CNT
-        mvi     a,1
-        sta     FIRST
-        sta     ADJ
 fdiv_digit:
         mvi     b,0
         lxi     h,S1
@@ -768,55 +796,28 @@ fdiv3:  lxi     d,S3
         mvi     c,7
         xra     a
         call    bcd_addn                ; add Y back; the carry is the borrow's
-        lda     FIRST
-        ora     a
-        jz      fdiv4
-        xra     a
-        sta     FIRST
-        ora     b
-        jnz     fdiv4
-        sta     ADJ                     ; first digit 0: dropped
-        jmp     fdiv5
-fdiv4:  push    b
+        push    b
         lxi     h,ACC
-        mvi     c,6
+        mvi     c,7
         call    nib_shln
+        lxi     h,S1
+        mvi     c,7
+        call    nib_shln                ; remainder * 10
         pop     b
-        lda     ACC + 5
+        lda     ACC + 6
         ora     b
-        sta     ACC + 5
+        sta     ACC + 6
         lda     CNT
         dcr     a
         sta     CNT
-        jz      fdiv6
-fdiv5:  lxi     h,S1
-        mvi     c,7
-        call    nib_shln                ; remainder * 10
-        jmp     fdiv_digit
-fdiv6:  ; exponent: eX - eY - 1 + ADJ, biased: bX - bY + 127 + ADJ
-        lhld    YP
-        inr     l
-        mov     c,m                     ; C = bY
-        lhld    XP
-        inr     l
-        mov     e,m
-        mvi     d,0                     ; DE = bX
-        lda     ADJ
-        adi     EXP_BIAS - 1
-        mov     l,a
-        mvi     h,0
+        jnz     fdiv_digit
+        call    fmd_expm
+        lxi     h,EXP_BIAS - 1
         dad     d
-        mov     a,l
-        sub     c
-        mov     l,a
-        mov     a,h
-        sbi     0
-        mov     h,a
-        push    h
+        xchg                            ; DE = bX - bY + 127
         call    fmd_sign
-        pop     h
-        lxi     d,ACC
-        jmp     fmd_finish
+        lxi     h,ACC
+        jmp     NORM
 
 ; ---------------------------------------------------------------- display
 
@@ -1120,7 +1121,7 @@ fint_small:
         lhld    XP
         mov     a,m
         ora     a
-        jp      fadd_zero
+        jp      zero_x
         mvi     c,V_SIZE
         call    clear_n
         lhld    XP

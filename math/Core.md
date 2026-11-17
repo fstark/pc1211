@@ -60,7 +60,8 @@ CORE_RAM, an address the including file defines, within one page.
 
 * HL points to the destination, DE to the source. A binary operation
   computes X op Y into X (HL), Y (DE) is read only and may be in ROM. A
-  unary operation works on X in place.
+  unary operation works on X in place. The four operations read both
+  operands before writing X, so HL = DE (X op X) is allowed.
 * Return: CY clear on success. CY set on error, with A holding the
   error code the display shows (1 for overflow and divide by zero).
 * Registers are not preserved unless the routine says so.
@@ -74,7 +75,7 @@ CORE_RAM, an address the including file defines, within one page.
 | FABS | X = \|X\| |
 | FROUND | X = X rounded to 10 digits, half away from zero; error 1 if that carries the exponent to 100, X unchanged |
 | FST | X = Y rounded to 10 digits: a store into a memory; on error 1 the memory keeps its old value (MA99) |
-| FADD, FSUB | X = X + Y, X = X - Y, with the alignment bug (Numbers.md section 5); error 1 at exponent 100, X then undefined; below 1E-99 the result is 0 |
+| FADD, FSUB | X = X + Y, X = X - Y, with the alignment bug (Numbers.md section 5); error 1 at exponent 100, X unchanged; below 1E-99 the result is 0 |
 | FMUL | X = X * Y, the exact product truncated to 12 digits; error 1 at exponent 100; below 1E-99, 0 |
 | FDIV | X = X / Y, the exact quotient truncated to 12 digits; divide by 0 is error 1 |
 | FCMP | A = 0, 1 or FFh for X = Y, X > Y, X < Y on all 12 digits, Z and S to match; neither changes. By the sign of X - Y, as the PC-1211 does: X - Y overflowing is error 1 (ME09) |
@@ -84,23 +85,33 @@ CORE_RAM, an address the including file defines, within one page.
 | FUSING | Text at HL = the number at DE under a USING mask; basic passes B = # before the point, C = # after, A bit 0 = point, bit 1 = floating; error 6 if it does not fit, error 1 if the rounding overflows; text as FDISP |
 | FDISP | Text at HL = the number at DE as the display shows it; ASCII, 0-terminated, at most 16 characters, length in B; error 1 if the rounding overflows (MA98); the number is not changed |
 
-Add and subtract copy Y's mantissa to a scratch register, shift the
-operand with the smaller exponent right (whole bytes, then one nibble),
-and for different signs compute X + (999999999999 - Y) + 1: a carry out
+Inside the core, mantissas are worked on in **windows**: 7-byte scratch
+registers holding two overflow digits above the 12 (Numbers.md section
+11). The digit helpers (add, nine's and ten's complement, shift left and
+right by one or more digits) take the length in bytes, so the same code
+serves 6-byte mantissas and 7-byte windows. **NORM** is the one place a
+window becomes a number: it is reference.normalize (shift right,
+truncating, while the overflow digits are not 0; left over leading
+zeros; exponent 100 or more is error 1, -100 or less is 0) and writes X.
+Add, multiply, divide and the functions all end in NORM.
+
+Add and subtract put both mantissas in windows, shift the one with the
+smaller exponent right (whole bytes, then one nibble), and for different
+signs compute X + (10^14 - 1 - Y) + 1 over the 7 bytes: a carry out
 means |X| >= |Y|, otherwise the ten's complement of the sum is the
 result. This needs no magnitude compare and no BCD subtract (DAA only
-works after an addition). At most about 3700 T-states, 1.9 ms at 2 MHz.
+works after an addition). At most about 4900 T-states, 2.5 ms at 2 MHz.
 
 Multiply builds the exact 24-digit product. It keeps X and 10 X in
 scratch, and for each byte of Y (two digits, last byte first) adds X as
 many times as the low digit and 10 X as many times as the high digit
 into the top of a 13-byte accumulator, then shifts the accumulator one
-whole byte: no digit shifts in the loop. Divide is restoring division
-one digit at a time, subtracting by adding the ten's complement of Y; a
-first digit of 0 (|X| < |Y|) is dropped and the exponent lowered, so
-the 12 digits kept are those of floor(X * 10^12 / Y). Measured worst
-cases so far: about 59000 T-states for FMUL (30 ms) and 84000 for FDIV
-(42 ms); not optimised yet.
+whole byte: no digit shifts in the loop; NORM keeps the top 12 digits.
+Divide computes q = floor(X * 10^12 / Y), 12 or 13 digits, by restoring
+division one digit at a time (subtracting by adding the ten's
+complement of Y), and NORM truncates it, as the reference does.
+Measured worst cases so far: about 60000 T-states for FMUL (30 ms) and
+87000 for FDIV (44 ms); not optimised yet.
 
 FDISP writes the exponent marker as a plain `E` and a positive exponent
 with a space in the sign position (`1.E 10`), as the corpus records it;

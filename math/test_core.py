@@ -474,6 +474,28 @@ class CompareInt(CoreTest):
             self.fail("FTOI: %d wrong\n  %s" % (len(bad), "\n  ".join(bad[:10])))
 
 
+class Aliasing(CoreTest):
+    """X op X with HL = DE: the four operations read both operands before
+    writing X (math/Core.md, calling convention)."""
+
+    def test_same_address(self):
+        cpu, bad = self.core.cpu, []
+        a = X_PAGE_END - 8
+        for x in operands(300, seed=5):
+            for name, fn in (("FADD", ref.add), ("FSUB", ref.sub),
+                             ("FMUL", ref.mul), ("FDIV", ref.div)):
+                want = expected(fn, x, x)
+                cpu.load(a, Val.encode(x))
+                cpu.hl = cpu.de = a
+                cpu.sp = STACK
+                cpu.call(self.core.img.sym[name], max_cycles=10 ** 7)
+                got = ref.Err(cpu.a) if cpu.flag(F_CY) else Val.decode(cpu.read(a, 8))
+                if not same(got, want):
+                    bad.append("%s %s: got %s, want %s" % (name, show(x), show(got), show(want)))
+        if bad:
+            self.fail("%d wrong\n  %s" % (len(bad), "\n  ".join(bad[:10])))
+
+
 def mask_text(ip, nd, point, flt):
     return "#" * ip + ("." if point else "") + "#" * nd + ("^" if flt else "")
 
