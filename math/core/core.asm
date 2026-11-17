@@ -2652,9 +2652,94 @@ tr_end: lhld    FXP
         lxi     d,N1
         jmp     FMOV
 
+; ---------------------------------------------------------------- DEG, DMS, PI
+; Built from the operations (Functions.md, reference.deg_, dms_; $F531,
+; $F564). DEG: dd.mmss to degrees, (mm + ss.ss / 60) / 60 + d. DMS:
+; degrees to dd.mmss, the same with 60 and 100 exchanged. The integer
+; part is the second operand of the last add, so the fraction is the one
+; shifted and the add bug cannot fire (MD10). The sign stays outside
+; (MD09). X is written at the end; an error leaves it unchanged.
+FDEG:
+        shld    FXP
+        lxi     h,HUNDRED
+        lxi     d,SIXTY
+        jmp     dd0
+FDMS:
+        shld    FXP
+        lxi     h,SIXTY
+        lxi     d,HUNDRED
+dd0:    shld    PX                      ; K1: the fraction is multiplied by it
+        xchg
+        shld    PY                      ; K2: and divided by it
+        lhld    FXP
+        mov     a,m
+        sta     ARSGN
+        xchg
+        lxi     h,N1
+        call    FMOV
+        xra     a
+        sta     N1                      ; a = |x|
+        lxi     h,N2
+        lxi     d,N1
+        call    FMOV
+        lxi     h,N2
+        call    FINT                    ; d = INT a
+        lxi     h,N3
+        lxi     d,N1
+        call    FMOV
+        lxi     h,N3
+        lxi     d,N2
+        call    FSUB                    ; a - d
+        lhld    PX
+        xchg
+        lxi     h,N3
+        call    FMUL                    ; f = (a - d) * K1
+        rc
+        lxi     h,N4
+        lxi     d,N3
+        call    FMOV
+        lxi     h,N4
+        call    FINT                    ; mm = INT f
+        lxi     h,N3
+        lxi     d,N4
+        call    FSUB                    ; f - mm
+        lhld    PX
+        xchg
+        lxi     h,N3
+        call    FMUL                    ; ss = (f - mm) * K1
+        rc
+        lhld    PY
+        xchg
+        lxi     h,N3
+        call    FDIV                    ; ss / K2
+        lxi     h,N4
+        lxi     d,N3
+        call    FADD                    ; mm + ss / K2, mm first
+        lhld    PY
+        xchg
+        lxi     h,N4
+        call    FDIV                    ; / K2
+        lxi     h,N4
+        lxi     d,N2
+        call    FADD                    ; + d, d second
+        rc
+        lda     ARSGN
+        ora     a
+        jp      dd1
+        lxi     h,N4
+        call    FNEG
+dd1:    lhld    FXP
+        lxi     d,N4
+        jmp     FMOV
+
+; X = pi, 3.14159265359: rounded, as on the PC-1500 (MD01).
+FPI:
+        lxi     d,PI
+        jmp     FMOV
+
 ; Number constants and the table share one page: values are read with
 ; INR E / INR L, so none may cross a 256-byte boundary (Placement).
-        if      (($ & 0FFh) + 70 + 140) > 100h
+        if      (($ & 0FFh) + 94 + 140) > 100h
         align   100h
         endif
 ONE:    db      00h, EXP_BIAS, 10h, 00h, 00h, 00h, 00h, 00h
@@ -2666,6 +2751,9 @@ GRADK:  db      00h, EXP_BIAS - 1, 90h, 00h, 00h, 00h, 00h, 00h   ; 0.9 degree p
 AY360:  db      00h, 36h, 00h, 00h, 00h, 00h, 00h, 00h            ; 360 * 10^11, 16 digits
 A90:    db      09h, 00h, 00h, 00h, 00h, 00h, 00h                 ; 90 * 10^11, a window
 A45:    db      04h, 50h, 00h, 00h, 00h, 00h, 00h                 ; 45 * 10^11
+PI:     db      00h, EXP_BIAS, 31h, 41h, 59h, 26h, 53h, 59h       ; MD01: rounded
+HUNDRED:db      00h, EXP_BIAS + 2, 10h, 00h, 00h, 00h, 00h, 00h
+SIXTY:  db      00h, EXP_BIAS + 1, 60h, 00h, 00h, 00h, 00h, 00h
 TABLE:
         db      00h, 30h,10h,29h,99h,56h,64h
         db      00h, 41h,39h,26h,85h,15h,82h

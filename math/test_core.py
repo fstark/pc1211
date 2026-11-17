@@ -531,6 +531,7 @@ class Placement(CoreTest):
         sym = self.core.img.sym
         for name, size in (("ONE", 8), ("LOG10E", 8), ("NINETY", 8), ("ONE80", 8),
                            ("R2D", 8), ("GRADK", 8), ("AY360", 8), ("A90", 7), ("A45", 7),
+                           ("PI", 8), ("HUNDRED", 8), ("SIXTY", 8),
                            ("TABLE", 140)):
             a = sym[name]
             self.assertEqual(a >> 8, (a + size - 1) >> 8, "%s at %04X crosses a page" % (name, a))
@@ -674,6 +675,18 @@ class Functions(CoreTest):
                 if mode == "DEG":
                     print("\n  %s slowest: %d T-states (%s)" % (routine, t, show(args[0])))
 
+    def test_deg_dms(self):
+        lit = ref.literal
+        xs = function_inputs(78, 800, -12, 9) + [lit(v) for v in (
+            "12.345", "0.999999999", "1.5", "12.345678", "1.6", "1.0060", "359.5959", "1E99")]
+        xs += [ref.neg(x) for x in xs[-8:]]
+        t, args = self.check("FDEG", ref.deg_, xs, keep_on_error=True)
+        print("\n  FDEG slowest: %d T-states (%s)" % (t, show(args[0])))
+        self.check("FDMS", ref.dms_, xs, keep_on_error=True)
+
+    def test_fpi(self):
+        self.check("FPI", lambda x: ref.PI, [ref.ZERO, ref.ONE])
+
     def test_fpwr(self):
         rnd = random.Random(74)
         pairs = []
@@ -802,7 +815,8 @@ class Corpus(CoreTest):
               "sqr": "FSQR", "ten_power": "F10X", "exp_": "FEXP",
               "log_": "FLOG", "power": "FPWR"}
     ANGLE = {"SIN": "FSIN", "COS": "FCOS", "TAN": "FTAN",
-             "ASN": "FASN", "ACS": "FACS", "ATN": "FATN"}
+             "ASN": "FASN", "ACS": "FACS", "ATN": "FATN",
+             "DEG": "FDEG", "DMS": "FDMS"}
 
     def test_replay(self):
         import contextlib
@@ -834,6 +848,8 @@ class Corpus(CoreTest):
 
         saved = {fn: getattr(ref, fn) for fn in self.ROUTED}
         saved_funcs = dict(ref.FUNCS)
+        saved_pi = ref.PI
+        ref.PI = self.core.call("FPI", ref.ZERO)[0]          # the pi key reads the 8085's constant
         for word, routine in self.ANGLE.items():
             calls[routine] = 0
 
@@ -855,6 +871,7 @@ class Corpus(CoreTest):
                 setattr(ref, fn, f)
             ref.FUNCS.clear()
             ref.FUNCS.update(saved_funcs)
+            ref.PI = saved_pi
         print("\n  corpus on the 8085: %s; calls %s" % (
             out.getvalue().strip().splitlines()[-1],
             ", ".join("%s %d" % kv for kv in calls.items())))

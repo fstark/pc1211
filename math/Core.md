@@ -93,6 +93,8 @@ CORE_RAM, an address the including file defines, within one page.
 | FPWR | X = X ^ Y with the PC-1211's checks: 0 ^ Y = 0, negative base error 1, X ^ 0 = 1 |
 | FSIN, FCOS, FTAN | X = SIN X, COS X, TAN X; B = angle mode (0 DEG, 1 RAD, 2 GRAD); \|X\| >= 1E10 degrees and TAN 90 are error 1 |
 | FATN, FASN, FACS | X = ATN X, ASN X, ACS X; B = angle mode; \|X\| > 1 is error 1 for ASN and ACS |
+| FDEG, FDMS | X = DEG X (dd.mmss to degrees), DMS X (degrees to dd.mmss); the integer part added last as the second operand (MD10) |
+| FPI | X = pi, 3.14159265359 (rounded, MD01) |
 | FDISP | Text at HL = the number at DE as the display shows it; ASCII, 0-terminated, at most 16 characters, length in B; error 1 if the rounding overflows (MA98); the number is not changed |
 
 Inside the core, mantissas are worked on in **windows**: 7-byte scratch
@@ -182,7 +184,10 @@ k0 from 0 to 20 and a few far levels). Not optimised: ENGINE takes up to
 about 245000 T-states (120 ms), mostly copying and comparing windows
 through the general helpers.
 
-python3 math/test_core.py also replays math/Oracle_Math.md with
-reference.py's add, sub, mul, div, round10, neg, abs, display, INT,
-SGN, compare, to_int and USING running on the 8085, including inside the
-function algorithms: every reading matches.
+python3 math/test_core.py also replays math/Oracle_Math.md with every
+numeric routine running on the 8085: the four operations, rounding,
+display, USING, compare, INT, SGN, number to integer, and all the
+functions (√, ^, EXP, LN, LOG, SIN, COS, TAN, ASN, ACS, ATN, DEG, DMS,
+π) in each reading's angle mode. Every reading matches. Still in Python
+in that replay: parsing the expressions and converting typed numbers to
+values (Numbers.md section 3), which has no 8085 routine yet.

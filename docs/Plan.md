@@ -104,7 +104,9 @@ kept hard: a file belongs to one of the three.
   rounding to 10 digits, store, the four operations (add with the
   add bug), display conversion, compare, INT, SGN, number to integer,
   USING, and of the functions so far the window toolkit, √, 10^x, EXP,
-  LOG, LN, ^, SIN, COS, TAN, ATN, ASN and ACS with the angle modes.
+  LOG, LN, ^, SIN, COS, TAN, ATN, ASN and ACS with the angle modes,
+  DEG, DMS, π. The whole math corpus replays with every numeric routine
+  on the 8085. Left in step 3: number input (text to value), then speed.
   The corpus replays with all of these running on the 8085.
 
 ## What is kept from the C version
