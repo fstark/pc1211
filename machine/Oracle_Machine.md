@@ -26,10 +26,10 @@ at power on, the error display, how program and variables occupy memory
 ## UA. Power-on state
 
 ### UA01 fresh. Write the lit annunciators after switching the machine off and on
-=
+= the ones that existed when powering off. at reset: deg run
 
 ### UA02 (same reading as MC05 in the math corpus) angle mode after NEW
-=
+= NEW does not change angle mode
 
 ---
 
@@ -38,60 +38,61 @@ at power on, the error display, how program and variables occupy memory
 ### UB01 Error display format (P1)
 10 PRINT 1/0
 RUN
-=
+= |10:    1................|
+note: if I press up arrow, it shows me the faulty line, when I release the arrow it gets back to >
 
 ### UB02 Shared cells
 10 A=5:A$="X":PRINT A
 RUN
-=
+= |10:    1................|
 (then NEW and enter:)
 10 A(1)=7:PRINT A
 20 A$(2)="Q":PRINT B$
 RUN
-=
-=
+= |                      7.|
+= |Q                       |
 
 ### UB03 MEM and step counting (P1 for storage layout)
 NEW
 > MEM
-=
+= |1424STEPS 178MEMORIES   |
 10 A=1
 > MEM
-=
+= |1418STEPS 177MEMORIES   |
 20 PRINT "AB"
 > MEM
-=
+= |1410STEPS 176MEMORIES   |
 30 A(30)=1
 > MEM
-=
+= |1400STEPS 175MEMORIES   |
+#had to go to run mode
 RUN
 > MEM
-=
+= |1400STEPS 175MEMORIES   |
 (then enter this line and MEM again)
 40 PRINT 1:PRINT 2
 > MEM
-=
+= |1392STEPS 174MEMORIES   |
 
 ### UB04 LIST format. Write all 24 columns between | |.
 10 PRINT "HI":A=1
 20 "AB" PRINT 1
 30 FOR I=1 TO 2:NEXT I
 LIST
-= |                        |
-(press the down arrow)
-= |                        |
-= |                        |
+= |10:PRINT "HI":A=1       |
+= |20:"AB"PRINT 1          |
+= |30:FOR I=1TO 2:NEXT I   |
 
 ### UB05 Variables after RUN and CLEAR
 10 A=1:B$="X"
 RUN
 > A
-=
+= |                      1.|
 > B$
-=
+= |X                       |
 > CLEAR
 > A
-=
+= |                      0.|
 > B$
-=
+= |                        |
 
