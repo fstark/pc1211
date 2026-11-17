@@ -120,7 +120,7 @@ FST:
         jmp     FROUND
 
 ; ---------------------------------------------------------------- scratch
-; CORE_RAM: 64 bytes of RAM within one page, set by the including file.
+; CORE_RAM: 72 bytes of RAM within one page, set by the including file.
 
 T_MAN           equ     CORE_RAM        ; 6 bytes: a mantissa (add)
 XP              equ     CORE_RAM + 8    ; pointer to X
@@ -134,6 +134,7 @@ S1              equ     CORE_RAM + 24   ; 7 bytes: X (multiply), remainder (divi
 S2              equ     CORE_RAM + 32   ; 7 bytes: 10 X (multiply), -Y (divide)
 S3              equ     CORE_RAM + 40   ; 7 bytes: Y (divide)
 ACC             equ     CORE_RAM + 48   ; 13 bytes: product; quotient (divide)
+DV              equ     CORE_RAM + 64   ; 8 bytes: the value being displayed
 
 ; ---------------------------------------------------------------- mantissa helpers
 ; All take HL -> the most significant byte and keep HL. Without a count
@@ -812,3 +813,169 @@ fdiv6:  ; exponent: eX - eY - 1 + ADJ, biased: bX - bY + 127 + ADJ
         pop     h
         lxi     d,ACC
         jmp     fmd_finish
+
+; ---------------------------------------------------------------- display
+
+; Text at HL = the number at DE as the display shows it (Numbers.md
+; section 7, reference.display): rounded to 10 digits, trailing zeros
+; dropped, fixed point when the digits fit in 10 positions, otherwise
+; mantissa, E, a sign position (space or -) and two exponent digits.
+; ASCII, 0-terminated, at most 16 characters; B = the length. Error 1 if
+; the rounding carries to exponent 100 (MA98). The number is not changed.
+FDISP:
+        push    h
+        lxi     h,DV
+        call    FMOV
+        lxi     h,DV
+        call    FROUND
+        pop     h
+        rc
+        push    h                       ; start of the text, for the length
+        lda     DV + V_MAN
+        ora     a
+        jnz     fdsp_nz
+        mvi     m,'0'
+        inx     h
+        mvi     m,'.'
+        inx     h
+        jmp     fdsp_end
+fdsp_nz:
+        lda     DV
+        ora     a
+        jp      fdsp_pos
+        mvi     m,'-'
+        inx     h
+fdsp_pos:
+        mvi     b,10                    ; B = significant digits
+fdsp1:  mov     a,b
+        dcr     a
+        call    digit_at
+        cpi     '0'
+        jnz     fdsp2
+        dcr     b
+        jmp     fdsp1
+fdsp2:  lda     DV + V_EXP
+        sui     EXP_BIAS
+        mov     c,a                     ; C = exponent, signed
+        cpi     10
+        jc      fdsp_fix                ; 0 <= e <= 9
+        ora     a
+        jp      fdsp_flt                ; e >= 10
+        cma
+        inr     a                       ; -e
+        add     b
+        cpi     11
+        jnc     fdsp_flt                ; d - e > 10
+        ; 0.000ddd
+        mvi     m,'0'
+        inx     h
+        mvi     m,'.'
+        inx     h
+        mov     a,c
+        cma                             ; -e - 1 leading zeros
+        ora     a
+        jz      fdsp4
+        mov     d,a
+fdsp3:  mvi     m,'0'
+        inx     h
+        dcr     d
+        jnz     fdsp3
+fdsp4:  mvi     e,0
+fdsp5:  mov     a,e
+        call    digit_at
+        mov     m,a
+        inx     h
+        inr     e
+        mov     a,e
+        cmp     b
+        jnz     fdsp5
+        jmp     fdsp_end
+fdsp_fix:
+        ; max(d, e + 1) digits, the point after digit e
+        inr     a
+        cmp     b
+        jnc     fdsp6
+        mov     a,b
+fdsp6:  mov     d,a
+        mvi     e,0
+fdsp7:  mov     a,e
+        call    digit_at
+        mov     m,a
+        inx     h
+        mov     a,e
+        cmp     c
+        jnz     fdsp8
+        mvi     m,'.'
+        inx     h
+fdsp8:  inr     e
+        mov     a,e
+        cmp     d
+        jnz     fdsp7
+        jmp     fdsp_end
+fdsp_flt:
+        xra     a
+        call    digit_at
+        mov     m,a
+        inx     h
+        mvi     m,'.'
+        inx     h
+        mvi     e,1
+fdsp9:  mov     a,e
+        cmp     b
+        jnc     fdsp10
+        call    digit_at
+        mov     m,a
+        inx     h
+        inr     e
+        jmp     fdsp9
+fdsp10: mvi     m,'E'
+        inx     h
+        mvi     m,' '
+        mov     a,c
+        ora     a
+        jp      fdsp11
+        mvi     m,'-'
+        cma
+        inr     a
+fdsp11: inx     h
+        mvi     d,'0'                   ; tens
+fdsp12: sui     10
+        jc      fdsp13
+        inr     d
+        jmp     fdsp12
+fdsp13: adi     10 + '0'
+        mov     m,d
+        inx     h
+        mov     m,a
+        inx     h
+fdsp_end:
+        mvi     m,0
+        pop     d
+        mov     a,l
+        sub     e
+        mov     b,a                     ; length
+        ora     a                       ; CY clear
+        ret
+
+; A = digit A (0..9) of DV's mantissa, as an ASCII character. Keeps DE.
+digit_at:
+        push    d
+        ora     a
+        rar                             ; A = byte, CY = low digit
+        push    psw
+        adi     (DV + V_MAN) & 0FFh
+        mov     e,a
+        mvi     d,(DV + V_MAN) >> 8
+        ldax    d
+        mov     e,a
+        pop     psw
+        mov     a,e
+        jc      digat1
+        rrc
+        rrc
+        rrc
+        rrc
+digat1: ani     0Fh
+        ori     '0'
+        pop     d
+        ret

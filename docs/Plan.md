@@ -102,7 +102,8 @@ kept hard: a file belongs to one of the three.
   assembly and `python3 math/test_core.py` compares it with
   math/reference.py. Written so far: move, negate, absolute value,
   rounding to 10 digits, store, the four operations (add with the
-  add bug). The corpus replays with its arithmetic on the 8085.
+  add bug), display conversion. The corpus replays with its arithmetic
+  and its display formatting on the 8085.
 
 ## What is kept from the C version
 

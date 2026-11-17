@@ -352,7 +352,66 @@ class MulDiv(CoreTest):
         print("\n  FDIV slowest: %d T-states (%s)" % (t, ", ".join(map(show, args))))
 
 
+TEXT_ADDR = 0x8400
+
+
+def display_numbers(n, seed=7):
+    """Numbers around every boundary of the display rule: each exponent
+    from -12 to 11 with 1 to 10 significant digits, digits that round
+    up across 10 digits (into floating format, MA53, MA54), halves."""
+    rnd = random.Random(seed)
+    xs = specials() + operands(n, seed)
+    for e in range(-12, 12):
+        for d in range(1, 11):
+            digits = str(rnd.randint(1, 9)) + "".join(rnd.choice("0123456789") for _ in range(d - 2))
+            if d > 1:
+                digits += str(rnd.randint(1, 9))
+            xs.append((rnd.random() < 0.5, e, int(digits.ljust(12, "0"))))
+        for tail in (0, 49, 50, 99):
+            xs.append((False, e, 999999999900 + tail))
+            xs.append((True, e, 100000000000 + tail))
+    xs += [(False, 99, 999999999950), (True, 99, 999999999949), ref.literal("1E-99")]
+    return xs
+
+
+class Display(CoreTest):
+    def test_fdisp(self):
+        cpu, bad = self.core.cpu, []
+        slowest = 0
+        for x in display_numbers(3000):
+            want = expected(ref.display, x)
+            cpu.load(Y_PAGE_END - 8, Val.encode(x))
+            cpu.load(TEXT_ADDR, b"\xAA" * 20)
+            cpu.hl, cpu.de, cpu.sp = TEXT_ADDR, Y_PAGE_END - 8, STACK
+            t = cpu.call(self.core.img.sym["FDISP"], max_cycles=10 ** 7)
+            slowest = max(slowest, t)
+            if cpu.flag(F_CY):
+                got = ref.Err(cpu.a)
+            else:
+                raw = cpu.read(TEXT_ADDR, 20)
+                got = raw[:raw.index(0)].decode("ascii") if 0 in raw else raw
+                if cpu.b != len(got):
+                    bad.append("%s: length %d for %r" % (show(x), cpu.b, got))
+            if cpu.read(Y_PAGE_END - 8, 8) != Val.encode(x):
+                bad.append("%s: number changed" % show(x))
+            if not same(got, want):
+                bad.append("%s: got %r, want %r" % (show(x), got, want))
+        if bad:
+            self.fail("FDISP: %d wrong\n  %s" % (len(bad), "\n  ".join(bad[:10])))
+        print("\n  FDISP slowest: %d T-states" % slowest)
+
+
 class Corpus(CoreTest):
+    def display(self, x):
+        cpu = self.core.cpu
+        cpu.load(Y_PAGE_END - 8, Val.encode(x))
+        cpu.hl, cpu.de, cpu.sp = TEXT_ADDR, Y_PAGE_END - 8, STACK
+        cpu.call(self.core.img.sym["FDISP"], max_cycles=10 ** 7)
+        if cpu.flag(F_CY):
+            raise ref.Err(cpu.a)
+        raw = cpu.read(TEXT_ADDR, 20)
+        return raw[:raw.index(0)].decode("ascii")
+
     """Replay math/Oracle_Math.md with reference.py's arithmetic routed to
     the 8085: add, sub, mul, div, round10, neg and abs run in the
     emulator, inside the expressions and inside the function algorithms.
@@ -360,7 +419,8 @@ class Corpus(CoreTest):
     functions are still Python."""
 
     ROUTED = {"add": "FADD", "sub": "FSUB", "mul": "FMUL", "div": "FDIV",
-              "round10": "FROUND", "neg": "FNEG", "absv": "FABS"}
+              "round10": "FROUND", "neg": "FNEG", "absv": "FABS",
+              "display": "FDISP"}
 
     def test_replay(self):
         import contextlib
@@ -370,6 +430,8 @@ class Corpus(CoreTest):
         def routed(name):
             def run(x, y=None):
                 calls[name] += 1
+                if name == "FDISP":
+                    return self.display(x)
                 got, _, _ = self.core.call(name, x, y)
                 if isinstance(got, ref.Err):
                     raise got

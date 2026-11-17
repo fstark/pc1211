@@ -53,7 +53,7 @@ of them by working a byte, two digits, at a time.
 No value crosses a 256-byte boundary. Routines step through a value with
 INR L / DCR L and INR E / DCR E (4 T-states) instead of INX / DCX (6).
 Memories are 8-byte aligned, so they qualify; the data stack and the
-core's scratch registers are placed to. The core's scratch is 64 bytes at
+core's scratch registers are placed to. The core's scratch is 72 bytes at
 CORE_RAM, an address the including file defines, within one page.
 
 ## Calling convention
@@ -77,6 +77,7 @@ CORE_RAM, an address the including file defines, within one page.
 | FADD, FSUB | X = X + Y, X = X - Y, with the alignment bug (Numbers.md section 5); error 1 at exponent 100, X then undefined; below 1E-99 the result is 0 |
 | FMUL | X = X * Y, the exact product truncated to 12 digits; error 1 at exponent 100; below 1E-99, 0 |
 | FDIV | X = X / Y, the exact quotient truncated to 12 digits; divide by 0 is error 1 |
+| FDISP | Text at HL = the number at DE as the display shows it; ASCII, 0-terminated, at most 16 characters, length in B; error 1 if the rounding overflows (MA98); the number is not changed |
 
 Add and subtract copy Y's mantissa to a scratch register, shift the
 operand with the smaller exponent right (whole bytes, then one nibble),
@@ -96,6 +97,11 @@ the 12 digits kept are those of floor(X * 10^12 / Y). Measured worst
 cases so far: about 59000 T-states for FMUL (30 ms) and 84000 for FDIV
 (42 ms); not optimised yet.
 
+FDISP writes the exponent marker as a plain `E` and a positive exponent
+with a space in the sign position (`1.E 10`), as the corpus records it;
+the Portal's display maps `E` to its own character (docs/Plan.md).
+
 python3 math/test_core.py also replays math/Oracle_Math.md with
-reference.py's add, sub, mul, div, round10, neg and abs running on the
-8085, including inside the function algorithms: every reading matches.
+reference.py's add, sub, mul, div, round10, neg, abs and display
+running on the 8085, including inside the function algorithms: every
+reading matches.
