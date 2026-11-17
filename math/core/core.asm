@@ -120,7 +120,7 @@ FST:
         jmp     FROUND
 
 ; ---------------------------------------------------------------- scratch
-; CORE_RAM: 192 bytes of RAM within one page, set by the including file.
+; CORE_RAM: 196 bytes of RAM within one page, set by the including file.
 ; A window (Numbers.md section 11) is 7 bytes: two overflow digits, then
 ; the 12 digits of a mantissa.
 
@@ -165,6 +165,12 @@ FNEGF           equ     CORE_RAM + 186  ; 10^x: the sign of x
 ARCF            equ     CORE_RAM + 187  ; ATN 0, ASN 1, ACS 2
 ARSGN           equ     CORE_RAM + 188  ; ATN, ASN, ACS: the sign of x
 ATE             equ     CORE_RAM + 189  ; atan: t's biased exponent
+AMODE           equ     CORE_RAM + 190  ; trig: angle mode, 0 DEG, 1 RAD, 2 GRAD
+TRF             equ     CORE_RAM + 191  ; SIN 0, COS 1, TAN 2
+TSGN            equ     CORE_RAM + 192  ; SIN, TAN: the sign of the angle
+OCT             equ     CORE_RAM + 193  ; trig: octant byte (reference.trig)
+TE              equ     CORE_RAM + 194  ; trig: exponent counter, then th's
+TQ              equ     CORE_RAM + 195  ; trig: quadrant count
 
 ; ---------------------------------------------------------------- digit helpers
 ; All take HL -> the most significant byte and keep HL. The ...n forms
@@ -1409,12 +1415,13 @@ dgo1:   mvi     a,'0'
 ; The loops under the functions (Functions.md, "Shared loops", LOG, ATN),
 ; on 7-byte windows. Window arithmetic is modulo 10^14.
 
-; Compare the windows at HL and DE: CY set if (HL) < (DE), Z set if
-; equal. Keeps HL, DE. Uses A, B, C.
+; Compare the windows at HL and DE (C bytes for wcmpn): CY set if
+; (HL) < (DE), Z set if equal. Keeps HL, DE. Uses A, B, C.
 wcmp:
+        mvi     c,7
+wcmpn:
         push    h
         push    d
-        mvi     c,7
 wcmp1:  ldax    d
         mov     b,a
         mov     a,m
@@ -2193,7 +2200,8 @@ atan_num:
         lxi     h,WS
         jmp     NORM
 
-; X = ATN X, ASN X, ACS X in degrees. ASN, ACS: c = sqrt(1 - x^2) and
+; X = ATN X, ASN X, ACS X, in the angle mode B (0 DEG, 1 RAD, 2 GRAD;
+; the result in degrees is divided by 180/pi or 0.9). ASN, ACS: c = sqrt(1 - x^2) and
 ; t = |x| / c or c / |x|, a zero divisor gives 90; |x| > 1 is error 1.
 ; t >= 1: 90 - atan(1/t), through the public subtract (MC28, MC30).
 ; Negative x: the result negated, and for ACS 180 + it. X is written at
@@ -2207,6 +2215,8 @@ FASN:
 FACS:
         mvi     a,2
 arc0:   sta     ARCF
+        mov     a,b
+        sta     AMODE
         shld    FXP
         mov     a,m
         sta     ARSGN
@@ -2316,22 +2326,346 @@ arc_sign:
         lxi     d,N4
         call    FMOV
 arc_end:
+        lxi     h,N5
+        call    from_deg
+        rc
         lhld    FXP
         lxi     d,N5
         jmp     FMOV
 
+; The number at HL, an angle in degrees, into the angle mode (AMODE):
+; RAD divides by 180/pi, GRAD by 0.9 (reference.from_degrees).
+from_deg:
+        lda     AMODE
+        ora     a
+        rz
+        call    mode_const
+        jmp     FDIV
+
+; The number at HL, an angle in the angle mode, into degrees: RAD
+; multiplies by 180/pi, GRAD by 0.9 (reference.to_degrees; $F85A).
+to_deg:
+        lda     AMODE
+        ora     a
+        rz
+        call    mode_const
+        jmp     FMUL
+
+; DE -> 180/pi for RAD (AMODE 1), 0.9 for GRAD.
+mode_const:
+        cpi     1
+        lxi     d,R2D
+        rz
+        lxi     d,GRADK
+        ret
+
 ; The constant table (AUX_CONST, $FBE9; Functions.md, Constants), as
 ; windows: log10(1+10^-k) * 10^k for k = 0..11, log10 e, then
 ; atan(10^-k) in degrees * 10^(k-1) for k = 0..5, then 180/pi * 10^-1.
+; ---------------------------------------------------------------- SIN, COS, TAN
+; X = SIN X, COS X, TAN X in the angle mode B (0 DEG, 1 RAD, 2 GRAD:
+; the angle is first multiplied by 180/pi or 0.9). Functions.md,
+; reference.trig and rotate ($F3A2, $F391, $F39E):
+; * |x| >= 1 degree: x mod 360 by aligned repeated subtraction keeping
+;   all 12 digits (the PC-1211 difference, MC18), in an 8-byte register
+;   since a * 10 reaches 15 digits; |x| >= 1E10 is error 1. Then the
+;   quadrant by subtracting 90, the octant byte, and a >= 45 becomes
+;   90 - a.
+; * rotate: PDIV on the arctangent tables, then X = 1, Y = 0 and per
+;   count Z = Y, Y += X, X -= Z >> 2k; t = Y / X.
+; * TAN: 1/t in odd octants (TAN 90: divide by 0, error 1). SIN, COS:
+;   1 or |t| over sqrt(t^2 + 1), with t's sign. A flip bit of the octant
+;   byte negates the result.
+; X is written at the end; an error leaves it unchanged.
+FSIN:
+        xra     a
+        jmp     trig0
+FCOS:
+        mvi     a,1
+        jmp     trig0
+FTAN:
+        mvi     a,2
+trig0:  sta     TRF
+        mov     a,b
+        sta     AMODE
+        shld    FXP
+        xchg
+        lxi     h,N4
+        call    FMOV                    ; N4 = x
+        lxi     h,N4
+        call    to_deg
+        rc
+        lda     N4
+        sta     TSGN
+        lda     TRF
+        cpi     1
+        jnz     tr1
+        xra     a                       ; COS: no sign, octant 1
+        sta     TSGN
+        mvi     a,1
+        jmp     tr2
+tr1:    xra     a
+tr2:    sta     OCT
+        lda     N4 + V_MAN
+        ora     a
+        jz      tr_small                ; 0
+        lda     N4 + V_EXP
+        cpi     EXP_BIAS
+        jc      tr_small                ; below 1 degree: no reduction
+        cpi     EXP_BIAS + 10
+        jnc     err_ovf                 ; 1E10 or more
+        sui     EXP_BIAS
+        sta     TE                      ; e
+        lxi     h,ACC                   ; ACC (8 bytes) = m
+        mvi     c,2
+        call    clear_n
+        lxi     h,ACC + 2
+        lxi     d,N4 + V_MAN
+        mvi     c,6
+        call    copy_n
+tr3:    lxi     h,ACC                   ; while a >= 360: a -= 360
+        lxi     d,AY360
+        mvi     c,8
+        call    wcmpn
+        jc      tr4
+        mvi     c,8
+        call    bcd_subn
+        jmp     tr3
+tr4:    lda     TE                      ; e -= 1; done below 0; a *= 10
+        ora     a
+        jz      tr5
+        dcr     a
+        sta     TE
+        lxi     h,ACC
+        mvi     c,8
+        call    nib_shln
+        jmp     tr3
+tr5:    xra     a                       ; quadrant: subtract 90s
+        sta     TQ
+tr6:    lxi     h,ACC + 1
+        lxi     d,A90
+        call    wcmp
+        jc      tr7
+        mvi     c,7
+        call    bcd_subn
+        lxi     h,TQ
+        inr     m
+        jmp     tr6
+tr7:    lda     OCT                     ; q = q + oct; oct = q | q << 4
+        mov     b,a
+        lda     TQ
+        add     b
+        mov     b,a
+        rlc
+        rlc
+        rlc
+        rlc
+        ani     0F0h
+        ora     b
+        sta     OCT
+        lxi     h,ACC + 1               ; a >= 45: a = 90 - a, oct + 1
+        lxi     d,A45
+        call    wcmp
+        jc      tr8
+        lxi     h,T_MAN
+        lxi     d,A90
+        mvi     c,7
+        call    copy_n
+        lxi     h,T_MAN
+        lxi     d,ACC + 1
+        mvi     c,7
+        call    bcd_subn
+        lxi     h,ACC + 1
+        lxi     d,T_MAN
+        mvi     c,7
+        call    copy_n
+        lxi     h,OCT
+        inr     m
+tr8:    lxi     h,N3                    ; th = normalize(+, 0, a)
+        shld    XP
+        lxi     h,ACC + 1
+        mvi     b,0
+        lxi     d,EXP_BIAS
+        call    NORM
+        jmp     tr_rot
+tr_small:
+        lxi     h,N3                    ; th = |x|
+        lxi     d,N4
+        call    FMOV
+        xra     a
+        sta     N3
+tr_rot: lda     N3 + V_MAN              ; te = exponent of th, 0 for 0
+        ora     a
+        mvi     a,EXP_BIAS
+        jz      tr9
+        lda     N3 + V_EXP
+tr9:    sta     TE
+        mov     b,a
+        mvi     a,EXP_BIAS + 1
+        sub     b                       ; k0 = 1 - te
+        push    psw
+        lxi     h,N3 + V_MAN
+        lxi     d,S1
+        call    copy_man7
+        pop     psw
+        lxi     h,S1
+        mvi     b,1
+        call    PDIV                    ; q, on the arctangent tables
+        lxi     h,WP                    ; X = 10^12
+        mvi     a,12
+        mvi     b,1
+        call    mkdig
+        lxi     h,WS                    ; Y = 0
+        mvi     c,7
+        call    clear_n
+        mvi     a,12
+        sta     WJ
+tr10:   lda     WJ
+        adi     QBUF & 0FFh
+        mov     l,a
+        mvi     h,QBUF >> 8
+        mov     a,m
+        sta     CNT
+tr11:   lda     CNT
+        ora     a
+        jz      tr13
+        lxi     h,WZ                    ; Z = Y
+        lxi     d,WS
+        mvi     c,7
+        call    copy_n
+        lxi     h,WS                    ; Y += X
+        lxi     d,WP
+        mvi     c,7
+        xra     a
+        call    bcd_addn
+        call    level
+        call    live
+        jnc     tr12
+        add     a                       ; 2k (k < 7)
+        ora     a
+        jz      tr11a
+        lxi     h,WZ
+        mvi     c,7
+        call    shr_digitsn
+tr11a:  lxi     h,WP                    ; X -= Z >> 2k
+        lxi     d,WZ
+        mvi     c,7
+        call    bcd_subn
+tr12:   lxi     h,CNT
+        dcr     m
+        jmp     tr11
+tr13:   lda     WJ
+        ora     a
+        jz      tr14
+        dcr     a
+        sta     WJ
+        lxi     h,WS                    ; Y >> 1 between levels
+        mvi     b,0
+        mvi     c,7
+        call    nib_shrn
+        jmp     tr10
+tr14:   lxi     h,N1                    ; N1 = normalize(+, te - 1, Y)
+        shld    XP
+        lda     TE
+        dcr     a
+        mov     e,a
+        mvi     d,0
+        mvi     b,0
+        lxi     h,WS
+        call    NORM
+        lxi     h,N2                    ; N2 = normalize(+, 0, X)
+        shld    XP
+        mvi     b,0
+        lxi     d,EXP_BIAS
+        lxi     h,WP
+        call    NORM
+        lxi     h,N1
+        lxi     d,N2
+        call    FDIV                    ; t
+        rc
+        lda     N1 + V_MAN              ; t takes the angle's sign
+        ora     a
+        jz      tr15
+        lda     TSGN
+        ani     SIGN_NEG
+        sta     N1
+tr15:   lda     TRF
+        cpi     2
+        jnz     tr_sc
+        lda     OCT                     ; TAN
+        ani     1
+        jz      tr16
+        lxi     h,N2
+        lxi     d,ONE
+        call    FMOV
+        lxi     h,N2
+        lxi     d,N1
+        call    FDIV                    ; 1 / t
+        rc
+        lxi     h,N1
+        lxi     d,N2
+        call    FMOV
+tr16:   lda     OCT
+        ani     10h
+        jmp     tr_flip
+tr_sc:  lxi     h,N2                    ; SIN, COS: c = sqrt(t^2 + 1)
+        lxi     d,N1
+        call    FMOV
+        lxi     h,N2
+        lxi     d,N1
+        call    FMUL
+        rc
+        lxi     h,N2
+        lxi     d,ONE
+        call    FADD
+        rc
+        lxi     h,N2
+        call    FSQR
+        lda     OCT                     ; 1 or |t|, over c
+        ani     1
+        lxi     d,ONE
+        jnz     tr17
+        lxi     d,N1
+tr17:   lxi     h,N3
+        call    FMOV
+        xra     a
+        sta     N3
+        lxi     h,N3
+        lxi     d,N2
+        call    FDIV
+        rc
+        lda     N3 + V_MAN              ; with t's sign
+        ora     a
+        jz      tr18
+        lda     N1
+        sta     N3
+tr18:   lxi     h,N1
+        lxi     d,N3
+        call    FMOV
+        lda     OCT
+        ani     20h
+tr_flip:
+        jz      tr_end
+        lxi     h,N1
+        call    FNEG
+tr_end: lhld    FXP
+        lxi     d,N1
+        jmp     FMOV
+
 ; Number constants and the table share one page: values are read with
 ; INR E / INR L, so none may cross a 256-byte boundary (Placement).
-        if      (($ & 0FFh) + 32 + 140) > 100h
+        if      (($ & 0FFh) + 70 + 140) > 100h
         align   100h
         endif
 ONE:    db      00h, EXP_BIAS, 10h, 00h, 00h, 00h, 00h, 00h
 LOG10E: db      00h, EXP_BIAS - 1, 43h, 42h, 94h, 48h, 19h, 03h   ; $FC60
 NINETY: db      00h, EXP_BIAS + 1, 90h, 00h, 00h, 00h, 00h, 00h
 ONE80:  db      00h, EXP_BIAS + 2, 18h, 00h, 00h, 00h, 00h, 00h
+R2D:    db      00h, EXP_BIAS + 1, 57h, 29h, 57h, 79h, 51h, 31h   ; 180/pi, $FC98
+GRADK:  db      00h, EXP_BIAS - 1, 90h, 00h, 00h, 00h, 00h, 00h   ; 0.9 degree per grad
+AY360:  db      00h, 36h, 00h, 00h, 00h, 00h, 00h, 00h            ; 360 * 10^11, 16 digits
+A90:    db      09h, 00h, 00h, 00h, 00h, 00h, 00h                 ; 90 * 10^11, a window
+A45:    db      04h, 50h, 00h, 00h, 00h, 00h, 00h                 ; 45 * 10^11
 TABLE:
         db      00h, 30h,10h,29h,99h,56h,64h
         db      00h, 41h,39h,26h,85h,15h,82h

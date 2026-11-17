@@ -56,7 +56,7 @@ This holds for constants in ROM too: the number constants and the table
 share one page behind an assembly-time guard, and a test checks it (a
 constant across a boundary is read wrapped, which happened once).
 Memories are 8-byte aligned, so they qualify; the data stack and the
-core's scratch registers are placed to. The core's scratch is 192 bytes at
+core's scratch registers are placed to. The core's scratch is 196 bytes at
 CORE_RAM, an address the including file defines, within one page.
 
 ## Calling convention
@@ -91,7 +91,8 @@ CORE_RAM, an address the including file defines, within one page.
 | FEXP | X = EXP X = 10^(X * 0.434294481903) |
 | FLOG, FLN | X = LOG X, LN X; zero or negative is error 1 |
 | FPWR | X = X ^ Y with the PC-1211's checks: 0 ^ Y = 0, negative base error 1, X ^ 0 = 1 |
-| FATN, FASN, FACS | X = ATN X, ASN X, ACS X in degrees; \|X\| > 1 is error 1 for ASN and ACS |
+| FSIN, FCOS, FTAN | X = SIN X, COS X, TAN X; B = angle mode (0 DEG, 1 RAD, 2 GRAD); \|X\| >= 1E10 degrees and TAN 90 are error 1 |
+| FATN, FASN, FACS | X = ATN X, ASN X, ACS X; B = angle mode; \|X\| > 1 is error 1 for ASN and ACS |
 | FDISP | Text at HL = the number at DE as the display shows it; ASCII, 0-terminated, at most 16 characters, length in B; error 1 if the rounding overflows (MA98); the number is not changed |
 
 Inside the core, mantissas are worked on in **windows**: 7-byte scratch
@@ -158,8 +159,19 @@ with the exponent added as an exact integer, first operand of the public
 add (the add bug decides the order). Not optimised: ^ takes up to about
 570000 T-states (285 ms), LOG about 310000, EXP about 270000.
 
-ATN, ASN and ACS (in degrees; the caller applies the angle mode) follow
-reference.arc: c = sqrt(1 - x^2), t = |x| / c or c / |x|, atan by ENGINE
+The six angle functions take the angle mode in B: RAD multiplies the
+angle by 180/pi (57.2957795131) before SIN, COS, TAN and divides the
+result of ATN, ASN, ACS by it, GRAD uses 0.9 (reference.to_degrees,
+from_degrees). The mode is machine state; math only reads it.
+
+SIN, COS and TAN follow reference.trig: x mod 360 in an 8-byte register
+(a * 10 reaches 15 digits), keeping all 12 digits of the angle (MC18);
+quadrant and octant byte; then rotate, PDIV on the arctangent tables
+followed by X = 1, Y = 0, Y += X, X -= Z >> 2k; t = Y / X; TAN takes 1/t
+in odd octants, SIN and COS divide 1 or |t| by sqrt(t^2 + 1). Up to about
+500000 T-states (250 ms) for SIN and COS.
+
+ATN, ASN and ACS follow reference.arc: c = sqrt(1 - x^2), t = |x| / c or c / |x|, atan by ENGINE
 on the arctangent tables, and for t >= 1 the public subtract 90 -
 atan(1/t), which is where the add bug shows in MC28 and MC30. ACS of a
 negative number is 180 + (-angle), 180 first. Up to about 500000

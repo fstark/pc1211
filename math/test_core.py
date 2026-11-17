@@ -134,7 +134,7 @@ class Core:
         self.cpu = CPU()
         self.img.load_into(self.cpu)
 
-    def call(self, name, x, y=None):
+    def call(self, name, x, y=None, **regs):
         """Run routine name with HL -> x and DE -> y. Returns (result,
         T-states, Y bytes after the call): result is the number at HL, or
         ref.Err when the routine sets CY, with the bytes at HL in x_after."""
@@ -144,6 +144,8 @@ class Core:
         if y is not None:
             cpu.load(ya, Val.encode(y))
         cpu.hl, cpu.de, cpu.sp = xa, ya, STACK
+        for k, v in regs.items():
+            setattr(cpu, k, v)
         t = cpu.call(self.img.sym[name.upper()], max_cycles=10 ** 8)
         y_after = cpu.read(ya, 8) if y is not None else None
         if cpu.flag(F_CY):
@@ -173,7 +175,7 @@ class CoreTest(unittest.TestCase):
     def setUpClass(cls):
         cls.core = Core()
 
-    def check(self, name, fn, cases, binary=False, keep_on_error=False):
+    def check(self, name, fn, cases, binary=False, keep_on_error=False, **regs):
         """Compare routine name with reference fn on every case: a case is
         x, or (x, y) when binary. With keep_on_error, X must be unchanged
         when the routine fails. Fails with the first mismatches; returns
@@ -183,7 +185,7 @@ class CoreTest(unittest.TestCase):
             args = case if binary else (case,)
             want = expected(fn, *args)
             try:
-                got, t, y_after = self.core.call(name, *args)
+                got, t, y_after = self.core.call(name, *args, **regs)
             except ValueError as e:
                 bad.append("%s: %s" % (", ".join(map(show, args)), e))
                 continue
@@ -528,6 +530,7 @@ class Placement(CoreTest):
         boundary would be read wrapped (math/Core.md, Placement)."""
         sym = self.core.img.sym
         for name, size in (("ONE", 8), ("LOG10E", 8), ("NINETY", 8), ("ONE80", 8),
+                           ("R2D", 8), ("GRADK", 8), ("AY360", 8), ("A90", 7), ("A45", 7),
                            ("TABLE", 140)):
             a = sym[name]
             self.assertEqual(a >> 8, (a + size - 1) >> 8, "%s at %04X crosses a page" % (name, a))
@@ -637,11 +640,39 @@ class Functions(CoreTest):
         over = [ref.literal("1.000000001"), ref.literal("2"), ref.neg(ref.literal("1.5"))]
         wide = function_inputs(76, 600) + [ref.literal(v) for v in ("1", "100", "1E99", "22360.67975")]
         wide += [ref.neg(x) for x in wide[-4:]]
-        t, args = self.check("FATN", lambda x: ref.arc(x, "atn"), wide, keep_on_error=True)
-        print("\n  FATN slowest: %d T-states (%s)" % (t, show(args[0])))
-        t, args = self.check("FASN", lambda x: ref.arc(x, "asn"), unit + over, keep_on_error=True)
-        print("\n  FASN slowest: %d T-states (%s)" % (t, show(args[0])))
-        self.check("FACS", lambda x: ref.arc(x, "acs"), unit + over, keep_on_error=True)
+        for b, mode in enumerate(("DEG", "RAD", "GRAD")):
+            some = (lambda xs: xs) if mode == "DEG" else (lambda xs: xs[::5])
+            t, args = self.check("FATN", lambda x: ref.from_degrees(ref.arc(x, "atn"), mode),
+                                 some(wide), keep_on_error=True, b=b)
+            if mode == "DEG":
+                print("\n  FATN slowest: %d T-states (%s)" % (t, show(args[0])))
+            t, args = self.check("FASN", lambda x: ref.from_degrees(ref.arc(x, "asn"), mode),
+                                 some(unit) + over, keep_on_error=True, b=b)
+            if mode == "DEG":
+                print("\n  FASN slowest: %d T-states (%s)" % (t, show(args[0])))
+            self.check("FACS", lambda x: ref.from_degrees(ref.arc(x, "acs"), mode),
+                       some(unit) + over, keep_on_error=True, b=b)
+
+    def test_trig(self):
+        rnd = random.Random(77)
+        lit = ref.literal
+        xs = [ref.ZERO] + [lit(v) for v in (
+            "30", "1", "60", "45", "90", "180", "270", "360", "720", "135", "225", "315",
+            "720000001", "420.69", "89", "0.001", "1E-99", "999999999", "1E10", "44.9999999999")]
+        xs.append(ref.div(lit("1000"), ref.from_int(3)))          # MC18, 12 digits
+        for _ in range(600):
+            xs.append((rnd.random() < 0.5, rnd.randint(-12, 9), rnd.randrange(10 ** 11, 10 ** 12)))
+        for k in range(-8, 9):                                     # near the octant edges
+            xs.append((False, 1, 450000000000 + k))
+            xs.append((False, 1, 900000000000 + k))
+        xs += [ref.neg(x) for x in xs[1:25]]
+        for b, mode in enumerate(("DEG", "RAD", "GRAD")):
+            some = xs if mode == "DEG" else xs[:60] + xs[60::6]
+            for fn, routine in (("sin", "FSIN"), ("cos", "FCOS"), ("tan", "FTAN")):
+                t, args = self.check(routine, lambda x: ref.trig(ref.to_degrees(x, mode), fn),
+                                     some, keep_on_error=True, b=b)
+                if mode == "DEG":
+                    print("\n  %s slowest: %d T-states (%s)" % (routine, t, show(args[0])))
 
     def test_fpwr(self):
         rnd = random.Random(74)
@@ -769,7 +800,9 @@ class Corpus(CoreTest):
               "display": "FDISP", "int_": "FINT", "sgn": "FSGN",
               "compare": "FCMP", "to_int": "FTOI", "using": "FUSING",
               "sqr": "FSQR", "ten_power": "F10X", "exp_": "FEXP",
-              "log_": "FLOG", "power": "FPWR", "arc": "FATN"}
+              "log_": "FLOG", "power": "FPWR"}
+    ANGLE = {"SIN": "FSIN", "COS": "FCOS", "TAN": "FTAN",
+             "ASN": "FASN", "ACS": "FACS", "ATN": "FATN"}
 
     def test_replay(self):
         import contextlib
@@ -793,8 +826,6 @@ class Corpus(CoreTest):
                 routine = name
                 if name == "FLOG":              # log_(x, natural)
                     routine, y = ("FLN" if y else "FLOG"), None
-                if name == "FATN":              # arc(x, fn)
-                    routine, y = {"atn": "FATN", "asn": "FASN", "acs": "FACS"}[y], None
                 got, _, _ = self.core.call(routine, x, y)
                 if isinstance(got, ref.Err):
                     raise got
@@ -802,6 +833,17 @@ class Corpus(CoreTest):
             return run
 
         saved = {fn: getattr(ref, fn) for fn in self.ROUTED}
+        saved_funcs = dict(ref.FUNCS)
+        for word, routine in self.ANGLE.items():
+            calls[routine] = 0
+
+            def angle(s, x, routine=routine):
+                calls[routine] += 1
+                got, _, _ = self.core.call(routine, x, b={"DEG": 0, "RAD": 1, "GRAD": 2}[s.mode])
+                if isinstance(got, ref.Err):
+                    raise got
+                return got
+            ref.FUNCS[word] = angle
         out = io.StringIO()
         try:
             for fn, name in self.ROUTED.items():
@@ -811,6 +853,8 @@ class Corpus(CoreTest):
         finally:
             for fn, f in saved.items():
                 setattr(ref, fn, f)
+            ref.FUNCS.clear()
+            ref.FUNCS.update(saved_funcs)
         print("\n  corpus on the 8085: %s; calls %s" % (
             out.getvalue().strip().splitlines()[-1],
             ", ".join("%s %d" % kv for kv in calls.items())))
