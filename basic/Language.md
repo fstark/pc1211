@@ -100,8 +100,11 @@ Priorities, highest first (**manual** p.27):
   it. A sign right after a function belongs to its operand: `INT -2.5` =
   -3. **oracle** BB22, **manual** p.19
 * Unary plus is ignored. Only A( and A$( take an index; `B(2)` is error 1.
-* Strings: a literal or a string variable. `=` and `<>` compare two strings;
-  any other operation with a string is error 1. **choice**, BC09 pending.
+* Strings: a literal or a string variable. Two strings compare only with
+  `=` and only as an IF condition: `PRINT A$="X"`, `PRINT "AB"="AB"` and
+  `IF "AB"<>"AC"` are error 1, at the operator. Any other operation with a
+  string is error 1. **oracle** BC09, BC12; the literal first and `<>`
+  with a variable first: BC18, BC19 pending.
 * At most 9 values at once, the one being built included: nine `1^`
   terms work, ten fail. **oracle** BD01, BD02. That is the service
   manual's 8 stages plus the current value. At most 15 open parentheses:
@@ -136,24 +139,27 @@ cassette and printer ones, which belong to the machine layer.
   rest of the line, false goes to the next line. `THEN n` is `GOTO n`. The
   statements after the condition need LET: `IF A B=1` reads `AB=1` as the
   condition. **manual** pp.62-63, BC06 pending.
-* String comparison looks at the first 7 characters. **manual** p.63,
-  BC09 pending.
+* String comparison looks at the first 7 characters: a 10-character
+  string stored (7 kept) equals `"ABCDEFGX"`. **manual** p.63, **oracle**
+  BC12
 * GOSUB and RETURN: 4 levels, a fifth GOSUB or a RETURN without one is
   error 3. RETURN goes on after the GOSUB statement. **manual** p.64, BC08
   pending.
 * FOR v = a TO b STEP c: the limit and the step are integer parts (`TO
   2.9` is `TO 2`, `STEP 1.5` is `STEP 1`), at most 3 digits, else error 1;
   step 0 is error 1. The body runs at least once (`FOR I=1 TO 0` runs it
-  once). NEXT adds the step only while the result stays within the limit,
-  so the variable ends on the last value used: 3 after `FOR I=1 TO 3`.
-  **manual** p.66, **oracle** BC04, BC05. With a step that overshoots
-  (`TO 4 STEP 2` ends on 3): BC11 pending.
+  once). NEXT tests before it steps: if the variable has reached the
+  limit the loop ends, else the step is added and the body runs again,
+  even past the limit. `FOR I=1 TO 3` leaves 3, `FOR I=1 TO 4 STEP 2` runs
+  with 1, 3 and 5 and leaves 5. **manual** p.66, **oracle** BC04, BC05,
+  BC11
 * NEXT must name the innermost loop, else error 4; NEXT with no loop is
   error 3; a fifth FOR is error 3. **manual** pp.66-68
 * INPUT: each typed line is evaluated as an expression (`1+2` gives 3);
   a string variable takes the text as typed unless it starts with a
-  quote. ENTER alone skips the rest of the line. **manual** pp.54-56, BC10
-  pending.
+  quote; `"X"` into a number variable is error 1. An error in the typed
+  line shows with no line number. ENTER alone ends the line with no
+  display. **manual** pp.54-56, **oracle** BC10
 * STOP shows `BREAK AT n` and ends the run (CONT is the machine's). END
   ends it. BEEP evaluates its count; the sound is the machine's.
 * The GOSUB stack holds 4 return addresses of 2 bytes, the FOR stack 4
@@ -192,4 +198,14 @@ of math/Oracle_Math.md through the tokenizer and the evaluator.
 
 ## 8. Open
 
-Waiting for readings in basic/Oracle_Basic.md: BC01, BC02, BC06-BC11.
+Waiting for readings in basic/Oracle_Basic.md: BC13-BC21.
+
+Not matching yet:
+
+* BC01: `PRINT A;B$;"X"` shows `1.5AB`, the third item lost. BC14.
+* BC06: `T.` recorded for `PRINT "T"`, to confirm.
+* BC08, BC12: the line an error reports. A fifth GOSUB at line 50 reports
+  `10:`; a string comparison error in an IF, and one in a line started by
+  `RUN 30`, report no line. Falling through to a line sets it (BC09,
+  `20:`), RUN sets the first line (UB01). Perhaps only those two set it,
+  or the string comparison clears it. BC16, BC20, BC21.

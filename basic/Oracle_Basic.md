@@ -259,32 +259,38 @@ RUN
 10 INPUT A:PRINT A*2
 RUN
 (type 1+2 ENTER)
-=
+= 6.
 RUN
 (type "X" with the quotes, ENTER)
-=
+= |       1................|
+#cursor up after the error: the cursor is on the `A` of `INPUT A`
 RUN
 (press ENTER alone)
 =
+#program stops, no output
 
 ### BC11 FOR variable when the step overshoots the limit
 10 FOR I=1 TO 4 STEP 2:NEXT I:PRINT I
 RUN
-=
+= 5.
 
 ### BC12 Comparing strings: in IF, in PRINT, 7 characters
 10 A$="ABCDEFGHIJ":IF A$="ABCDEFGX" PRINT 1
 20 IF "AB"<>"AC" PRINT 2
 30 PRINT "AB"="AB"
 RUN
-=
-=
-=
+= 1.
+= |       1................|
+#cursor up after the error: the cursor is on the `<`
+RUN 30
+= |       1................|
+#cursor up after the error: the cursor is on the `=`
 
 ### BC13 A string into a number variable
 10 A$="X":B=A$
 RUN
-=
+= |10:    1................|
+#cursor up after the error: the cursor is on the `A` of `B=A$`
 
 ### BC14 PRINT with three items
 10 PRINT "A";"B";"C"
@@ -316,6 +322,32 @@ RUN
 ### BC17 `=` after a variable outside IF: assignment or comparison?
 10 A=1:PRINT 1=A
 20 PRINT A=1
+RUN
+=
+=
+
+### BC18 String IF with the literal first
+10 A$="AB":IF "AB"=A$ PRINT 1
+RUN
+=
+
+### BC19 String IF with <>
+10 A$="AB":IF A$<>"AC" PRINT 2
+RUN
+=
+
+### BC20 The line an error reports after GOTO, and after RUN n
+10 GOTO 30
+20 END
+30 PRINT 1E99*10
+RUN
+=
+RUN 30
+=
+
+### BC21 The line an error reports after a string IF
+10 A$="A":IF A$="A" PRINT 1
+20 PRINT 1E99*10
 RUN
 =
 =

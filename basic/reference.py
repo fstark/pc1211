@@ -400,10 +400,11 @@ class Basic:
         return txt, q + 1 if self.ram[q] == CODE['"'] else q
 
     # ------------------------------------------------------------ evaluator
-    def expr(self, p):
+    def expr(self, p, condition=False):
         """Evaluate the expression at p. Returns (value, p after it): p
         is left on a terminator (`:` `,` `;` EOL, a statement keyword or an
-        unmatched `)`); the caller checks it is one it accepts.
+        unmatched `)`); the caller checks it is one it accepts. Strings
+        compare only in an IF condition (BC09, BC12).
 
         Two stacks, as the manual's trace (p.28): values, and operators,
         functions, unary signs and parentheses with their priority."""
@@ -428,7 +429,7 @@ class Basic:
                 vals[-1] = M.FUNCS[NAME[arg]](self, num(vals[-1]))
             else:
                 b = vals.pop()
-                vals[-1] = binary(arg, vals[-1], b)
+                vals[-1] = binary(arg, vals[-1], b, condition)
 
         def reduce_to(prio, right=False):
             while ops and ops[-1][1] is not None and \
@@ -626,7 +627,7 @@ class Basic:
         goes to the next line. THEN n is GOTO n (manual pp.62-63). The
         statements after the condition need LET: `IF A B=1` reads AB=1
         as the condition."""
-        v, p = self.expr(p)
+        v, p = self.expr(p, condition=True)
         true = v != '' if isinstance(v, str) else (not v[0] and v[2] != 0)
         if not true:
             return self.ram.index(EOL, p)
@@ -666,9 +667,11 @@ class Basic:
 
     def next_(self, p):
         """NEXT v: the innermost loop must be v's (else error 4; none at
-        all is error 3). The variable is stepped only while it stays
-        within the limit, so it ends on the last value used: FOR I=1 TO 3
-        leaves 3 (BC05). The body runs at least once (BC04)."""
+        all is error 3). NEXT tests before it steps: if the variable has
+        reached the limit the loop ends, else the step is added and the
+        body runs again, even past the limit: FOR I=1 TO 3 leaves 3 (BC05),
+        FOR I=1 TO 4 STEP 2 runs with 1, 3, 5 and leaves 5 (BC11). The body
+        runs at least once (BC04)."""
         r = self.ram
         n = None
         if is_letter(r[p]):
@@ -681,19 +684,20 @@ class Basic:
         x = int.from_bytes(r[e + 3:e + 6], 'big')
         lim, step = sign12(x >> 12), sign12(x & 0xFFF)
         n = r[e + 2]
-        new = M.add(self.load(n, False), M.from_int(step))
-        c = M.compare(new, M.from_int(lim))
-        if c > 0 if step > 0 else c < 0:
+        cur = self.load(n, False)
+        c = M.compare(cur, M.from_int(lim))
+        if c >= 0 if step > 0 else c <= 0:
             self.fors -= 1
             return p
-        self.store(n, new)
+        self.store(n, M.add(cur, M.from_int(step)))
         return get16(r, e)
 
     def input_(self, p):
         """INPUT [message ,|;] v, ...: each typed line is evaluated as an
         expression; a string variable takes the text as typed unless it
-        starts with a quote. ENTER alone skips the rest of the line
-        (manual p.54-56, BC10 pending)."""
+        starts with a quote. An error in the typed line shows with no line
+        number (BC10). ENTER alone skips the rest of the line (manual
+        pp.54-56)."""
         r = self.ram
         while True:
             if r[p] == CODE['"']:
@@ -709,9 +713,13 @@ class Basic:
             if s and not typed.startswith('"'):
                 v = typed
             else:
-                v = self.evaluate(tokenize(typed))
-                if isinstance(v, str) != s:
-                    raise Err(1)
+                try:
+                    v = self.evaluate(tokenize(typed))
+                    if isinstance(v, str) != s:
+                        raise Err(1)
+                except Err as ex:
+                    ex.typed = True          # shown with no line (BC10)
+                    raise
             self.store(n, v)
             if r[p] != CODE[',']:
                 return p
@@ -783,7 +791,8 @@ class Basic:
                     p += 3               # EOL, then the next line number
                 # else p is the body of a line jumped to
         except Err as ex:
-            out.append(show_error(ex.code, self.line_of(here)))
+            line = None if getattr(ex, 'typed', False) else self.line_of(here)
+            out.append(show_error(ex.code, line))
         except NeedInput:
             pass
 
@@ -928,13 +937,15 @@ def bcd(b):
     return (b >> 4) * 10 + (b & 0x0F)
 
 
-def binary(op, a, b):
+def binary(op, a, b, condition=False):
     if op in ('=', '<>', '<', '>', '<=', '>='):
         if isinstance(a, str) or isinstance(b, str):
+            # two strings, `=`, in an IF condition only: `PRINT A$="X"`
+            # and `IF "AB"<>"AC"` are error 1 (BC09, BC12; BC18 pending)
             if not (isinstance(a, str) and isinstance(b, str)) or \
-                    op not in ('=', '<>'):
+                    op != '=' or not condition:
                 raise Err(1)
-            c = 0 if a[:7] == b[:7] else 1      # 7 characters (p.63)
+            c = 0 if a[:7] == b[:7] else 1      # 7 characters (p.63, BC12)
         else:
             c = M.compare(a, b)
         t = {'=': c == 0, '<>': c != 0, '<': c < 0, '>': c > 0,
@@ -974,7 +985,7 @@ def typed_after(lines, k):
     keys = []
     for ln in lines[k + 1:]:
         if ln.startswith('> ') or re.fullmatch(
-                r'(RUN|NEW|LIST|CLEAR|MEM)', ln.strip()):
+                r'(RUN|LIST)( \S+)?|NEW|CLEAR|MEM', ln.strip()):
             break
         m = re.match(r'\(type (.*?)(?: with the quotes,)? ENTER\)', ln)
         if m:
@@ -1007,7 +1018,7 @@ def replay(path, programs=True, verbose=False):
         try:
             for k, ln in enumerate(lines):
                 if ln.startswith('> ') or re.fullmatch(
-                        r'(RUN|NEW|LIST|CLEAR|MEM)', ln.strip()):
+                        r'(RUN|LIST)( \S+)?|NEW|CLEAR|MEM', ln.strip()):
                     cmd = ln.lstrip('> ').strip()
                     m.keys = typed_after(lines, k)
                     queue = m.command(cmd)
