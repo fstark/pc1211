@@ -1,11 +1,13 @@
-# PC-1211 numeric model
+# PC-1211 numbers
 
-How the PC-1211 holds, computes, shows and converts numbers: everything in
-the math layer except the functions, which are in Functions.md. Derived
-from sections MA and E of Oracle_Math.md on a real PC-1211, read together
+The lower layer of the math library: how the PC-1211 holds, computes,
+shows and converts numbers, and the mantissa primitives the functions are
+built from (section 11). Functions.md, the upper layer, uses this document;
+nothing here depends on it. Derived from sections MA and ME of
+Oracle_Math.md (plus MD14 to MD16 for INT and SGN) on a real PC-1211, read together
 with the instruction manual (pp. 13 to 15) and the service manual (12
 mantissa digits). Each rule names the measurements that support it;
-pc1211_model.py implements all of them and reproduces every reading.
+reference.py implements all of them and reproduces every reading.
 
 ## 1. Representation
 
@@ -114,8 +116,13 @@ printing it; this is what makes `1/3*3-1` and `A=1/3*3:PRINT A-1` differ.
 
 ## 6. Overflow and underflow
 
-* |x| > 9.999999999E99 after an operation is error 1 (MA28, MA29, MA33).
-  `1E99*9.999999999` is still fine (MA27), `1E50*1E49` = `1.E 99` (MA32).
+* An operation whose 12-digit result reaches exponent 100 is error 1
+  (MA28, MA29, MA33). `1E99*9.999999999` is still fine (MA27), `1E50*1E49`
+  = `1.E 99` (MA32). A 12-digit result between 9.999999999E99 and
+  9.99999999999E99 is kept inside the expression; rounding it to 10 digits
+  for the display or a memory carries into exponent 100, and that is error
+  1 too. `9.999999999E99+9E89-1E99` = `9.E 99` (MA97): the sum
+  9.99999999999E99 survived; shown directly it is error 1 (MA98).
 * Results below 1E-99 become 0, with no error: `1E-99/10` and `1E-99/2`
   both give `0.` (MA30, MA31). `1.5E-99*2` = `3.E-99` (MA24).
 * In manual mode an error is shown as the error code followed by 16 dots,
@@ -188,7 +195,43 @@ A USING mask formats a number for PRINT (ME01 to ME08).
 * A FOR limit is stored like a memory, 10 digits: `FOR I=1 TO 2/3*3` runs
   for I = 1 and 2 (ME04), the limit being 2.
 
-## 10. Why the rules look like this
+## 10. INT, SGN, ABS
+
+* INT is a floor on all **12 digits**: `INT -0.5` = `-1.` (MD14),
+  `INT (2/3*3)` = `1.` (MD15, the 1.99999999999 is seen). Exponent 11 or
+  more: the value is already an integer. Exponent below 0: 0, or -1 for a
+  negative value. Otherwise clear the digits below the units, and add one
+  unit to the magnitude of a negative value if any of them was non-zero.
+* SGN gives -1, 0 or 1: `SGN 0` = `0.`, `SGN -1E-99` = `-1.` (MD16).
+* ABS clears the sign.
+
+## 11. Mantissa primitives for the functions
+
+The functions (Functions.md) use the public operations above (add, sub,
+mul, div, 1/x, negate, ABS, INT, compare) and, inside their digit loops,
+a few operations on bare mantissas:
+
+* **Window**: a mantissa held in 14 digits, the 12 digits plus two
+  overflow digits above them (the PC-1500 ROM's bytes 1 to 7). Window
+  arithmetic is modulo 10^14: a carry out of the 14th digit is lost.
+* **shr(w, k)**: shift right k digits, the digits that fall off are
+  dropped (truncation); k >= 14 gives 0.
+* **shl(w)**: shift left one digit, the top digit of the 14 is lost.
+* **Window add and subtract**: plain digit-serial BCD add or subtract of
+  two aligned windows. No alignment, so the add bug of section 5 is not
+  involved.
+* **normalize(sign, exp, w)**: turn a window into a number: shift right,
+  truncating, while it has more than 12 digits (exponent + 1 each), left
+  while the leading digit is 0 (exponent - 1 each), then apply section 6
+  (exponent >= 100 is error 1, <= -100 gives 0). A zero window gives 0.
+* **from_int(k)**: a small integer as a number (LOG adds the decimal
+  exponent this way, exactly).
+
+In reference.py a window is a Python int below 10^14 and these are
+`shr`, `shl`, `normalize`, `from_int`; the 12-digit mantissa `m` of a
+number `(neg, exp, m)` has value m x 10^(exp-11), 10^11 <= m < 10^12.
+
+## 12. Why the rules look like this
 
 Every rule above is the cheapest choice on a digit-serial BCD machine, not
 the most accurate one. That is the lens to read the rest of the machine
@@ -199,31 +242,27 @@ behaviours fit the data, prefer the one that is less code.
   digits, the top 12 digits of the product are kept. No rounding pass.
 * Alignment by shifting a register right and letting digits fall off, on
   both sides. The alignment exception (section 5) is not a design choice but
-  an accident that the model has to copy.
+  an accident that the implementation has to copy.
 * Display rounding is done once, on a copy, with a proper carry: here the
   loop was worth writing because the user sees the result.
 * Underflow to zero and overflow to error are the exponent going out of two
   digits; nothing else is checked.
-* Power through logarithms only (MB01, MB02: a negative base is error 1 even
-  for `(-2)^2`), so no integer-power code path exists.
 
 8085 fit: none of this is foreign to the 8085. Twelve BCD digits are six
 packed bytes; DAA gives decimal addition; subtraction is 9's complement
 plus DAA, which is also how a 4-bit calculator CPU does it; the alignment
 exception is one nibble test and one nibble clear. The PC-1211's SC43157 is
 a 4-bit digit-serial CPU, so the 8085 is at least as capable at every step.
-The functions (Functions.md) are digit-serial pseudo-division and
-pseudo-multiplication loops over one constant table, also a good fit.
 
-## 11. Executable model
+## 13. Reference implementation
 
-pc1211_model.py implements this document and Functions.md on integer
-mantissas. `python3 math/pc1211_model.py` replays every line of
+reference.py implements this document and Functions.md on integer
+mantissas. `python3 math/reference.py` replays every line of
 Oracle_Math.md and reports the readings it does not reproduce (none). Any
 change to either document should keep it agreeing with the corpus; it is
 also the reference the 8085 code will be tested against.
 
-## 12. Consequences for the implementation
+## 14. Consequences for the implementation
 
 * Working format: 6 bytes of packed BCD mantissa (12 digits), 1 byte of
   exponent, 1 byte of sign and flags; this is what the data stack holds.
@@ -240,6 +279,6 @@ also the reference the 8085 code will be tested against.
 * Display conversion is a separate routine: copy, round to 10 digits with
   carry propagation, strip zeros, then choose fixed or floating by the
   10-position rule.
-* USING, comparison and the number to integer conversion (sections 8 and 9)
-  belong to the math layer too: basic hands them a number and gets text, a
+* USING, comparison, the number to integer conversion, INT and SGN
+  (sections 8 to 10) belong to this layer too: basic hands them a number and gets text, a
   truth value or an integer back, and never looks at the digits.

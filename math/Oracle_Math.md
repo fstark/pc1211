@@ -5,9 +5,9 @@ the four operations, the display, the mathematical functions, USING,
 comparison and number to integer. Every `=` line was read on the machine's
 display.
 
-All sections are read. `python3 math/pc1211_model.py` replays every line
+All sections are read. `python3 math/reference.py` replays every line
 of this file and compares the result with the reading; it matches them
-all. The rules are in Numeric_Model.md (numbers, arithmetic, display,
+all. The rules are in Numbers.md (numbers, arithmetic, display,
 USING, comparison, number to integer) and Functions.md (functions). The
 companion corpora are basic/Oracle_Basic.md (expressions, statements) and
 machine/Oracle_Machine.md (modes, memory, listing).
@@ -91,7 +91,7 @@ Whether the machine truncates or rounds at the 10th digit, whether it keeps
 guard digits internally, and the display format at every boundary of the
 manual's display rules (page 15). MA43 to MA96 narrowed down the add bug
 step by step; the rule, and which readings decided it, are in
-Numeric_Model.md section 5.
+Numbers.md section 5.
 
 ### MA01 fresh
 > 1/3
@@ -479,6 +479,14 @@ note: no error indicator
 ### MA96 Y at exponent -2, X at exponent 0, dropped 9 (9.E 11 if only exponent -1 is affected / 9.000000001E 11 if crossing zero is the condition)
 > (1-1/3*3/10)*1E12
 = 9.000000001E 11
+
+### MA97 overflow threshold: a 12-digit value above 9.999999999E99 inside an expression (9.E 99 if only exponent 100 is an error / error 1 if the 10-digit maximum is the limit)
+> 9.999999999E99+9E89-1E99
+= 9.E 99
+
+### MA98 the same 12-digit value shown directly: rounding to 10 digits carries into exponent 100 (error 1 if rounding can overflow / 9.999999999E 99 if the display clamps)
+> 9.999999999E99+9E89
+= |       1................|
 
 ---
 

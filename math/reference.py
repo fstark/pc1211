@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Reference model of the PC-1211 math layer, digit for digit.
+"""Reference implementation of the PC-1211 math layer, digit for digit.
 
-    python3 math/pc1211_model.py            replay math/Oracle_Math.md
-    python3 math/pc1211_model.py -v         also list every matching line
+    python3 math/reference.py            replay math/Oracle_Math.md
+    python3 math/reference.py -v         also list every matching line
 
 The replay evaluates every line of the corpus exactly as typed on the
 machine (`>` lines, and the short programs of section ME) and compares the
 result with the recorded display. The corpus is the only test data.
 
-Rules: math/Numeric_Model.md (numbers, arithmetic, display, USING,
+Rules: math/Numbers.md (numbers, arithmetic, display, USING,
 comparison, number to integer) and math/Functions.md (functions). The
 arithmetic was measured on the PC-1211; the functions are the PC-1500 ROM
 algorithms (docs/pc-1500/PC-1500_ROM-A0x.lh5801.asm, addresses in the
@@ -51,7 +51,7 @@ def absv(x):
 def normalize(n, e, w):
     """Window w to a number: shift right while above 12 digits (truncating),
     left while the leading digit is 0. Exponent >= 100 is error 1, <= -100
-    gives 0 (Numeric_Model.md section 6)."""
+    gives 0 (Numbers.md section 6)."""
     if w == 0:
         return ZERO
     while w >= TEN12:
@@ -79,7 +79,7 @@ def shl(w):
 
 def literal(txt):
     """A typed number: 10 significant digits kept, the rest dropped
-    (Numeric_Model.md section 3). 'E' is the EXP key."""
+    (Numbers.md section 3). 'E' is the EXP key."""
     m = re.fullmatch(r'(\d*)\.?(\d*)(?:E([+-]?\d+))?', txt.upper())
     ip, fp, ex = m.group(1), m.group(2), int(m.group(3) or 0)
     digits = (ip + fp).lstrip('0')
@@ -96,7 +96,7 @@ def from_int(k):
 
 def round10(x):
     """The 12 digits rounded to 10, half away from zero: what a memory
-    holds and what the display shows (Numeric_Model.md sections 2, 7)."""
+    holds and what the display shows (Numbers.md sections 2, 7)."""
     n, e, m = x
     if m == 0:
         return ZERO
@@ -140,7 +140,7 @@ def display(x):
 # --------------------------------------------------------- four operations
 
 def add(x, y):
-    """X + Y (Numeric_Model.md section 5). The operand with the smaller
+    """X + Y (Numbers.md section 5). The operand with the smaller
     exponent is shifted right, truncating. The PC-1211 alignment bug: when
     Y is the one shifted, its exponent goes from negative to non-negative
     (eY < 0 <= eX) and the first digit shifted out is 8 or 9, the last kept
@@ -651,7 +651,7 @@ class Machine:
         self.mode = 'DEG'
         self.mem = {}
 
-    # memories hold 10 digits (Numeric_Model.md section 2)
+    # memories hold 10 digits (Numbers.md section 2)
     def store(self, idx, x):
         self.mem[idx] = round10(x)
         return self.mem[idx]
@@ -851,7 +851,7 @@ def split_statements(body):
 
 def reading(txt):
     """A display in comparable form: no bars, no spaces; an error recorded
-    as `1....` and the model's 'ERROR 1' both become 'ERROR1'."""
+    as `1....` and the implementation's 'ERROR 1' both become 'ERROR1'."""
     t = txt.strip().strip('|').strip()
     mm = re.fullmatch(r'(\d)\.{3,}', t)
     if mm:
@@ -859,8 +859,8 @@ def reading(txt):
     return re.sub(r'\s+', '', t)
 
 
-def same(model, recorded):
-    return reading(model) == reading(recorded)
+def same(ours, recorded):
+    return reading(ours) == reading(recorded)
 
 
 def entries(text):
@@ -888,7 +888,7 @@ def replay(path, verbose=False):
                         print('%-5s %-28s %s' % (tid, 'program', g))
                 else:
                     bad += 1
-                    print('%-5s %-28s machine %-18s model %s' %
+                    print('%-5s %-28s machine %-18s ours %s' %
                           (tid, 'program', r, g))
             continue
         cmd = None
@@ -906,7 +906,7 @@ def replay(path, verbose=False):
                         print('%-5s %-50s %s' % (tid, cmd, got))
                 else:
                     bad += 1
-                    print('%-5s %-50s machine %-18s model %s' %
+                    print('%-5s %-50s machine %-18s ours %s' %
                           (tid, cmd, r, got))
                 cmd = None
     print('%d readings match, %d differ' % (ok, bad))

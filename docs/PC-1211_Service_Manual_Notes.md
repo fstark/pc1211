@@ -61,6 +61,6 @@ Observations from the expected-display chart:
   rounds the 12-digit result to 10 digits, and the chart's last digit is
   wrong. The negative exponent is printed as `E-01` with no space. It is
   shown in floating point because 0.5555555556 needs 11 digit positions in
-  fixed point (math/Numeric_Model.md, section 6).
+  fixed point (math/Numbers.md, section 6).
 * Keystroke sequences show the input buffer prefix `n:` for program lines
   and the `>` prompt for manual mode.

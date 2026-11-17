@@ -7,9 +7,9 @@ a real PC-1211.
 * [docs/Plan.md](docs/Plan.md): the plan and the decisions behind it.
 * [math/](math/): number representation, operations, functions, USING.
   [Oracle_Math.md](math/Oracle_Math.md) is the corpus measured on the real
-  PC-1211, [Numeric_Model.md](math/Numeric_Model.md) the rules for numbers,
+  PC-1211, [Numbers.md](math/Numbers.md) the rules for numbers,
   arithmetic, display and conversions, [Functions.md](math/Functions.md) the
-  functions, [pc1211_model.py](math/pc1211_model.py) all of it as code; it
+  functions, [reference.py](math/reference.py) all of it as code; it
   replays the corpus and reports mismatches.
 * [basic/](basic/): the language. [Oracle_Basic.md](basic/Oracle_Basic.md):
   precedence, implicit multiplication, statements.
