@@ -381,12 +381,17 @@ def power(x, y):
     """$F89C ARX_POW_ARY: 10^(y * LOG x).
     Base 0: y = 0 or y < 0 is error ($F920), else 0. y = 0: 1 ($F8DA).
     Negative base: allowed for an integer y, sign from its parity
-    ($F8E0..$F91F); modelled at value level only (the PC-1211 gives error).
-    Otherwise LOG x ($F165), times y ($F01A), 10^ ($F1D4)."""
+    ($F8E0..$F91F); modelled at value level only.
+    Otherwise LOG x ($F165), times y ($F01A), 10^ ($F1D4).
+    PC1211: 0^0 = 0 (B10) and a negative base is error 1 whatever the
+    exponent (B07, B08); a zero base gives 0 whatever the exponent (B10,
+    B11, B29: 0^-1 = 0)."""
     xn, xe, xm = x
     yn, ye, ym = y
+    if PC1211 and xn and xm:
+        raise Err('negative base')
     if xm == 0:
-        if ym == 0 or yn:
+        if not PC1211 and (yn or ym == 0):
             raise Err('0^y')
         return ZERO
     if ym == 0:
@@ -476,7 +481,7 @@ def trig(x, fn, pc1211=None):
     $F432..$F43C). TAN: reciprocal when the octant flag says so. SIN/COS:
     t/SQR(1+t*t) or 1/SQR(1+t*t) ($F444..$F46A). Sign from the quadrant.
     pc1211=True: the PC-1211 does not drop the 12th digit before the
-    reduction (oracle D13: SIN (1000/3) = -0.448799180205, where this ROM
+    reduction (oracle D14: SIN (1000/3) = -0.448799180205, where this ROM
     gives -0.448799180252); same loop, one more digit of width.
     TODO(pc1211): is that wider reduction also what the PC-1211 does for
     exponents near 9 (the ROM errors at 1E10)?"""
@@ -608,6 +613,64 @@ def arc(x, fn):
     return res
 
 
+# ------------------------------------------- angle modes, DEG and DMS
+
+GRAD_K = (False, -1, 9 * TEN11)       # 0.9 degrees per grad
+
+
+def to_degrees(x, mode):
+    """$F85A: RAD multiplies by 180/pi ($FC98), GRAD by 0.9, then $EF8A
+    rounds. Section E readings (E02 to E06) do not separate rounding from
+    truncation here, so the product is left truncated."""
+    if mode == 'deg':
+        return x
+    return mul(x, R2D if mode == 'rad' else GRAD_K)
+
+
+def from_degrees(x, mode):
+    """Inverse functions: the angle in degrees divided by the same constant."""
+    if mode == 'deg':
+        return x
+    return div(x, R2D if mode == 'rad' else GRAD_K)
+
+
+def int_(x):
+    neg, e, m = x
+    if m == 0 or e >= 11:
+        return x
+    if e < 0:
+        return (True, 0, TEN11) if neg else ZERO
+    q = m // 10 ** (11 - e) * 10 ** (11 - e)
+    if neg and q != m:
+        q += 10 ** (11 - e)
+    return normalize(neg, e, q)
+
+
+def deg_(x):
+    """$F531 DEG: dd.mmss -> d + (mm + ss.ss/60)/60. The last add goes
+    through the add bug (E10: DEG 12.345678 = 12.5824388880)."""
+    neg, e, m = x
+    a = (False, e, m) if m else ZERO
+    d = int_(a)
+    f = mul(sub(a, d), F('100'))
+    mm = int_(f)
+    ss = mul(sub(f, mm), F('100'))
+    r = add(d, div(add(mm, div(ss, F('60'))), F('60')))
+    return (neg, r[1], r[2]) if (neg and r[2]) else r
+
+
+def dms_(x):
+    """$F564 DMS: d.ddd -> dd.mmss; the sign stays outside (E09)."""
+    neg, e, m = x
+    a = (False, e, m) if m else ZERO
+    d = int_(a)
+    f = mul(sub(a, d), F('60'))
+    mm = int_(f)
+    ss = mul(sub(f, mm), F('60'))
+    r = add(d, div(add(mm, div(ss, F('100'))), F('100')))
+    return (neg, r[1], r[2]) if (neg and r[2]) else r
+
+
 # ------------------------------------------------------------ comparison
 
 def display10(x):
@@ -656,6 +719,7 @@ READINGS = [
     ('10^2.5', lambda: run(power, '10', '2.5'), '316.227766012', '12'),
     ('4^2', lambda: run(power, '4', '2'), '15.9999999994', '12'),
     ('0^0', lambda: run(power, '0', '0'), '0', '12'),
+    ('0^-1', lambda: run(power, '0', '-1'), '0', '12'),
     ('10^99', lambda: run(power, '10', '99'), '1E99', '12'),
     ('10^100', lambda: run(power, '10', '100'), None, 'err'),
     ('(-2)^2', lambda: run(power, '-2', '2'), None, 'err'),
@@ -682,6 +746,19 @@ READINGS = [
     ('ACS 0.999999999', lambda: run(lambda x: arc(x, 'acs'), '0.999999999'), '0.00256234515718', '12'),
     ('ATN 22360.67975', lambda: run(lambda x: arc(x, 'atn'), '22360.67975'), '89.9974376550', '12'),
     ('3^16', lambda: run(power, '3', '16'), '43046720.9979', '12'),
+    ('RAD SIN 1', lambda: trig(to_degrees(F('1'), 'rad'), 'sin'), '0.841470984813', '12'),
+    ('RAD SIN PI', lambda: trig(to_degrees(F('3.14159265359'), 'rad'), 'sin'), '0', '12'),
+    ('RAD ATN 1', lambda: from_degrees(arc(F('1'), 'atn'), 'rad'), '0.785398163397', '12'),
+    ('GRAD SIN 50', lambda: trig(to_degrees(F('50'), 'grad'), 'sin'), '0.707106781188', '12'),
+    ('GRAD ATN 0.5', lambda: from_degrees(arc(F('0.5'), 'atn'), 'grad'), '29.5167235300', '12'),
+    ('DMS 12.345', lambda: run(dms_, '12.345'), '12.2042', '12'),
+    ('DMS 0.999999999', lambda: run(dms_, '0.999999999'), '0.59599999964', '12'),
+    ('DMS -1.5', lambda: run(dms_, '-1.5'), '-1.3', '12'),
+    ('DEG 12.345678', lambda: run(deg_, '12.345678'), '12.5824388880', '12'),
+    ('DEG 1.6', lambda: run(deg_, '1.6'), '2', '12'),
+    ('SQR 1E99', lambda: run(sqr, '1E99'), '3.16227766016E49', '12'),
+    ('INT -0.5', lambda: run(int_, '-0.5'), '-1', '12'),
+    ('INT (2/3*3)', lambda: int_(mul(div(F('2'), F('3')), F('3'))), '1', '12'),
 ]
 
 
@@ -698,9 +775,6 @@ def main():
         print('%-20s %-22s %-22s %s' % (r[0], ms, gs, 'ok' if ok else 'DIFF'))
     print('\n%d of %d readings match with PC1211=True (%d with the plain '
           'PC-1500 ROM)' % (n_ok, len(READINGS), n1500))
-    print('Remaining: the ^ checks. The PC-1211 gives 0^0 = 0 and an error\n'
-          'for a negative base; the PC-1500 rejects 0^0 ($F920) and accepts a\n'
-          'negative base with an integer exponent ($F8E0).')
 
 
 def compare(label, thunk, machine, kind):

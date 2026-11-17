@@ -59,8 +59,8 @@ def align_second(m, d, e):
     from negative to non-negative during the alignment (e < 0 <= e + d) and
     the first digit shifted out (the least significant one) is 8 or 9, the
     last kept digit is set to 0. Readings: A46, A57, A62, A64, A65, A67, A78
-    to A80, A88, A90, A91, A95, A96, D72, D80 (hit); A66, A68 to A77, A81 to
-    A84, A87, A89, A92 to A94, D18 (not). D18 (dropped 83) and D72 (dropped
+    to A80, A88, A90, A91, A95, A96, D26, D24 (hit); A66, A68 to A77, A81 to
+    A84, A87, A89, A92 to A94, D23 (not). D23 (dropped 83) and D26 (dropped
     5718) are what separate "first shifted out" from "most significant"."""
     if d >= D: return 0
     q, r = divmod(m, 10**d)

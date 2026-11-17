@@ -90,21 +90,19 @@ kept hard: a file belongs to one of the three.
 ## Where things stand (2026-11-16)
 
 * Math section A: complete, model agrees with every reading.
-* Math sections B and D: B read, D read to D20, all decoded in
-  math/Functions.md. Found so far: √ is a separate routine and exact
-  (truncated); `^` is not, every power reads 1 to 6 units low, best
-  explained as EXP(y*LN x) with truncation at each step; ACS = 90 - ASN
-  digit for digit; quadrant points give exact zeros; ATN 1 and ATN 1E99
-  exact, ASN 0.5 four units high. The method: two reserve keys hold the
-  guard string (setup at the top of section D in math/Oracle_Math.md).
-  Variables hold only 10 digits, so nothing can go through a variable or
-  a program.
-* LN, LOG, EXP read. The PC-1500 ROM's function routines, emulated digit
-  for digit in math/pc1500_model.py, reproduce 38 of 40 PC-1211 function
-  readings untuned; the two misses are `^` input checks (0^0, negative
-  base). Plan: port the PC-1500 algorithms to the 8085, with the PC-1211's
-  own `^` front-end. Remaining readings only confirm untested paths (RAD,
-  GRAD, angles >= 10, DMS/DEG, π) and the model predicts them.
+* Math sections B and D: read and closed, decoded in math/Functions.md.
+  The PC-1211 runs the PC-1500's function algorithms: math/pc1500_model.py
+  emulates the PC-1500 ROM digit for digit and, with three PC-1211
+  differences switched on (the add bug, a 12-digit angle reduction, the
+  `^` checks), reproduces every function reading but the two `^` checks
+  it does not model. Plan: port those algorithms to the 8085 on top of the
+  PC-1211 arithmetic. Readings use two reserve keys that hold the guard
+  string (setup at the top of section D in math/Oracle_Math.md);
+  variables hold only 10 digits, so nothing can go through a variable.
+* Math section E (angle modes, π, DMS and DEG, √ edges, INT and SGN) is
+  read and matches the model; DEG goes through the add bug too (E10). The
+  math corpus is complete; a section F (USING formatting, 12-digit
+  comparison, number to integer) may follow.
 * Basic and machine corpora exist (basic/Oracle_Basic.md with B01 to B08
   read, machine/Oracle_Machine.md) and wait their turn.
 * No emulator, assembler or 8085 code yet; that is step 3.

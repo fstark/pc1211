@@ -74,10 +74,10 @@ printing it; this is what makes `1/3*3-1` and `A=1/3*3:PRINT A-1` differ.
     is set to 0. In section A every multi-digit shift dropped only 9s, so
     "first shifted out" and "most significant dropped" could not be told
     apart; the functions did it, since they go through this same add:
-    ATN 100 computes 90 - 0.572938697683, dropped `83`, no effect (D18);
+    ATN 100 computes 90 - 0.572938697683, dropped `83`, no effect (D23);
     ATN 22360.67975 computes 90 - 0.00256234515718, dropped `5718`, the
     kept 0.0025623451 becomes 0.0025623450 and the result 89.9974376550
-    instead of ...549 (D72, D80, with the angle itself read in D71).
+    instead of ...549 (D26, D24, with the angle itself read in D25).
     `1-1/3*3` = `1.E-10` instead of `1.E-11` (A46: 0.99999999999|9 becomes
     0.9999999999|0); `1-((1E11-1)/1E11+8E-12)` = `1.E-10` (A88, dropped 8);
     `(1-(2/3+3E-12)-0.3333333333)*1E12` = `100.` (A95: 0.66666666666|9

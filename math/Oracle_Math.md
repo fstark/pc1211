@@ -168,7 +168,7 @@ note: no error indicator
 
 ### A33
 > 1E50*1E50
-= 1................
+= |       1................|
 
 ### A34
 > 1234567890.5
@@ -513,11 +513,11 @@ line ask for the 12-digit value: see the setup at the top of section D.
 
 ### B07
 > (-2)^3
-= 1................
+= |       1................|
 
 ### B08
 > (-2)^2
-= 1................
+= |       1................|
 
 ### B10
 > 0^0
@@ -589,9 +589,16 @@ keys: ( √2*√2 [SHFT A] √2*√2 [SHFT S] [ENTER]
 keys: ( 4^2 [SHFT A] 4^2 [SHFT S] [ENTER]
 = 940.
 
+### B29 zero base, negative exponent (error 1 as the PC-1500 / 0.)
+> 0^-1
+= 0.
+
 ---
 
 ## D. Functions (P1)
+
+Read and closed: decoded in Functions.md, reproduced by pc1500_model.py.
+Entries are grouped by function; the last readings are in section E.
 
 Goal: the full 12-digit value of every function at reference points, so
 the algorithms can be identified and then reproduced digit for digit. The
@@ -606,7 +613,7 @@ the 10 are chosen):
 difference is the tail of the mantissa beyond the 8th decimal, and `*1000`
 makes it readable. All steps are exact under the section A rules (same
 exponent, no shift). For SIN 1 it shows `643.72`: digits 8 to 12 of
-0.0174524064372. For 2/3 it shows `666.6`, for ASN 0.5 = 30 exactly it shows
+0.0174524064372. For 2/3 it shows `666.6`, for ATN 1 = 45 exactly it shows
 `0.`. Decoding is my job; just write what is displayed. One factor, 1E8,
 serves every result between 0.001 and 100; a result outside that range is
 first divided by a power of ten (`EXP 10/1E4`), which is exact, so the
@@ -662,7 +669,9 @@ keys: ( (1E11+91)/1E11 [SHFT A] (1E11+91)/1E11 [SHFT S] [ENTER]
 = 910.
 
 Angle mode: D01 records the power-on mode (also needed by the machine
-corpus). DEGREE, RADIAN and GRAD are typed where the tests say.
+corpus). Section D is all in DEG; RAD and GRAD are in section E.
+
+#### Angle mode
 
 ### D01 fresh. Write the lit annunciator (DEG, RAD or GRAD) after NEW, before typing anything
 = deg
@@ -674,6 +683,8 @@ corpus). DEGREE, RADIAN and GRAD are typed where the tests say.
 ### D03
 > DEGREE
 = (nothing, bak to '>' prompt, deg indicator)
+
+#### SIN, COS, TAN in degrees
 
 ### D04
 > SIN 30
@@ -729,233 +740,193 @@ keys: ( TAN 1 [SHFT A] TAN 1 [SHFT S] [ENTER]
 > COS 90
 = 0.
 
-### D13 12-digit argument: does the reduction drop its 12th digit like the PC-1500? (25.2 yes / 20.5 no, keeps it)
+### D13 (argument reduction with a large angle)
+> SIN 720000001
+= 1.745240644E-02
+
+### D14 12-digit argument: does the reduction drop its 12th digit like the PC-1500? (25.2 yes / 20.5 no, keeps it)
 > SIN (1000/3)
 = -4.487991802E-01
 > (ABS SIN (1000/3)*1E8-INT(ABS SIN (1000/3)*1E8))*1000
 keys: ( ABS SIN (1000/3) [SHFT A] ABS SIN (1000/3) [SHFT S] [ENTER]
 = 20.5
 
-### D14 (argument reduction with a large angle)
-> SIN 720000001
-= 1.745240644E-02
-
-### D15
-> ASN 0.5
-= 30.
-> (ASN 0.5*1E8-INT(ASN 0.5*1E8))*1000
-keys: ( ASN 0.5 [SHFT A] ASN 0.5 [SHFT S] [ENTER]
-= 40.
-
-### D16
-> ACS 0.5
-= 60.
-> (ACS 0.5*1E8-INT(ACS 0.5*1E8))*1000
-keys: ( ACS 0.5 [SHFT A] ACS 0.5 [SHFT S] [ENTER]
-= 960.
-
-### D17
-> ATN 1
-= 45.
-> (ATN 1*1E8-INT(ATN 1*1E8))*1000
-keys: ( ATN 1 [SHFT A] ATN 1 [SHFT S] [ENTER]
-= 0.
-
-### D18 does 90 - 0.572938697683 inside ATN hit the alignment bug? (240. no / 300. yes) Read 240.: dropped 83, the first digit shifted out is 3
-> ATN 100
-= 89.4270613
-> (ATN 100*1E8-INT(ATN 100*1E8))*1000
-keys: ( ATN 100 [SHFT A] ATN 100 [SHFT S] [ENTER]
-= 240.
-
-### D19
-> ASN 1
-= 90.
-> (ASN 1*1E8-INT(ASN 1*1E8))*1000
-keys: ( ASN 1 [SHFT A] ASN 1 [SHFT S] [ENTER]
-= 0.
-
-### D20
-> ATN 1E99
-= 90.
-> (ATN 1E99*1E8-INT(ATN 1E99*1E8))*1000
-keys: ( ATN 1E99 [SHFT A] ATN 1E99 [SHFT S] [ENTER]
-= 0.
-
-### D21
-> SIN -30
-=
-
-### D75
-> SIN 15
-=
-> (SIN 15*1E8-INT(SIN 15*1E8))*1000
-keys: ( SIN 15 [SHFT A] SIN 15 [SHFT S] [ENTER]
-=
-
-### D76 an ordinary cosine (909.7 PC-1500 model / 909.5 exact)
+### D15 an ordinary cosine (909.7 PC-1500 model / 909.5 exact)
 > COS 420.69
 = 4.895346491E-01
 > (COS 420.69*1E8-INT(COS 420.69*1E8))*1000
 keys: ( COS 420.69 [SHFT A] COS 420.69 [SHFT S] [ENTER]
 = 909.7
 
-### D77 (110. PC-1500 model / 70. exact)
+### D16 (110. PC-1500 model / 70. exact)
 > TAN 89
 = 57.28996163
 > (TAN 89*1E8-INT(TAN 89*1E8))*1000
 keys: ( TAN 89 [SHFT A] TAN 89 [SHFT S] [ENTER]
 = 110.
 
-### D78 small-angle start of the loop (329.2519 both)
+### D17 small-angle start of the loop (329.2519 both)
 > SIN 0.001
 = 1.745329252E-05
 > (SIN 0.001*1E8-INT(SIN 0.001*1E8))*1000
 keys: ( SIN 0.001 [SHFT A] SIN 0.001 [SHFT S] [ENTER]
 = 329.2519
 
-### D79
-> ATN 0.001
-=
-> (ATN 0.001*1E8-INT(ATN 0.001*1E8))*1000
-keys: ( ATN 0.001 [SHFT A] ATN 0.001 [SHFT S] [ENTER]
-=
+#### ASN, ACS, ATN
 
-### D80 (490. PC-1500 model) Read 500.: the alignment bug inside ATN's 90 - angle, see D71, D72
+### D18
+> ASN 0.5
+= 30.
+> (ASN 0.5*1E8-INT(ASN 0.5*1E8))*1000
+keys: ( ASN 0.5 [SHFT A] ASN 0.5 [SHFT S] [ENTER]
+= 40.
+
+### D19
+> ACS 0.5
+= 60.
+> (ACS 0.5*1E8-INT(ACS 0.5*1E8))*1000
+keys: ( ACS 0.5 [SHFT A] ACS 0.5 [SHFT S] [ENTER]
+= 960.
+
+### D20
+> ATN 1
+= 45.
+> (ATN 1*1E8-INT(ATN 1*1E8))*1000
+keys: ( ATN 1 [SHFT A] ATN 1 [SHFT S] [ENTER]
+= 0.
+
+### D21
+> ASN 1
+= 90.
+> (ASN 1*1E8-INT(ASN 1*1E8))*1000
+keys: ( ASN 1 [SHFT A] ASN 1 [SHFT S] [ENTER]
+= 0.
+
+### D22
+> ATN 1E99
+= 90.
+> (ATN 1E99*1E8-INT(ATN 1E99*1E8))*1000
+keys: ( ATN 1E99 [SHFT A] ATN 1E99 [SHFT S] [ENTER]
+= 0.
+
+### D23 does 90 - 0.572938697683 inside ATN hit the alignment bug? (240. no / 300. yes) Read 240.: dropped 83, the first digit shifted out is 3
+> ATN 100
+= 89.4270613
+> (ATN 100*1E8-INT(ATN 100*1E8))*1000
+keys: ( ATN 100 [SHFT A] ATN 100 [SHFT S] [ENTER]
+= 240.
+
+### D24 (490. PC-1500 model) Read 500.: the alignment bug inside ATN's 90 - angle, see D25, D26
 > ASN 0.999999999
 = 89.99743766
 > (ASN 0.999999999*1E8-INT(ASN 0.999999999*1E8))*1000
 keys: ( ASN 0.999999999 [SHFT A] ASN 0.999999999 [SHFT S] [ENTER]
 = 500.
 
-### D71 D80 without the 90 - angle step: the small angle itself (515.718 PC-1500 model / 515.651 exact; ACS 0.999999999 = 90 - D80)
+### D25 D24 without the 90 - angle step: the small angle itself (515.718 PC-1500 model / 515.651 exact; ACS 0.999999999 = 90 - D24)
 > ACS 0.999999999
 = 2.562345157E-03
 > (ACS 0.999999999*1E8-INT(ACS 0.999999999*1E8))*1000
 keys: ( ACS 0.999999999 [SHFT A] ACS 0.999999999 [SHFT S] [ENTER]
 = 515.718
 
-### D72 D80 through ATN instead of ASN, same small angle (490. PC-1500 model; 500. means the difference is in the shared ATN part)
+### D26 D24 through ATN instead of ASN, same small angle (490. PC-1500 model; 500. means the difference is in the shared ATN part)
 > ATN 22360.67975
 = 89.99743766
 > (ATN 22360.67975*1E8-INT(ATN 22360.67975*1E8))*1000
 keys: ( ATN 22360.67975 [SHFT A] ATN 22360.67975 [SHFT S] [ENTER]
 = 500.
 
-### D22
-> RADIAN
-=
-
-### D23
-> SIN 1
-=
-> (SIN 1*1E8-INT(SIN 1*1E8))*1000
-keys: ( SIN 1 [SHFT A] SIN 1 [SHFT S] [ENTER]
-=
-
-### D24
-> COS 1
-=
-> (COS 1*1E8-INT(COS 1*1E8))*1000
-keys: ( COS 1 [SHFT A] COS 1 [SHFT S] [ENTER]
-=
-
-### D25
-> TAN 1
-=
-> (TAN 1*1E8-INT(TAN 1*1E8))*1000
-keys: ( TAN 1 [SHFT A] TAN 1 [SHFT S] [ENTER]
-=
-
-### D26
-> ATN 1
-=
-> (ATN 1*1E8-INT(ATN 1*1E8))*1000
-keys: ( ATN 1 [SHFT A] ATN 1 [SHFT S] [ENTER]
-=
+#### LN, LOG, EXP
 
 ### D27
-> SIN π
-=
-
-### D28
-> COS π
-=
-
-### D29
-> ASN 1
-=
-> (ASN 1*1E8-INT(ASN 1*1E8))*1000
-keys: ( ASN 1 [SHFT A] ASN 1 [SHFT S] [ENTER]
-=
-
-### D81 (the machine's own constant, 12 digits)
-> π
-=
-> (π*1E8-INT(π*1E8))*1000
-keys: ( π [SHFT A] π [SHFT S] [ENTER]
-=
-
-### D31
-> GRAD
-=
-
-### D32
-> SIN 100
-=
-> (SIN 100*1E8-INT(SIN 100*1E8))*1000
-keys: ( SIN 100 [SHFT A] SIN 100 [SHFT S] [ENTER]
-=
-
-### D33
-> SIN 50
-=
-> (SIN 50*1E8-INT(SIN 50*1E8))*1000
-keys: ( SIN 50 [SHFT A] SIN 50 [SHFT S] [ENTER]
-=
-
-### D34
-> ATN 1
-=
-> (ATN 1*1E8-INT(ATN 1*1E8))*1000
-keys: ( ATN 1 [SHFT A] ATN 1 [SHFT S] [ENTER]
-=
-
-### D35
-> DEGREE
-=
-
-### D36
 > LN 2
 = 6.931471806E-01
 > (LN 2*1E8-INT(LN 2*1E8))*1000
 keys: ( LN 2 [SHFT A] LN 2 [SHFT S] [ENTER]
 = 56.
 
-### D37
+### D28
+> LN 10
+= 2.302585093
+> (LN 10*1E8-INT(LN 10*1E8))*1000
+keys: ( LN 10 [SHFT A] LN 10 [SHFT S] [ENTER]
+= 299.
+
+### D29
+> LN 1.5
+= 4.054651081E-01
+> (LN 1.5*1E8-INT(LN 1.5*1E8))*1000
+keys: ( LN 1.5 [SHFT A] LN 1.5 [SHFT S] [ENTER]
+= 810.6
+
+### D30
+> LN 9.999999999
+= 2.302585093
+> (LN 9.999999999*1E8-INT(LN 9.999999999*1E8))*1000
+keys: ( LN 9.999999999 [SHFT A] LN 9.999999999 [SHFT S] [ENTER]
+= 289.
+
+### D31
+> LN 1
+= 0.
+
+### D32
+> LN 0
+= |       1................|
+
+### D33
+> LN 1E-99
+= -227.9559242
+
+### D34
 > LOG 2
 = 3.010299957E-01
 > (LOG 2*1E8-INT(LOG 2*1E8))*1000
 keys: ( LOG 2 [SHFT A] LOG 2 [SHFT S] [ENTER]
 = 566.4
 
-### D38
+### D35
 > LOG 1000
 = 3.
 > (LOG 1000*1E8-INT(LOG 1000*1E8))*1000
 keys: ( LOG 1000 [SHFT A] LOG 1000 [SHFT S] [ENTER]
 = 0.
 
-### D39
-> LN 1
+### D36
+> LOG 1E99
+= 99.
+> (LOG 1E99*1E8-INT(LOG 1E99*1E8))*1000
+keys: ( LOG 1E99 [SHFT A] LOG 1E99 [SHFT S] [ENTER]
 = 0.
 
-### D40
+### D37
 > EXP 1
 = 2.718281828
 > (EXP 1*1E8-INT(EXP 1*1E8))*1000
 keys: ( EXP 1 [SHFT A] EXP 1 [SHFT S] [ENTER]
 = 844.
+
+### D38
+> EXP 0.5
+= 1.648721271
+> (EXP 0.5*1E8-INT(EXP 0.5*1E8))*1000
+keys: ( EXP 0.5 [SHFT A] EXP 0.5 [SHFT S] [ENTER]
+= 66.
+
+### D39
+> EXP 10
+= 22026.46579
+> (EXP 10/1E4*1E8-INT(EXP 10/1E4*1E8))*1000
+keys: ( EXP 10/1E4 [SHFT A] EXP 10/1E4 [SHFT S] [ENTER]
+= 945.
+
+### D40
+> EXP 0.001
+= 1.0010005
+> (EXP 0.001*1E8-INT(EXP 0.001*1E8))*1000
+keys: ( EXP 0.001 [SHFT A] EXP 0.001 [SHFT S] [ENTER]
+= 16.
 
 ### D41
 > EXP 230
@@ -965,201 +936,137 @@ keys: ( EXP 1 [SHFT A] EXP 1 [SHFT S] [ENTER]
 > EXP 231
 = |       1................|
 
-### D44
+### D43
 > EXP LN 10
 = 10.
 > (EXP LN 10*1E8-INT(EXP LN 10*1E8))*1000
 keys: ( EXP LN 10 [SHFT A] EXP LN 10 [SHFT S] [ENTER]
 = 984.
 
-### D45
+### D44
 > LN EXP 10
 = 10.
 > (LN EXP 10*1E8-INT(LN EXP 10*1E8))*1000
 keys: ( LN EXP 10 [SHFT A] LN EXP 10 [SHFT S] [ENTER]
 = 997.
 
-### D46
-> LN 0
-= |       1................|
+#### Power
 
-### D48
-> LOG 1E99
-= 99.
-> (LOG 1E99*1E8-INT(LOG 1E99*1E8))*1000
-keys: ( LOG 1E99 [SHFT A] LOG 1E99 [SHFT S] [ENTER]
-= 0.
-
-### D49
-> LN 1E-99
-= -227.9559242
-
-### D83
-> LN 10
-= 2.302585093
-> (LN 10*1E8-INT(LN 10*1E8))*1000
-keys: ( LN 10 [SHFT A] LN 10 [SHFT S] [ENTER]
-= 299.
-
-### D84
-> LN 1.5
-= 4.054651081E-01
-> (LN 1.5*1E8-INT(LN 1.5*1E8))*1000
-keys: ( LN 1.5 [SHFT A] LN 1.5 [SHFT S] [ENTER]
-= 810.6
-
-### D85
-> LN 9.999999999
-= 2.302585093
-> (LN 9.999999999*1E8-INT(LN 9.999999999*1E8))*1000
-keys: ( LN 9.999999999 [SHFT A] LN 9.999999999 [SHFT S] [ENTER]
-= 289.
-
-### D87
-> EXP 0.5
-= 1.648721271
-> (EXP 0.5*1E8-INT(EXP 0.5*1E8))*1000
-keys: ( EXP 0.5 [SHFT A] EXP 0.5 [SHFT S] [ENTER]
-= 66.
-
-### D88
-> EXP 10
-= 22026.46579
-> (EXP 10/1E4*1E8-INT(EXP 10/1E4*1E8))*1000
-keys: ( EXP 10/1E4 [SHFT A] EXP 10/1E4 [SHFT S] [ENTER]
-= 945.
-
-### D89
-> EXP 0.001
-= 1.0010005
-> (EXP 0.001*1E8-INT(EXP 0.001*1E8))*1000
-keys: ( EXP 0.001 [SHFT A] EXP 0.001 [SHFT S] [ENTER]
-= 16.
-
-### D51
-> √-1
-=
-
-### D52
-> √1E99
-=
-> (√1E99/1E49*1E8-INT(√1E99/1E49*1E8))*1000
-keys: ( √1E99/1E49 [SHFT A] √1E99/1E49 [SHFT S] [ENTER]
-=
-
-### D54
-> √1E-98
-=
-
-### D90
-> √3
-=
-> (√3*1E8-INT(√3*1E8))*1000
-keys: ( √3 [SHFT A] √3 [SHFT S] [ENTER]
-=
-
-### D56
-> DMS 1.5
-=
-> (DMS 1.5*1E8-INT(DMS 1.5*1E8))*1000
-keys: ( DMS 1.5 [SHFT A] DMS 1.5 [SHFT S] [ENTER]
-=
-
-### D57
-> DMS 12.345
-=
-> (DMS 12.345*1E8-INT(DMS 12.345*1E8))*1000
-keys: ( DMS 12.345 [SHFT A] DMS 12.345 [SHFT S] [ENTER]
-=
-
-### D58
-> DMS -1.5
-=
-
-### D59
-> DMS 0.999999999
-=
-> (DMS 0.999999999*1E8-INT(DMS 0.999999999*1E8))*1000
-keys: ( DMS 0.999999999 [SHFT A] DMS 0.999999999 [SHFT S] [ENTER]
-=
-
-### D60
-> DEG 1.3
-=
-> (DEG 1.3*1E8-INT(DEG 1.3*1E8))*1000
-keys: ( DEG 1.3 [SHFT A] DEG 1.3 [SHFT S] [ENTER]
-=
-
-### D61
-> DEG 12.3456
-=
-> (DEG 12.3456*1E8-INT(DEG 12.3456*1E8))*1000
-keys: ( DEG 12.3456 [SHFT A] DEG 12.3456 [SHFT S] [ENTER]
-=
-
-### D62
-> DEG 1.6
-=
-> (DEG 1.6*1E8-INT(DEG 1.6*1E8))*1000
-keys: ( DEG 1.6 [SHFT A] DEG 1.6 [SHFT S] [ENTER]
-=
-
-### D63
-> DEG -1.3
-=
-
-### D64
-> DEG 1.30305
-=
-> (DEG 1.30305*1E8-INT(DEG 1.30305*1E8))*1000
-keys: ( DEG 1.30305 [SHFT A] DEG 1.30305 [SHFT S] [ENTER]
-=
-
-### D66
-> SGN 0
-=
-
-### D68
-> INT -0.5
-=
-
-### D69
-> INT 9999999999.5
-=
-
-### D70
-> INT 1E12
-=
-
-### D74
-> ACS -1
-=
-
-### D92 (is an integer power exact to 12 digits?)
-> 2^3
-=
-> (2^3*1E8-INT(2^3*1E8))*1000
-keys: ( 2^3 [SHFT A] 2^3 [SHFT S] [ENTER]
-=
-
-### D93 (979. PC-1500 model / 0. exact)
+### D45 (979. PC-1500 model / 0. exact)
 > 3^16
 = 43046721.
 > (3^16/1E7*1E8-INT(3^16/1E7*1E8))*1000
 keys: ( 3^16/1E7 [SHFT A] 3^16/1E7 [SHFT S] [ENTER]
 = 979.
 
-### D94
-> 4^0.5
-=
-> (4^0.5*1E8-INT(4^0.5*1E8))*1000
-keys: ( 4^0.5 [SHFT A] 4^0.5 [SHFT S] [ENTER]
-=
+---
 
-### D96
-> 2^-0.5
-=
-> (2^-0.5*1E8-INT(2^-0.5*1E8))*1000
-keys: ( 2^-0.5 [SHFT A] 2^-0.5 [SHFT S] [ENTER]
-=
+## E. Angle modes, DMS and DEG, √ edges, INT and SGN (P1)
 
+Read and closed: decoded in Functions.md, reproduced by pc1500_model.py.
+
+The last readings for the math layer: the RAD and GRAD conversions, the
+machine's π, DMS and DEG, √ at its edges, and INT and SGN, which depend on
+the 12-digit representation. Same reserve keys as section D. Headers give
+the outcomes that decide something; "model" is math/pc1500_model.py with
+its PC-1211 switches on. The RAD and GRAD tests run in order and E06 ends
+back in DEG.
+
+### E01 π, the stored constant (359. rounded, as the PC-1500 / 358. truncated)
+> π
+= 3.141592654
+> (π*1E8-INT(π*1E8))*1000
+keys: ( π [SHFT A] π [SHFT S] [ENTER]
+= 359.
+
+### E02 RAD, input conversion (discovery: the PC-1500 rounds after converting). After RADIAN, write the annunciator
+> RADIAN
+= [RAD INDICATOR]
+> SIN 1
+=  8.414709848E-01
+> (SIN 1*1E8-INT(SIN 1*1E8))*1000
+keys: ( SIN 1 [SHFT A] SIN 1 [SHFT S] [ENTER]
+= 481.3
+
+### E03 RAD, does π convert to exactly 180 degrees? (0. yes / a tiny number no)
+> SIN π
+= 0.
+
+### E04 RAD, output conversion (339.7 is the true value truncated)
+> ATN 1
+= 7.853981634E-01
+> (ATN 1*1E8-INT(ATN 1*1E8))*1000
+keys: ( ATN 1 [SHFT A] ATN 1 [SHFT S] [ENTER]
+= 339.7
+
+### E05 GRAD, input conversion: 50 x 0.9 = 45 (118.8 model of SIN 45 degrees / 118.6 exact)
+> GRAD
+= [GRAD INDICATOR]
+> SIN 50
+= 7.071067812E-01
+> (SIN 50*1E8-INT(SIN 50*1E8))*1000
+keys: ( SIN 50 [SHFT A] SIN 50 [SHFT S] [ENTER]
+= 118.8
+
+### E06 GRAD, output conversion (0. model), then back to DEG
+> ATN 0.5
+= 29.51672353
+> (ATN 0.5*1E8-INT(ATN 0.5*1E8))*1000
+keys: ( ATN 0.5 [SHFT A] ATN 0.5 [SHFT S] [ENTER]
+= 0.
+> DEGREE
+= [DEG INDICATOR]
+
+### E07 DMS 12.345 is 12°20'42" (0. if exactly 12.2042)
+> DMS 12.345
+= 12.2042
+> (DMS 12.345*1E8-INT(DMS 12.345*1E8))*1000
+keys: ( DMS 12.345 [SHFT A] DMS 12.345 [SHFT S] [ENTER]
+= 0.
+
+### E08 DMS 0.999999999 is 0°59'59.9999964" (964. exact)
+> DMS 0.999999999
+= 5.959999996E-01
+> (DMS 0.999999999*1E8-INT(DMS 0.999999999*1E8))*1000
+keys: ( DMS 0.999999999 [SHFT A] DMS 0.999999999 [SHFT S] [ENTER]
+= 964.
+
+### E09 DMS of a negative angle (-1.3 sign kept outside / anything else)
+> DMS -1.5
+= -1.3
+
+### E10 DEG 12.345678 is 12°34'56.78" (880. truncated / 890. rounded)
+> DEG 12.345678
+= 12.58243889
+> (DEG 12.345678*1E8-INT(DEG 12.345678*1E8))*1000
+keys: ( DEG 12.345678 [SHFT A] DEG 12.345678 [SHFT S] [ENTER]
+= 880.
+
+### E11 DEG with 60 minutes (2. computed / an error)
+> DEG 1.6
+= 2.
+
+### E12 √ of a negative number (which error)
+> √-1
+= |       1................|
+
+### E13 √ with an odd exponent at the top of the range (16. model)
+> √1E99
+= 3.16227766E 49
+> (√1E99/1E49*1E8-INT(√1E99/1E49*1E8))*1000
+keys: ( √1E99/1E49 [SHFT A] √1E99/1E49 [SHFT S] [ENTER]
+= 16.
+
+### E14 INT of a negative number (-1. floor / 0. truncation)
+> INT -0.5
+= -1.
+
+### E15 INT sees the 12 digits: 2/3*3 is 1.99999999999 (1. / 2. if it rounds first)
+> INT (2/3*3)
+= 1.
+
+### E16 SGN of zero and of the smallest negative number (0. and -1.)
+> SGN 0
+= 0.
+> SGN -1E-99
+= -1.
