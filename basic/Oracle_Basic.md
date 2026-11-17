@@ -63,21 +63,13 @@ values of `^` itself are in math section MB.
 > 2--3
 = 5.
 
-### BA07
-> -2^0.5
-=
-
-### BA08
-> 2^3*2
-=
-
 ---
 
 ## BB. Implicit multiplication and function precedence (P1)
 
 Enter BB01 and BB02 first; later tests reuse A=2 and B=3.
 What this tells us: the exact precedence rules from manual page 27, including
-`2A^3`, functions applied without parentheses, and what happens when a sign
+the power-first rule (`AB^2`), functions applied without parentheses, and what happens when a sign
 follows a function.
 
 ### BB01
@@ -88,24 +80,8 @@ follows a function.
 > B=3
 =
 
-### BB03
-> 2A
-=
-
-### BB04
-> 2A^3
-=
-
-### BB05
-> 2AB
-=
-
 ### BB06
 > AB^2
-=
-
-### BB07
-> A^B^2
 =
 
 ### BB08
@@ -116,36 +92,12 @@ follows a function.
 > (A+B)2
 =
 
-### BB10
-> A(2)
-=
-
 ### BB11
 > A B
 =
 
-### BB12
-> 2π
-=
-
-### BB13
-> π
-=
-
-### BB14
-> π-3.141592654
-=
-
-### BB15
-> πA^2
-=
-
 ### BB16
 > INT 2.5^2
-=
-
-### BB17
-> INT(2.5)^2
 =
 
 ### BB18
@@ -156,60 +108,12 @@ follows a function.
 > √9√4
 =
 
-### BB20
-> √9+16
-=
-
-### BB21
-> √(9+16)
-=
-
 ### BB22
 > INT -2.5
 =
 
-### BB23
-> INT(-2.5)
-=
-
-### BB24
-> ABS -2
-=
-
-### BB25
-> ABS(-2)
-=
-
-### BB26
-> LN ABS A
-=
-
-### BB27
-> INT 2A
-=
-
 ### BB28
 > INT 2.5A
-=
-
-### BB29
-> INT 2.5*A
-=
-
-### BB30
-> 2^INT 2.5
-=
-
-### BB31
-> -INT 2.5
-=
-
-### BB32
-> INT INT 2.5
-=
-
-### BB33
-> SGN -A
 =
 
 ---
