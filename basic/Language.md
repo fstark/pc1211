@@ -101,10 +101,11 @@ Priorities, highest first (**manual** p.27):
   -3. **oracle** BB22, **manual** p.19
 * Unary plus is ignored. Only A( and A$( take an index; `B(2)` is error 1.
 * Strings: a literal or a string variable. Two strings compare only with
-  `=` and only as an IF condition: `PRINT A$="X"`, `PRINT "AB"="AB"` and
-  `IF "AB"<>"AC"` are error 1, at the operator. Any other operation with a
-  string is error 1. **oracle** BC09, BC12; the literal first and `<>`
-  with a variable first: BC18, BC19 pending.
+  `=` and only as an IF condition, either side first: `IF "AB"=A$` works;
+  `PRINT A$="X"`, `PRINT "AB"="AB"`, `IF "AB"<>"AC"` and `IF A$<>"AC"`
+  are error 1, at the operator. Any other operation with a string is
+  error 1, at the string (`B=A$`). Numbers compare anywhere: `PRINT A=1`
+  prints 1. **oracle** BC09, BC12, BC13, BC17-BC19
 * At most 9 values at once, the one being built included: nine `1^`
   terms work, ten fail. **oracle** BD01, BD02. That is the service
   manual's 8 stages plus the current value. At most 15 open parentheses:
@@ -127,9 +128,14 @@ cassette and printer ones, which belong to the machine layer.
   string is cut to 7 characters. **manual** p.53, p.47
 * PRINT and PAUSE: one item, a number right-justified or a string
   left-justified; `,` puts two items in 12-column halves (numbers right,
-  losing decimals; strings left, losing their tail); `;` joins from the
-  left. `PRINT USING "m";` sets the format first. **manual** pp.56-58;
-  BC01, BC02 pending.
+  losing decimals, after a sign column; strings left, losing their tail);
+  `;` joins from the left. After `;` an item must be a variable or a string
+  literal: `PRINT 1;2` and `PRINT "A";1` are error 1 at the second item;
+  after `,` a number is fine (`PRINT 1/3,-1/3`). Of three items joined by
+  `;`, the last is lost when the line ends after it: `PRINT A;B$;"X"`
+  shows `1.5AB`, `PRINT 1;"A";"B":END` shows `1.AB`. `PRINT USING "m";`
+  sets the format first. **manual** pp.56-58, **oracle** BC01, BC02, BC14,
+  BC22; the lost item is a guess until BC23.
 * USING "mask" formats every number printed until the next USING; USING
   alone cancels it. **oracle** BC03. RUN cancels it: **choice**.
 * GOTO, GOSUB, THEN, RUN and LIST take a line number 1-999 or a string:
@@ -199,11 +205,5 @@ of math/Oracle_Math.md through the tokenizer and the evaluator.
 
 ## 8. Open
 
-Waiting for readings in basic/Oracle_Basic.md: BC13, BC17-BC19, BC22.
-
-Not matching yet:
-
-* BC01, BC14: `PRINT A;B$;"X"` shows `1.5AB` and `PRINT "A";"B";"C"`
-  shows `AB`, the third item lost; `PRINT 1;2;3` is error 1 at the `2`.
-  BC22.
-
+Waiting for readings in basic/Oracle_Basic.md: BC23 (which `;` item is
+lost at the end of a line).

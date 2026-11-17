@@ -756,6 +756,10 @@ class Basic:
             return p
         items, seps = [], []
         while True:
+            if seps and seps[-1] == ';' and not (
+                    is_letter(r[p]) or r[p] == CODE['"']):
+                raise Err(1)             # after `;` a variable or a string
+                                         # (manual p.57; BC14, BC22)
             v, p = self.expr(p)
             items.append(v)
             if r[p] in (CODE[','], CODE[';']):
@@ -763,6 +767,10 @@ class Basic:
                 p += 1
                 continue
             break
+        if len(items) > 2 and seps[-1] == ';' and r[p] == EOL:
+            items.pop()                  # the last of three is lost at the
+                                         # end of the line (BC01, BC14;
+                                         # a guess, BC23 pending)
         if len(items) == 1:
             t = self.text(items[0])
             out.append(t[:COLS].ljust(COLS) if isinstance(items[0], str)

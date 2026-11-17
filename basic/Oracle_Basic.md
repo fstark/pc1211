@@ -313,26 +313,38 @@ RUN
 10 A=1:PRINT 1=A
 20 PRINT A=1
 RUN
-=
-=
+= 1.
+= 1.
 
 ### BC18 String IF with the literal first
 10 A$="AB":IF "AB"=A$ PRINT 1
 RUN
-=
+= 1.
 
 ### BC19 String IF with <>
 10 A$="AB":IF A$<>"AC" PRINT 2
 RUN
-=
+= |10:    1................|
+#cursor up after the error: the cursor is on the `<`
 
 ### BC22 PRINT with `;`: which pairs work (each line alone)
 10 PRINT 1;2:END
 20 PRINT "A";1:END
 30 PRINT 1;"A";"B":END
 RUN
-=
+= |10:    1................|
+#cursor up after the error: the cursor is on the `2`
 RUN 20
-=
+= |20:    1................|
+#cursor up after the error: the cursor is on the `1`
 RUN 30
+= 1.AB
+
+### BC23 PRINT with `;`: the last item at the end of the line
+10 B$="B":PRINT "A";B$
+20 PRINT "A";"B"
+30 PRINT "A";"B";"C":END
+RUN
+=
+=
 =
