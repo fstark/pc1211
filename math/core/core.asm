@@ -120,7 +120,7 @@ FST:
         jmp     FROUND
 
 ; ---------------------------------------------------------------- scratch
-; CORE_RAM: 72 bytes of RAM within one page, set by the including file.
+; CORE_RAM: 80 bytes of RAM within one page, set by the including file.
 
 T_MAN           equ     CORE_RAM        ; 6 bytes: a mantissa (add)
 XP              equ     CORE_RAM + 8    ; pointer to X
@@ -135,6 +135,10 @@ S2              equ     CORE_RAM + 32   ; 7 bytes: 10 X (multiply), -Y (divide)
 S3              equ     CORE_RAM + 40   ; 7 bytes: Y (divide)
 ACC             equ     CORE_RAM + 48   ; 13 bytes: product; quotient (divide)
 DV              equ     CORE_RAM + 64   ; 8 bytes: the value being displayed
+UFLG            equ     CORE_RAM + 72   ; USING: bit 0 point, bit 1 floating
+UIP             equ     CORE_RAM + 73   ; USING: # before the point
+UND             equ     CORE_RAM + 74   ; USING: # after the point
+UEXP            equ     CORE_RAM + 75   ; USING: exponent, signed
 
 ; ---------------------------------------------------------------- mantissa helpers
 ; All take HL -> the most significant byte and keep HL. Without a count
@@ -1206,4 +1210,170 @@ ftoi_sign:
         mov     l,a
         inx     h
         ora     a
+        ret
+
+; ---------------------------------------------------------------- USING
+
+; Text at HL = the number at DE under a USING mask (Numbers.md section 8,
+; reference.using). Basic parses the mask: B = number of # before the
+; point, C = number of # after it, A bit 0 = the mask has a point, bit 1
+; = floating (^). The value is rounded to 10 digits, then truncated to the
+; mask; at most 9 decimals are shown (manual p.59, oracle ME10).
+; Fixed: the first # is kept for the sign, the text is right-justified to
+; the mask's width; too many integer digits is error 6. Floating: one
+; digit, the decimals, E and the exponent as on the display.
+; ASCII, 0-terminated, length in B, as FDISP. Error 1 if the rounding
+; overflows. The number is not changed.
+FUSING:
+        sta     UFLG
+        mov     a,b
+        sta     UIP
+        mov     a,c
+        sta     UND
+        push    h
+        lxi     h,DV
+        call    FMOV
+        lxi     h,DV
+        call    FROUND
+        pop     h
+        rc
+        push    h                       ; start of the text, for the length
+        lda     DV + V_EXP
+        sui     EXP_BIAS
+        sta     UEXP                    ; -128 for zero
+        lda     UND
+        cpi     10
+        jc      fus0
+        mvi     a,9                     ; at most 9 decimals
+fus0:   mov     d,a                     ; D = decimals shown
+        lda     UFLG
+        ani     2
+        jnz     fus_flt
+        ; Fixed. B = 1 if a minus sign shows: negative, and some shown
+        ; digit is not 0, i.e. e + decimals >= 0 (digit 0 is never 0).
+        mvi     b,0
+        lda     DV
+        ora     a
+        jp      fus1
+        lda     UEXP
+        add     d
+        jm      fus1
+        mvi     b,1
+fus1:   lda     UEXP                    ; C = integer digits: e + 1, or 1 ("0")
+        ora     a
+        jm      fus2
+        inr     a
+        jmp     fus3
+fus2:   mvi     a,1
+fus3:   mov     c,a
+        lda     UIP
+        cmp     c
+        jc      fus_err6
+        jz      fus_err6                ; integer digits must be < the # count
+        ; Pad to the mask's width: # count + point - (sign + digits + point
+        ; + decimals shown) = UIP + UND - B - C - D.
+        lda     UND
+        mov     e,a
+        lda     UIP
+        add     e
+        sub     b
+        sub     c
+        mov     e,a                     ; E = padding + decimals shown
+        lda     UND
+        cpi     10
+        jc      fus4
+        mvi     a,9
+fus4:   mov     d,a                     ; D = decimals shown
+        mov     a,e
+        sub     d
+        jz      fus6
+fus5:   mvi     m,' '
+        inx     h
+        dcr     a
+        jnz     fus5
+fus6:   mov     a,b
+        ora     a
+        jz      fus7
+        mvi     m,'-'
+        inx     h
+fus7:   lda     UEXP                    ; integer digits
+        ora     a
+        jp      fus8
+        mvi     m,'0'
+        inx     h
+        jmp     fus9
+fus8:   mvi     e,0
+fus8a:  mov     a,e
+        call    digit_or0
+        mov     m,a
+        inx     h
+        lda     UEXP
+        cmp     e
+        jz      fus9
+        inr     e
+        jmp     fus8a
+fus9:   lda     UFLG
+        ani     1
+        jz      fus10
+        mvi     m,'.'
+        inx     h
+fus10:  mov     a,d                     ; decimals: digit e + 1, e + 2, ...
+        ora     a
+        jz      fdsp_end
+        lda     UEXP
+        mov     e,a
+fus11:  inr     e
+        mov     a,e
+        call    digit_or0
+        mov     m,a
+        inx     h
+        dcr     d
+        jnz     fus11
+        jmp     fdsp_end
+fus_err6:
+        pop     h
+        mvi     a,ERR_FORMAT
+        stc
+        ret
+fus_flt:
+        lda     DV
+        ora     a
+        jp      fusf1
+        mvi     m,'-'
+        inx     h
+fusf1:  xra     a
+        call    digit_at
+        mov     m,a
+        inx     h
+        lda     UFLG
+        ani     1
+        jz      fusf2
+        mvi     m,'.'
+        inx     h
+fusf2:  mov     a,d
+        ora     a
+        jz      fusf4
+        mvi     e,1
+fusf3:  mov     a,e
+        call    digit_at
+        mov     m,a
+        inx     h
+        inr     e
+        dcr     d
+        jnz     fusf3
+fusf4:  lda     DV + V_MAN
+        ora     a
+        jz      fusf5                   ; zero: exponent 00
+        lda     UEXP
+fusf5:  mov     c,a
+        jmp     fdsp10                  ; E, sign, two digits, end
+
+; A = digit A of DV's mantissa as ASCII, or '0' when A is outside 0..11.
+digit_or0:
+        ora     a
+        jm      dgo1
+        cpi     12
+        jnc     dgo1
+        jmp     digit_at
+dgo1:   mvi     a,'0'
         ret

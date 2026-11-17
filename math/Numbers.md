@@ -184,7 +184,16 @@ A USING mask formats a number for PRINT (ME01 to ME08).
   99.996 and -12.5 are error 6 (ME01, ME02, ME08). Right-justified.
 * Floating format `#.##^`: one digit, the decimals, `E` and the exponent as
   on the display; the sign takes no `#`: -1E-99 is `-1.00E-99`. 9.999E99
-  is `9.99E 99`: truncated, no overflow (ME03).
+  is `9.99E 99`: truncated, no overflow (ME03). Several `^` act as one
+  (manual p.59).
+* A point in the mask always shows, decimals or not: `####.` gives `123.`
+  (manual p.59).
+* At most **9 decimals** are shown: the manual's `####.##########` gives
+  `123.456789100` and `###.##########^` gives `1.234567891E 02`, both with
+  10 `#` after the point. It is a cap of 9 decimals, not of 12 digits in
+  all: `##.##########` shows 0.5 as `0.500000000` (ME10). Zero in floating
+  format shows its decimals: `0.00E 00` under `#.##^` (not measured; the
+  same rule as every other number).
 
 ## 9. Comparison and number to integer
 

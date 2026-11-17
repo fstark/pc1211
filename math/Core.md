@@ -53,7 +53,7 @@ of them by working a byte, two digits, at a time.
 No value crosses a 256-byte boundary. Routines step through a value with
 INR L / DCR L and INR E / DCR E (4 T-states) instead of INX / DCX (6).
 Memories are 8-byte aligned, so they qualify; the data stack and the
-core's scratch registers are placed to. The core's scratch is 72 bytes at
+core's scratch registers are placed to. The core's scratch is 80 bytes at
 CORE_RAM, an address the including file defines, within one page.
 
 ## Calling convention
@@ -81,6 +81,7 @@ CORE_RAM, an address the including file defines, within one page.
 | FINT | X = INT X, the floor on all 12 digits |
 | FSGN | X = SGN X: -1, 0 or 1 |
 | FTOI | HL = the number at DE as an index or line number: rounded to 10 digits, truncated; magnitudes above 9999 give +-10000, outside every range basic checks |
+| FUSING | Text at HL = the number at DE under a USING mask; basic passes B = # before the point, C = # after, A bit 0 = point, bit 1 = floating; error 6 if it does not fit, error 1 if the rounding overflows; text as FDISP |
 | FDISP | Text at HL = the number at DE as the display shows it; ASCII, 0-terminated, at most 16 characters, length in B; error 1 if the rounding overflows (MA98); the number is not changed |
 
 Add and subtract copy Y's mantissa to a scratch register, shift the
@@ -107,5 +108,5 @@ the Portal's display maps `E` to its own character (docs/Plan.md).
 
 python3 math/test_core.py also replays math/Oracle_Math.md with
 reference.py's add, sub, mul, div, round10, neg, abs, display, INT,
-SGN, compare and to_int running on the 8085, including inside the
+SGN, compare, to_int and USING running on the 8085, including inside the
 function algorithms: every reading matches.

@@ -474,6 +474,68 @@ class CompareInt(CoreTest):
             self.fail("FTOI: %d wrong\n  %s" % (len(bad), "\n  ".join(bad[:10])))
 
 
+def mask_text(ip, nd, point, flt):
+    return "#" * ip + ("." if point else "") + "#" * nd + ("^" if flt else "")
+
+
+def mask_args(mask):
+    """A USING mask as basic will hand it to FUSING: B, C, flags."""
+    flt = mask.endswith("^")
+    ip, point, fp = mask.rstrip("^").partition(".")
+    return len(ip), len(fp), (1 if point else 0) | (2 if flt else 0)
+
+
+class Using(CoreTest):
+    def run_using(self, x, mask):
+        cpu = self.core.cpu
+        b, c, flags = mask_args(mask)
+        cpu.load(Y_PAGE_END - 8, Val.encode(x))
+        cpu.load(TEXT_ADDR, b"\xAA" * 40)
+        cpu.hl, cpu.de, cpu.sp = TEXT_ADDR, Y_PAGE_END - 8, STACK
+        cpu.b, cpu.c, cpu.a = b, c, flags
+        t = cpu.call(self.core.img.sym["FUSING"], max_cycles=10 ** 7)
+        if cpu.flag(F_CY):
+            return ref.Err(cpu.a), t
+        raw = cpu.read(TEXT_ADDR, 40)
+        txt = raw[:raw.index(0)].decode("ascii") if 0 in raw else repr(raw)
+        if cpu.b != len(txt):
+            return "length %d for %r" % (cpu.b, txt), t
+        return txt, t
+
+    def test_fusing(self):
+        masks = []
+        for ip in range(0, 13):
+            for nd in range(0, 13):
+                masks.append(mask_text(ip, nd, nd > 0, False))
+                if nd == 0:
+                    masks.append(mask_text(ip, 0, True, False))
+        for ip in range(0, 4):
+            for nd in range(0, 13):
+                masks.append(mask_text(ip, nd, True, True))
+            masks.append(mask_text(ip, 0, False, True))
+        rnd = random.Random(23)
+        xs = display_numbers(400, seed=23)
+        bad, slowest, n = [], 0, 0
+        for mask in masks:
+            for x in rnd.sample(xs, 60) + [ref.ZERO, ref.literal("123.4567891")]:
+                want = expected(ref.using, x, mask)
+                got, t = self.run_using(x, mask)
+                n += 1
+                slowest = max(slowest, t)
+                if not same_text(got, want):
+                    bad.append("%s under %s: got %r, want %r" % (show(x), mask, got, want))
+        if bad:
+            self.fail("FUSING: %d of %d wrong\n  %s" % (len(bad), n, "\n  ".join(bad[:10])))
+        print("\n  FUSING: %d cases, slowest %d T-states" % (n, slowest))
+
+
+def same_text(a, b):
+    """Exact text, padding included; errors by code."""
+    if isinstance(a, ref.Err) or isinstance(b, ref.Err):
+        return isinstance(a, ref.Err) and isinstance(b, ref.Err) and a.code == b.code
+    return a == b
+
+
 class Corpus(CoreTest):
     def compare(self, x, y):
         cpu = self.core.cpu
@@ -513,7 +575,7 @@ class Corpus(CoreTest):
     ROUTED = {"add": "FADD", "sub": "FSUB", "mul": "FMUL", "div": "FDIV",
               "round10": "FROUND", "neg": "FNEG", "absv": "FABS",
               "display": "FDISP", "int_": "FINT", "sgn": "FSGN",
-              "compare": "FCMP", "to_int": "FTOI"}
+              "compare": "FCMP", "to_int": "FTOI", "using": "FUSING"}
 
     def test_replay(self):
         import contextlib
@@ -529,6 +591,11 @@ class Corpus(CoreTest):
                     return self.compare(x, y)
                 if name == "FTOI":
                     return self.to_int(x)
+                if name == "FUSING":
+                    got, _ = Using.run_using(self, x, y)
+                    if isinstance(got, ref.Err):
+                        raise got
+                    return got
                 got, _, _ = self.core.call(name, x, y)
                 if isinstance(got, ref.Err):
                     raise got

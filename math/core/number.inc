@@ -10,4 +10,5 @@ SIGN_NEG        equ     80h             ; V_TYPE bit 7: negative number
 TYPE_MASK       equ     7Fh             ; V_TYPE bits 0-6: 0 for a number
 EXP_BIAS        equ     128
 
-ERR_OVERFLOW    equ     1               ; error code shown on the display
+ERR_OVERFLOW    equ     1               ; error codes shown on the display
+ERR_FORMAT      equ     6               ; a number does not fit a USING mask

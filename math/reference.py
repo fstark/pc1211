@@ -585,15 +585,16 @@ def using(x, mask):
     Fixed '##.##': the first '#' is kept for the sign, so the integer part
     may have one digit less than there are '#' before the point; more is
     error 6. Floating '#.##^': one digit, the decimals, E and a two-digit
-    exponent; the sign takes no '#'."""
+    exponent; the sign takes no '#'. A point shows whenever the mask has
+    one, decimals or not (manual p.60)."""
     n, e, m = round10(x)
-    ip, _, fp = mask.rstrip('^').partition('.')
-    nd = len(fp)
+    ip, point, fp = mask.rstrip('^').partition('.')
+    nd = min(len(fp), 9)            # at most 9 decimals (manual p.59, ME10)
     if mask.endswith('^'):
         if m == 0:
             e = 0
-        mant = str(m)[:1 + nd]
-        txt = mant[0] + ('.' + mant[1:] if nd else '')
+        mant = ('%012d' % m)[:1 + nd]
+        txt = mant[0] + point + mant[1:]
         return (('-' if n else '') + txt + 'E'
                 + ('-' if e < 0 else ' ') + '%02d' % abs(e))
     # fixed point: digits of the value truncated to nd decimals
@@ -604,7 +605,7 @@ def using(x, mask):
     whole, frac = s[:len(s) - nd], s[len(s) - nd:]
     if len(whole) > len(ip) - 1:
         raise Err(6)
-    txt = whole + ('.' + frac if nd else '')
+    txt = whole + point + frac      # the point shows whenever the mask has one (manual p.60: ####. gives 123.)
     return (('-' if n and k else '') + txt).rjust(len(mask))
 
 

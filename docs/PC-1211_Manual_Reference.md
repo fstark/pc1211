@@ -278,19 +278,26 @@ Format specification for numeric output in PRINT/PAUSE.
 - `PRINT USING "###.##"; A` — format + display in one statement
 - `PRINT USING; A` — cancel format + display
 
-**Format examples** (for value 123.4567891) [p.60]:
+**Format examples** (for value 123.4567891) [p.59, checked against the scan]:
 | Format | Display | Notes |
 |--------|---------|-------|
 | (cancel) | 123.4567891 | |
-| `#` or `##` | Error (code 6) | Too few digits |
+| `#`, `##`, `###` | Error (code 6) | One `#` is kept for the sign |
 | `####` | 123 | |
-| `####.` | 123. | |
+| `#####` | 123 | |
+| `####.` | 123. | The point shows without decimals |
 | `######.#` | 123.4 | |
 | `#######.###` | 123.456 | |
 | `####.#######` | 123.4567891 | |
-| `####.##########` | 123.456789100 | Trailing zeros |
+| `####.##########` | 123.456789100 | 10 `#` after the point, 9 decimals shown |
 | `##.###^` | 1.234E 02 | Scientific |
-| `.#########^` | 1.234567891E 02 | Scientific |
+| `####.######^^^` | 1.234567E 02 | Several `^` change nothing |
+| `###.##########^` | 1.234567891E 02 | 10 `#` after the point, 9 decimals shown |
+| `.#########^` | 1.234567891E 02 | |
+
+"When the floating decimal point display is specified, a 2-digit display
+is always assured regardless of how many integral digits you specify.
+Besides, the number of specified `^` does not affect the display at all."
 
 **Error**: If value cannot fit the format → Error 6.
 

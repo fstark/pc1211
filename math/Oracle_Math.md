@@ -1123,3 +1123,9 @@ RUN
 RUN
 (write every displayed line, one per = ; add lines if needed)
 = |10:    1................|
+
+### ME10 USING with 10 decimals (0.500000000: at most 9 decimals, like the manual's two rows with 10 # after the point / 0.5000000000: up to 12 digits, the manual's 123.456789100 being 3 + 9)
+10 USING "##.##########"
+20 PRINT 0.5
+RUN
+= 0.500000000
