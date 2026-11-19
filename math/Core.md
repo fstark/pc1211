@@ -38,10 +38,11 @@ and MEM counts them; the same 8 bytes hold a number or a string.
 
 Why binary and biased for the exponent: comparing two exponents is an
 unsigned compare, the difference of two exponents (up to 198) fits in a
-byte, and the condition of the add bug (Numbers.md section 5,
-eY < 0 <= eX) is two compares with 128. Display conversion turns the
-exponent into two digits once. The sign shares byte 0 with the type
-because the exponent's 199 values fill byte 1.
+byte, and the conditions of the add bug (Numbers.md section 5: which
+exponent is the smaller, and whether the two have the same sign) are that
+subtraction's carry and the top bit of an exclusive or. Display
+conversion turns the exponent into two digits once. The sign shares byte
+0 with the type because the exponent's 199 values fill byte 1.
 
 Why packed BCD: adding is the inner loop of multiply, divide and every
 function, and packed BCD adds two digits per DAA. Its cost on the 8085 is

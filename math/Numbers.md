@@ -62,52 +62,84 @@ printing it; this is what makes `1/3*3-1` and `A=1/3*3:PRINT A-1` differ.
 * Operands are aligned to the larger exponent by shifting the other one
   right; nothing is kept below the 12th digit (no guard digit, no sticky
   bit): `1E11+0.5-1E11` = `0.` (MA45), `1E12+1-1E12` = `0.` (MA44).
-* Write `X op Y` for the operands in source order.
-  * When `X` is the one shifted, the shift simply truncates:
-    `1/3*3-1` = `-1.E-11` (MA04), `(1/3*3-10+9)*1E12` = `-100.` (MA58),
-    `(1/3*3+1-2)*1E11` = `-1.` (MA63), `(0.05-1/3*3+0.95)*1E12` = `1.` (MA61).
-  * When `Y` is the one shifted, the shift also truncates for every value
-    built by division or addition, whatever the kept and dropped digits:
-    `(10-(1E11+91)/1E11-9)*1E12` = `-900.` (MA72), kept 9 dropped 5 =
-    `-900.` (MA73), kept 4 dropped 9 = `-400.` (MA76), kept 0 dropped 9 =
-    `0.` (MA71), `(1-2/3-0.3333333333)*1E12` = `40.` (MA68, MA69). No rounding.
-  * **Measured exception.** When the alignment carries the second
-    operand's exponent from negative to non-negative (its exponent is
-    below 0 and the first operand's is 0 or more) and the first digit
-    shifted out (the least significant one) is 8 or 9, the last kept digit
-    is set to 0. In section MA every multi-digit shift dropped only 9s, so
-    "first shifted out" and "most significant dropped" could not be told
-    apart; the functions did it, since they go through this same add:
-    ATN 100 computes 90 - 0.572938697683, dropped `83`, no effect (MC27);
-    ATN 22360.67975 computes 90 - 0.00256234515718, dropped `5718`, the
-    kept 0.0025623451 becomes 0.0025623450 and the result 89.9974376550
-    instead of ...549 (MC30, MC28, with the angle itself read in MC29).
-    `1-1/3*3` = `1.E-10` instead of `1.E-11` (MA46: 0.99999999999|9 becomes
-    0.9999999999|0); `1-((1E11-1)/1E11+8E-12)` = `1.E-10` (MA88, dropped 8);
-    `(1-(2/3+3E-12)-0.3333333333)*1E12` = `100.` (MA95: 0.66666666666|9
-    becomes 0.6666666666|0, so the digit is zeroed, not incremented);
-    `(1-1/3*3/10)*1E12` = `9.000000001E 11` (MA96: exponent -2 to 0).
-    Independent of sign and of the other operand (MA90, MA91, MA57, MA64, MA65,
-    MA67, MA78 to MA80). Not triggered by a dropped 7 or less (MA93, MA94, MA68,
-    MA84), nor when both exponents are negative (MA92) or both non-negative
-    (MA87, MA89). The same value is intact as first operand (MA04, MA58, MA63)
-    or without a shift (MA47, MA55).
-    Reading: the alignment loop increments the exponent one digit at a
-    time; the step from -1 to 0 (99 to 00 in BCD, or FF to 00) leaves a
-    carry, and the digit shift that follows uses it in a way that, when the
-    dropped nibble has its high bit set (8 or 9 are 1000 and 1001), clears
-    the kept nibble. A firmware accident, not a design choice. The
-    implementation copies the measured condition: `eY < 0 <= eX` and
-    first digit shifted out >= 8, then zero the last kept digit.
+* Equal exponents: nothing is lost on either side.
+  `(0.5-1/3*3+0.5)*1E12` = `1.`, `(0.6666666666-2/3)*1E10` = `-0.66`
+  (MA55, MA56).
+* A zero operand leaves the other one whole, whatever its exponent. Seen
+  through the functions: LOG of a number between 1 and 10 adds 0 to a
+  12-digit fraction and keeps all of it (MC31, MC38).
+* Different exponents. Write `X op Y` for the operands in source order.
+  What happens depends on which operand is the smaller, on whether the two
+  exponents have the same sign, and in two of the four cases on the last
+  (12th) digit of `Y`:
+
+  | smaller | exponents | `Y` ends in 0 to 7 | `Y` ends in 8 or 9 |
+  |---|---|---|---|
+  | `Y` | same sign | exact | exact |
+  | `X` | eX < 0 <= eY | exact | exact |
+  | `Y` | eY < 0 <= eX | exact | **one place too far** |
+  | `X` | same sign | **one place too far** | exact |
+
+  * **Exact** is the plain shift: the smaller operand is shifted right and
+    truncated, whatever the kept and dropped digits.
+    `Y` smaller, same sign: `(10-(1E11+91)/1E11-9)*1E12` = `-900.` (MA72),
+    kept 9 dropped 5 (MA73), kept 4 dropped 9 (MA76), kept 9 dropped 9
+    (MA87), all nines at exponent 0 (MA89) and at exponent -2 (MA92).
+    `X` smaller across exponent 0: `1/3*3-1` = `-1.E-11` (MA04),
+    `(1/3*3-10+9)*1E12` = `-100.` (MA58), `(1/3*3+1-2)*1E11` = `-1.` (MA63),
+    and the `t*t+1` inside SIN and COS (MC08 to MC11).
+  * **One place too far**: both mantissas end one digit further right than
+    the alignment needs, so each operand loses its 12th aligned digit: the
+    larger one its last digit, the smaller one the digit that should have
+    landed in the 12th place. The sum is otherwise right.
+    * `Y` smaller, eY < 0 <= eX, `Y` ends in 8 or 9: `1-1/3*3` = `1.E-10`
+      instead of `1.E-11` (MA46: 0.99999999999|9 is taken as 0.9999999999);
+      ending in 8 (MA88); `(1-(2/3+3E-12)-0.3333333333)*1E12` = `100.`
+      (MA95: the kept 6 is dropped, not rounded); two, three and eleven
+      places (MA57, MA65, MA64); exponent -2 to 0 (MA96); addition as well
+      (MA62, MA90). Ending in 0, 3, 5, 6 or 7 nothing is lost (MA84, MC27,
+      MA93, MA68, MA94). The digit that decides is `Y`'s own last one, the
+      first to be shifted out, not the one next to the kept digits: ATN 100
+      computes 90 - 0.572938697683, nothing lost (MC27); ASN 0.999999999
+      computes 90 - 0.00256234515718 and ATN 22360.67975 computes
+      90 - 0.00256234515748, and both give 89.9974376550 instead of ...549
+      (MC28 with the angle itself read in MC29, MC30). `X` loses its last
+      digit too:
+      `100/9-1/3*3-10` = `0.111111112`, where 11.1111111111 keeping its
+      final 1 would give `1.111111121E-01` (MA111).
+    * `X` smaller, exponents of the same sign, `Y` ends in 0 to 7. This is
+      the ordinary case: `1.0000000004 + 30` gives 31 (MA101), so
+      `small + big` is an 11-digit add while `big + small` keeps 12.
+      Whatever the sign of `X` and the operation (MA102, MA103), the
+      distance (two places MA104, eleven MA110: `1+1E11-1E11` = `0.`),
+      the side of 1 (MA105), the digit shifted out of `X` (MA109) and the
+      11th digit of `Y` (MA114). `Y` loses its last digit too:
+      77.7777777777 - 1.0000000004 gives 76.777777777 (MA107; MA113 with a
+      final 1), and it does so even when `X` is too small to count at all:
+      `1E-20+2/3-0.6666666666` = `6.E-11` (MA115). Ending in 8 or 9 nothing
+      is lost (MA106, MA108; both below 1: MA112, MA61). Found through the
+      book's Coordinate Translation program, whose `9S-17S+25K-14K` shows
+      7.600457683 where exact 12-digit arithmetic gives ...682 (BC27 of
+      the basic corpus).
+    * Not measured: `Y` ending in 2 to 6 in the last case (0, 1 and 7
+      are, and the threshold of the case above is taken); `Y` too small to
+      count in the case above (taken as the mirror of MA115: `X` loses its
+      last digit).
+  * With typed numbers and memories (10 digits) the lost digit is usually
+    a zero. It shows when the smaller first operand comes straight from a
+    multiplication, a division or a function, or sits two or more places
+    below the second one: `1.234567891+100` holds 101.23456789 (MA104).
+  * Reading: the two lossy cases are the two where a subtraction of the
+    exponents as two BCD digits (99 for -1) borrows. The alignment seems to
+    go one digit at a time, and in those cases its first step is aimed by
+    the top bit of `Y`'s last digit (8 and 9 are 1000 and 1001): set, `X`
+    is shifted; clear, `Y`. After that step the alignment is right. When
+    the first step hit the larger operand, the smaller one needs one more
+    step than it should, and both have lost a digit. A firmware accident,
+    not a design choice; the implementation copies the measured table.
     The PC-1500, whose function routines the PC-1211 shares
-    (Functions.md), does not have this exception: its add ($EFBA) aligns
-    by pure truncation. The exponent subtraction there also leaves the
-    carry clear exactly when eY < 0 <= eX, but a compare overwrites it
-    before any digit moves; a 4-bit PC-1211 that fed it into the shift
-    loop would give the measured quirk.
-  * Equal exponents: nothing is lost on either side.
-    `(0.5-1/3*3+0.5)*1E12` = `1.`, `(0.6666666666-2/3)*1E10` = `-0.66`
-    (MA55, MA56).
+    (Functions.md), does not have it: its add ($EFBA) aligns by pure
+    truncation.
 * Multiply and divide are not affected: both operands contribute all 12
   digits. `((1/3*3)*(1/3*3)-0.5-0.5)*1E12` = `-2.` (MA59),
   `(1/(1/3*3)-0.5-0.5)*1E12` = `0.` (MA60).
@@ -115,7 +147,9 @@ printing it; this is what makes `1/3*3-1` and `A=1/3*3:PRINT A-1` differ.
   "one extra digit lost per shift" (MA43, and it changes the value tenfold);
   "the 12th digit of the aligned second operand is zeroed" (MA66, MA68);
   "subtraction only" (MA62, MA64); "the dropped digit rounds the kept one
-  without carry" (MA69, MA73, MA74, MA76, MA77).
+  without carry" (MA69, MA73, MA74, MA76, MA77); "only the shifted
+  operand loses a digit" (MA107, MA111); for the last case, "a borrow in
+  the last column" and "a negative first operand" (MA103, MA102).
 
 ## 6. Overflow and underflow
 
@@ -259,8 +293,8 @@ behaviours fit the data, prefer the one that is less code.
 * Truncating multiply and divide: the digit loop stops after 12 quotient
   digits, the top 12 digits of the product are kept. No rounding pass.
 * Alignment by shifting a register right and letting digits fall off, on
-  both sides. The alignment exception (section 5) is not a design choice but
-  an accident that the implementation has to copy.
+  both sides. The step taken on the wrong operand (section 5) is not a
+  design choice but an accident that the implementation has to copy.
 * Display rounding is done once, on a copy, with a proper carry: here the
   loop was worth writing because the user sees the result.
 * Underflow to zero and overflow to error are the exponent going out of two
@@ -269,7 +303,7 @@ behaviours fit the data, prefer the one that is less code.
 8085 fit: none of this is foreign to the 8085. Twelve BCD digits are six
 packed bytes; DAA gives decimal addition; subtraction is 9's complement
 plus DAA, which is also how a 4-bit calculator CPU does it; the alignment
-exception is one nibble test and one nibble clear. The PC-1211's SC43157 is
+accident is two exponent sign tests, one bit test and two nibble clears. The PC-1211's SC43157 is
 a 4-bit digit-serial CPU, so the 8085 is at least as capable at every step.
 
 ## 13. Reference implementation
@@ -293,8 +327,8 @@ also the reference the 8085 code will be tested against.
   this naturally; multiply into a 24-digit product then take the top 12.
 * Add and subtract use a 12-digit accumulator, shifting the smaller operand
   right and discarding what falls off, before the digit-serial operation.
-  No sticky bit, no rounding. The alignment exception (section 5) is a
-  compare of two exponent signs and one nibble test: a few instructions.
+  No sticky bit, no rounding. The alignment accident (section 5) is a
+  compare of two exponent signs and one bit test: a few instructions.
 * Display conversion is a separate routine: copy, round to 10 digits with
   carry propagation, strip zeros, then choose fixed or floating by the
   10-position rule.

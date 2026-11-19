@@ -145,11 +145,16 @@ def display(x):
 # --------------------------------------------------------- four operations
 
 def add(x, y):
-    """X + Y (Numbers.md section 5). The operand with the smaller
-    exponent is shifted right, truncating. The PC-1211 alignment bug: when
-    Y is the one shifted, its exponent goes from negative to non-negative
-    (eY < 0 <= eX) and the first digit shifted out is 8 or 9, the last kept
-    digit is set to 0. The functions go through this same add (MC28, MC30). Different signs: the smaller window is subtracted from the larger."""
+    """X + Y (Numbers.md section 5). The operand with the smaller exponent
+    is shifted right, truncating. The PC-1211 alignment rule: when X is
+    the smaller one and the exponents have the same sign, or Y is the
+    smaller one and eY < 0 <= eX, the machine takes its first one-digit
+    step on the operand Y's last digit names (8 or 9: X; 0 to 7: Y). If
+    that is the larger operand, both end up one place too far right and
+    each loses its 12th aligned digit, even when the smaller one vanishes
+    altogether (MA101 to MA115). The functions go through this same add
+    (MC28, MC30). A zero operand leaves the other one whole. Different
+    signs: the smaller window is subtracted from the larger."""
     xn, xe, xm = x
     yn, ye, ym = y
     if xm == 0:
@@ -157,16 +162,18 @@ def add(x, y):
     if ym == 0:
         return x
     d = xe - ye
-    if d > 0:
-        if ye < 0 <= xe and d < 12 and ym % 10 >= 8:
-            ym = ym // 10 ** d // 10 * 10 * 10 ** d
-        ym = shr(ym, d) if d < 12 else 0
-        e = xe
-    elif d < 0:
-        xm = shr(xm, -d) if -d < 12 else 0
-        e = ye
-    else:
-        e = xe
+    if d:
+        x_smaller = d < 0
+        zone = x_smaller != ((xe < 0) != (ye < 0))
+        too_far = zone and (ym % 10 >= 8) != x_smaller
+        if x_smaller:
+            xm = shr(xm, -d)
+        else:
+            ym = shr(ym, d)
+        if too_far:
+            xm -= xm % 10
+            ym -= ym % 10
+    e = max(xe, ye)
     if xn == yn:
         return normalize(xn, e, xm + ym)
     if xm >= ym:

@@ -499,8 +499,11 @@ zero_x:
 ; ---------------------------------------------------------------- add, subtract
 ; X = X + Y and X = X - Y (Numbers.md section 5, reference.add). The
 ; operand with the smaller exponent is shifted right, truncating. The
-; PC-1211 alignment bug: when Y is the one shifted, eY < 0 <= eX and the
-; first digit shifted out is 8 or 9, the last kept digit becomes 0.
+; PC-1211 alignment accident: when X is the smaller one and the exponents
+; have the same sign, or Y is the smaller one and eY < 0 <= eX, the
+; machine takes its first step on the operand Y's last digit names (bit 3
+; set, 8 or 9: X; clear: Y). If that is the larger one, both operands
+; lose their 12th aligned digit, even when the smaller one vanishes.
 ; X's and Y's mantissas go into windows (S1, T_MAN); X is written by
 ; NORM at the end, so X and Y may be the same number. Error 1 if the sum
 ; reaches exponent 100 (X unchanged); a result below 1E-99 is 0.
@@ -538,47 +541,60 @@ fadd0:  sta     YSGN
         sub     c
         jz      fadd_comb               ; same exponent: no shift
         jc      fadd_xs
-        ; X has the larger exponent: shift T right A digits.
-        cpi     12
-        rnc                             ; Y vanishes: X unchanged, CY clear
+        ; X has the larger exponent: Y is shifted right A digits.
         mov     d,a                     ; D = shift
-        mvi     e,0                     ; E = alignment bug
-        mov     a,c
-        cpi     EXP_BIAS
-        jnc     fadd2                   ; eY >= 0
+        mvi     e,0                     ; E = 1: both lose their 12th digit
         mov     a,b
-        cpi     EXP_BIAS
-        jc      fadd2                   ; eX < 0
+        xra     c
+        jp      fadd2                   ; exponents of the same sign
         lda     T_MAN + 6
-        ani     0Fh
-        cpi     8
-        jc      fadd2                   ; first digit out below 8
-        inr     e
-fadd2:  push    b
+        ani     08h
+        jz      fadd2                   ; Y ends in 0..7: Y goes first
+        inr     e                       ; 8 or 9: X went first
+fadd2:  mov     a,d
+        cpi     12
+        jnc     fadd_yv                 ; Y vanishes
+        push    b
         push    d
-        mov     a,d
         lxi     h,T_MAN + 1
         call    shr_digits
         pop     d
         pop     b
-        mov     a,e
-        ora     a
-        jz      fadd_comb
-        lda     T_MAN + 6
-        ani     0F0h                    ; last kept digit = 0
-        sta     T_MAN + 6
-        jmp     fadd_comb
+        jmp     fadd3
 fadd_xs:
-        ; Y has the larger exponent: shift X's window right.
+        ; Y has the larger exponent: X's window is shifted right.
         cma
         inr     a                       ; A = eY - eX
+        mov     d,a                     ; D = shift
+        mvi     e,0
+        mov     a,b
+        xra     c
+        jm      fadd4                   ; eX < 0 <= eY: X goes first
+        lda     T_MAN + 6
+        ani     08h
+        jnz     fadd4                   ; Y ends in 8 or 9: X goes first
+        inr     e                       ; 0..7: Y went first
+fadd4:  mov     a,d
         cpi     12
-        jnc     fadd_y                  ; X vanishes: the result is Y
+        jnc     fadd_xv                 ; X vanishes
         push    b
+        push    d
         lxi     h,S1 + 1
         call    shr_digits
+        pop     d
         pop     b
         mov     b,c                     ; B = the larger exponent
+fadd3:  mov     a,e
+        ora     a
+        jz      fadd_comb
+        lxi     h,T_MAN + 6             ; one place too far: the 12th
+        mov     a,m                     ; digit of each window is gone
+        ani     0F0h
+        mov     m,a
+        lxi     h,S1 + 6
+        mov     a,m
+        ani     0F0h
+        mov     m,a
 fadd_comb:
         mov     e,b
         mvi     d,0                     ; DE = the larger exponent
@@ -615,6 +631,29 @@ fadd_diff:
         lda     YSGN
         mov     b,a                     ; sign is Y's
         jmp     NORM
+
+fadd_yv:
+        ; Y vanishes: the result is X, less its 12th digit if X went first.
+        mov     a,e
+        ora     a
+        rz                              ; X unchanged, CY clear
+        jmp     fadd_cut
+fadd_xv:
+        ; X vanishes: the result is Y, less its 12th digit if Y went first.
+        mov     a,e
+        ora     a
+        jz      fadd_y
+        call    fadd_y
+fadd_cut:
+        lhld    XP
+        mov     a,l
+        adi     7
+        mov     l,a                     ; HL -> the last two digits
+        mov     a,m
+        ani     0F0h
+        mov     m,a
+        ora     a                       ; CY clear
+        ret
 
 fadd_y:
         ; The result is Y, with the sign it has in this operation.

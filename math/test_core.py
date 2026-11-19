@@ -259,8 +259,10 @@ class Simple(CoreTest):
 def add_pairs(n, seed=85):
     """Operand pairs for add and subtract: every special against every
     special, random pairs, and pairs built for the hard cases: each
-    exponent gap from -13 to 13, Y ending in 8 or 9 across the eY < 0 <= eX
-    boundary (the add bug), cancellation, overflow and underflow."""
+    exponent gap from -13 to 13 with Y ending in any digit or in 8 or 9
+    (the add bug, Numbers.md section 5: either operand the smaller one,
+    exponents of the same sign or not, the smaller one vanishing or not),
+    cancellation, overflow and underflow."""
     rnd = random.Random(seed)
     sp = specials()
     pairs = [(x, y) for x in sp for y in sp]
@@ -308,8 +310,17 @@ class AddSub(CoreTest):
     def test_add_bug_cases(self):
         # The corpus readings that pin the add bug, as reference.add sees them.
         third3 = ref.mul(ref.div(ref.ONE, ref.from_int(3)), ref.from_int(3))
+        lit = ref.literal
+        x4 = ref.add(ref.ONE, lit("4E-10"))                          # 1.0000000004
         cases = [(ref.ONE, ref.neg(third3)),                         # MA46
-                 (ref.from_int(90), ref.neg(ref.literal("0.00256234515718")))]
+                 (ref.from_int(90), ref.neg(lit("0.00256234515718"))),
+                 (ref.neg(x4), lit("30")),                           # MA101
+                 (x4, lit("30")),                                    # MA103
+                 (ref.neg(x4), ref.div(lit("700"), lit("9"))),       # MA107
+                 (ref.neg(x4), ref.div(lit("800"), lit("9"))),       # MA106
+                 (ref.div(lit("100"), lit("9")), ref.neg(third3)),   # MA111
+                 (ref.ONE, lit("1E11")),                             # MA110
+                 (lit("1E-20"), ref.div(lit("2"), lit("3")))]        # MA115
         self.check("FADD", ref.add, cases, binary=True)
 
 

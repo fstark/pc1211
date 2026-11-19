@@ -218,8 +218,8 @@ a book program that the reference does not run as printed.
 
 `python3 basic/programs/check.py` loads each program of basic/programs/
 and checks its length against the published one and its example session
-against the reference. 121 programs: 94 match fully, 24 differ only in
+against the reference. 121 programs: 95 match fully, 26 differ only in
 how the book writes numbers (the author retyped `9.999977889E-01` as
-`.9999977889`; the oracle corpora decide formats), 3 wait for BC27-BC30.
+`.9999977889`; the oracle corpora decide formats).
 Book mistakes are kept in the files as `# erratum:` lines, step counts
 the transcription could not reach as `# steps N, M here`.

@@ -19,13 +19,16 @@ the PC-1500 in three places:
 1. **The add bug** (Numbers.md section 5). The PC-1500 aligns by
    pure truncation ($EFBA, shifts $F777 and $F805). The PC-1211's
    functions go through the same buggy add as the `+` and `-` operators:
-   ATN 22360.67975 and ASN 0.999999999 both end with 90 -
-   0.00256234515718 and read 89.9974376550, the bug's value (MC30, MC28;
-   the angle itself, MC29, is right). ATN 100 (MC27, first digit shifted out
-   3) does not trigger it. These readings refined the bug's trigger to
-   "the first digit shifted out is 8 or 9". DEG adds the integer degrees
-   as the second operand, so its fraction is the shifted one and the bug
-   cannot fire (MD10).
+   ASN 0.999999999 ends with 90 - 0.00256234515718 and ATN 22360.67975
+   with 90 - 0.00256234515748, and both read 89.9974376550, the bug's
+   value (MC28, MC30; the angle itself, MC29, is right). ATN 100 (MC27,
+   the angle ends in 3) does not trigger it. These readings showed that
+   the digit that decides is the last one of the second operand. The rest
+   of the rule, found later (both operands lose a digit; a smaller first
+   operand loses one too), changes no function result: in every add
+   below the first operand ends in 0, or is the one shifted across
+   exponent 0. DEG adds the integer degrees as the second operand, so its
+   fraction is shifted across exponent 0 and nothing is lost (MD10).
 2. **Trig keeps the 12th digit of the angle.** The PC-1500 shifts the
    angle right one digit before reducing it mod 360 ($F3DA, VMJ ($74)),
    losing its 12th digit; the PC-1211 does not. SIN (1000/3) =

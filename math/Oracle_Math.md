@@ -89,8 +89,8 @@ Back in RUN mode, SHFT A and SHFT S insert those strings into the line. The
 
 Whether the machine truncates or rounds at the 10th digit, whether it keeps
 guard digits internally, and the display format at every boundary of the
-manual's display rules (page 15). MA43 to MA96 narrowed down the add bug
-step by step; the rule, and which readings decided it, are in
+manual's display rules (page 15). MA43 to MA96 and MA101 to MA115 narrowed
+down the add bug step by step; the rule, and which readings decided it, are in
 Numbers.md section 5.
 
 ### MA01 fresh
@@ -499,6 +499,86 @@ note: no error indicator
 ### MA100 a 3-digit exponent typed (1.E 99: only the last 2 exponent digits count, as the manual says / error 1: the whole exponent counts)
 > 1E199
 = 1.E 99
+
+#### The second half of the add bug (found through BC27 of the basic corpus)
+
+Every line below is exact in 12 digits, so the first value in a header is
+the true result and any other value means the machine dropped a digit.
+Operands are typed directly: `1+4E-10` is 1.0000000004 (eleven digits),
+`700/9` is 77.7777777777 (twelve digits ending in 7).
+
+What the readings closed. When the first operand is the smaller one and
+both are on the same side of 1, each operand loses its 12th aligned digit:
+`1.0000000004 + 30` gives 31 (MA101), and the second operand loses its own
+last digit too (MA107, MA113). The sign and the operation do not matter
+(MA102, MA103), nor the shift distance (MA104, MA110), nor the side of 1
+(MA105), nor the digit shifted out (MA109), nor the 11th digit of the second
+operand (MA114). Only the second operand's last digit does: ending in 0, 1
+or 7 the digits are lost, ending in 8 or 9 they are kept (MA106, MA108,
+MA112). The second operand loses its digit even when the first one is too
+small to count (MA115). MA111: the first half of the bug (MA46 to MA96)
+costs both operands their 12th digit as well, so the two halves are one
+rule (Numbers.md section 5).
+
+### MA101 -1.0000000004 + 30, the add inside BC27 with simple operands (exact 9.999999996E-01 / dropped 1.)
+> -1-4E-10+30-28
+= 1.
+
+### MA102 positive first operand, 30 subtracted (exact -9.999999996E-01 / dropped -1.)
+> 1+4E-10-30+28
+= -1.
+
+### MA103 positive first operand, 30 added (exact -9.999999996E-01 / dropped -1.)
+> 1+4E-10+30-32
+= -1.
+
+### MA104 first operand shifted by two places, 1.234567891 + 100 (exact 0.234567891 / dropped 0.23456789)
+> 1.234567891+100-101
+= 0.23456789
+
+### MA105 both operands below 1, -0.010000000004 + 0.3 (exact 9.999999996E-03 / dropped 0.01)
+> -0.01-4E-12+0.3-0.28
+= 0.01
+
+### MA106 second operand ends in 8, -1.0000000009 + 88.8888888888 (exact 8.888888879E-01 / dropped 8.888888888E-01)
+> -1-9E-10+800/9-87
+= 8.888888879E-01
+
+### MA107 second operand ends in 7, -1.0000000004 + 77.7777777777 (exact 7.777777773E-01 / dropped 7.777777777E-01 / 0.777777777 if the second operand loses its 12th digit too)
+> -1-4E-10+700/9-76
+=  0.777777777
+
+### MA108 second operand ends in 9, -1.0000000004 + 99.9999999999 (exact 9.999999995E-01 / dropped 9.999999999E-01)
+> -1-4E-10+100/3*3-98
+= 9.999999995E-01
+
+### MA109 first operand -1.71428571428: an 8 is shifted out, the 2 before it should stay (exact 2.857142858E-01 / dropped 0.285714286 / 2.857142852E-01 if the 8 stays in the last place)
+> -12/7+30-28
+= 0.285714286
+
+### MA110 first operand shifted by eleven places, 1 + 1E11: the mirror of MA43 (exact 1. / dropped 0.)
+> 1+1E11-1E11
+= 0.
+
+### MA111 the first quirk (Numbers.md section 5) with a first operand whose 12th digit is not 0, 11.1111111111 - 0.999999999999 (1.111111121E-01 as section 5 says / 0.111111112 if the first operand loses its 12th digit too / 1.111111112E-01 if the quirk does not fire)
+> 100/9-1/3*3-10
+= 0.111111112
+
+### MA112 both operands below 1 and the second ends in 8, -0.010000000004 + 0.888888888888 (exact 8.888888884E-03 / dropped 8.888888888E-03)
+> -0.01-4E-12+8/9-0.87
+= 8.888888884E-03
+
+### MA113 second operand ends in 1, -1.0000000004 + 11.1111111111 (exact 1.111111107E-01 / dropped 1.111111111E-01 / 0.111111111 if the second operand loses its 12th digit too)
+> -1-4E-10+100/9-10
+= 0.111111111
+
+### MA114 second operand 30.000000001, 12th digit 0 and 11th digit 1 (exact 6.E-10 / dropped 0.000000001)
+> -1-4E-10+(30+1E-9)-29
+= 0.000000001
+
+### MA115 a first operand so small that it vanishes, 1E-20 + 0.666666666666: does the second operand still lose its 12th digit? (kept 6.6E-11 / dropped 6.E-11)
+> 1E-20+2/3-0.6666666666
+= 6.E-11
 
 ---
 

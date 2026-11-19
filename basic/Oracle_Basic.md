@@ -374,10 +374,10 @@ RUN 20
 RUN
 = FULL
 
-### BC27 The last digit of a sum of products (the book's Coordinate Translation shows 7.600457683)
+### BC27 A line of the book's Coordinate Translation: 7.600457683 as the book shows, not the exact ...682 (the add rule, math/Numbers.md section 5, MA101 to MA115)
 10 DEGREE:S=SIN 20:K=COS 20:PRINT 9S-17S+25K-14K
 RUN
-=
+= 7.600457683
 
 ### BC28 `,` then `;` in one PRINT (the book's Deal 'Em). Write all 24 columns between | |.
 10 A$="8":B$="CLUBS":PRINT A$," OF ";B$
