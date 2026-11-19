@@ -382,14 +382,17 @@ RUN
 ### BC28 `,` then `;` in one PRINT (the book's Deal 'Em). Write all 24 columns between | |.
 10 A$="8":B$="CLUBS":PRINT A$," OF ";B$
 RUN
-=
+= |10:    1................|
+#cursor up after the error: the cursor is on the `;`
 
 ### BC29 An assignment ending with a comma (the book's Quadratic Equations)
 10 S=5,:PRINT S
 RUN
-=
+= |10:    1................|
+#cursor up after the error: the cursor is on the `:`
 
 ### BC30 `PC=` (the book's Triangles in Space)
 10 PC=5:PRINT P;C
 RUN
-=
+= |10:    1................|
+#cursor up after the error: the cursor is on the `C` of `PC`

@@ -10,7 +10,8 @@
 60 Z=Z-13*INT((Z-1)/13):IF Z=1 PRINT"ACE OF ";E$:GOTO 20
 70 IF Z<11 PRINT USING "###";Z;" OF ";E$:GOTO 20
 80 X$="JACK":IF Z>11 LET X$="QUEEN":IF Z>12 LET X$="KING"
-90 PRINT X$," OF ";E$:GOTO 20
+# erratum: the book prints X$," OF ";E$, error 1 on the real machine (BC28); same steps
+90 PRINT X$;" OF ";E$:GOTO 20
 #
 #> DEAL
 #= SHUFFLING
