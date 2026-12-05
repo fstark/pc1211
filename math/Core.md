@@ -199,12 +199,13 @@ Python.
 
 ## Size
 
-4941 bytes of code and constants (the table and the number constants
+4987 bytes of code and constants (the table and the number constants
 234 of them), 205 bytes of RAM scratch. About a third of the function
 code (from 10^x on) is glue, pointer loads and calls to the operations
 (80 calls, about 9-10 bytes each).
 
-A sequence interpreter is kept in reserve, to decide in step 5 (basic in 8085):
+A sequence interpreter was considered, and not adopted for step 5 (2026-12-05: the
+interpreter is loaded into 64 KB of RAM, so space is not tight):
 
 * `call fseq`, then 2 bytes per operation (opcode; destination and
   source as two 4-bit numbers: the temporaries, the constants, the

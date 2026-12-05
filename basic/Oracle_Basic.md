@@ -126,11 +126,11 @@ which error an overflow gives, whether a missing `)` is closed for you, and
 whether a keyword may contain a space. BD01, BD05 and BD07 were reported in
 chat on 2026-11-17 and written down here.
 
-### BD01 9 values pending
+### BD01 9 values
 > 1^1^1^1^1^1^1^1^1
 = 1.
 
-### BD02 10 values pending. Write the error code.
+### BD02 10 values. Write the error code.
 > 1^1^1^1^1^1^1^1^1^1
 = |       1................|
 
@@ -396,3 +396,30 @@ RUN
 RUN
 = |10:    1................|
 #cursor up after the error: the cursor is on the `C` of `PC`
+
+### BC31 FOR limits of 3 and 4 digits (the manual: "limited to less than three digits"). 2 digits: `10:` error 1. 3 digits (the reference): 100. then `20:` error 1. More: 100. then 1000.
+10 FOR I=99 TO 100:NEXT I:PRINT I
+20 FOR I=999 TO 1000:NEXT I:PRINT I
+RUN
+(write every displayed line, one per = ; add lines if needed)
+= 100.
+= |20:    1................|
+(error is on the third '0' of '1000')
+
+### BC32 FOR again on a variable whose loop is still open. 6. if the new FOR replaces the old loop; `20:` error 3 if it stacks a fifth loop (the reference)
+10 J=0
+20 J=J+1:FOR I=1 TO 2:IF J<6 GOTO 20
+30 PRINT J
+RUN
+= |20:    3................|
+(Error is on the 'I' of the 'FOR I'. J is 5)
+
+### BC33 Does RUN cancel USING (the reference: yes), and does USING format a RUN-mode result (the reference: no)? Second RUN: 3.333333333E-01 if RUN cancels it, 0.33 if not. `> 1/3`: 0.33 if USING formats it, 3.333333333E-01 if not
+10 PRINT 1/3
+20 USING "###.##"
+RUN
+= 3.333333333E-01
+RUN
+= 0.33
+> 1/3
+= 3.333333333E-01

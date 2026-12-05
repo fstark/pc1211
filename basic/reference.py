@@ -752,6 +752,8 @@ class Basic:
         return p
 
     def text(self, v):
+        """A number for PRINT or PAUSE, under USING; a result typed in RUN
+        mode is shown without it (BC33)."""
         if isinstance(v, str):
             return v
         return M.using(v, self.mask) if self.mask else M.display(v)
@@ -760,7 +762,7 @@ class Basic:
         """PRINT and PAUSE: one display. One number right-justified, a
         string left-justified; `,` puts two items in 12-column halves,
         numbers right, strings left; `;` joins from the left (manual
-        pp.56-58; layout BC01, BC02 pending)."""
+        pp.56-58; layout BC01, BC02)."""
         r = self.ram
         if r[p] == TOK['USING']:
             p = self.using_(p + 1)
@@ -847,10 +849,9 @@ class Basic:
                         out.append(show_string('%d:' % n + detokenize(
                             r[bb:e])))
             elif b == TOK['RUN']:
-                # RUN keeps the variables; it resets the stacks and, as a
-                # choice, USING
+                # RUN keeps the variables and USING (BC33); it resets the
+                # stacks
                 self.gosubs = self.fors = 0
-                self.mask = None
                 if r[p] != EOL:
                     start = self.find(self.expr(p)[0])
                 else:
@@ -965,7 +966,7 @@ def binary(op, a, b, condition=False):
     if op in ('=', '<>', '<', '>', '<=', '>='):
         if isinstance(a, str) or isinstance(b, str):
             # two strings, `=`, in an IF condition only: `PRINT A$="X"`
-            # and `IF "AB"<>"AC"` are error 1 (BC09, BC12; BC18 pending)
+            # and `IF "AB"<>"AC"` are error 1 (BC09, BC12, BC18, BC19)
             if not (isinstance(a, str) and isinstance(b, str)) or \
                     op != '=' or not condition:
                 raise Err(1)

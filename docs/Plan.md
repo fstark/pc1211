@@ -42,7 +42,8 @@ printer plays the CE-122.
   20H-5FH (π, √, exponent marker) get fixed substitutes.
 * Deployment: a 2 KB boot ROM (the socket decodes 2 KB) that loads the
   interpreter from floppy or serial into RAM. A larger EPROM is possible but
-  not assumed. Decided when the interpreter runs in the emulator.
+  not assumed. The ROM is 2 KB; it could perhaps be modified to 4 KB, not
+  more (checked 2026-12-05), so the interpreter is loaded from floppy.
 
 ## Structure: math, basic, machine
 
@@ -87,41 +88,44 @@ kept hard: a file belongs to one of the three.
    tokens, the data and function stacks) so MEM, depth limits and errors
    come out right, and so the 8085 version is a transcription.
 5. **Basic in 8085.** The language in assembly in one pass, tested in the
-   emulator against the Python reference and the corpus. Decision to take
-   at the start of this step: a sequence interpreter shared by basic and
-   math (math/Core.md, Size).
+   emulator against the Python reference and the corpus. No sequence
+   interpreter (decided 2026-12-05): the interpreter is loaded from floppy
+   into 64 KB of RAM, so a few hundred bytes do not matter; plain
+   assembly calling the numeric core is simpler to write and to check.
 6. **Machine.** Modes, display, keyboard, LIST, MEM, printer as CE-122, the
    loader and the boot ROM, against machine/Oracle_Machine.md and the real
    Portal.
 
-## Where things stand (2026-11-17)
+## Where things stand (2026-12-05)
 
-* The math layer is specified: math/Oracle_Math.md (sections MA to ME, all
-  read), math/Numbers.md, math/Functions.md. `python3
-  math/reference.py` replays the whole corpus and matches every reading;
-  it is the reference for the 8085 code.
-* Step 3 is done. The test bed exists: asl built by
-  tools/build-asl.sh, an 8085 core in C driven from Python
-  (machine/emu, `make -C machine/emu test`). The number layout and
-  calling convention of the 8085 core are in math/Core.md: one typed
-  8-byte value layout everywhere (type and sign, exponent, 12 BCD
-  digits; a memory holds it rounded to 10). math/core/ holds the
-  assembly and `python3 math/test_core.py` compares it with
-  math/reference.py. Written so far: move, negate, absolute value,
-  rounding to 10 digits, store, the four operations (add with the
-  add bug), display conversion, compare, INT, SGN, number to integer,
-  USING, and of the functions so far the window toolkit, √, 10^x, EXP,
-  LOG, LN, ^, SIN, COS, TAN, ATN, ASN and ACS with the angle modes,
-  DEG, DMS, π, number input. The whole math corpus replays with every
-  numeric routine on the 8085, typed numbers included. Size 4941 bytes
-  (math/Core.md, Size); a sequence interpreter for the function glue is
-  kept in reserve.
-* Step 4 has started: basic/Language.md holds the rules
-  so far (storage, tokens, expressions, displays) and basic/reference.py
-  implements them on math/reference.py, with the RAM map as bytes and the
-  evaluator's two stacks. It replays the BA, BB and UB readings and the
-  math corpus's typed lines. The statements (BC) are unread; FOR, IF,
-  GOSUB, INPUT, USING are not written yet.
+* Steps 1 and 2 are done: math/Oracle_Math.md is read (sections MA to
+  ME, 276 readings) and `python3 math/reference.py` matches all of it.
+  The add bug is one rule (math/Numbers.md section 5, settled
+  2026-11-19 with MA101 to MA115).
+* Step 3 is done. asl is built by tools/build-asl.sh; the 8085 emulator
+  is a C core driven from Python (machine/emu, `make -C machine/emu
+  test`). math/core/ holds the numeric core in assembly, every routine
+  the corpus needs, typed numbers included; `python3 math/test_core.py`
+  compares it with math/reference.py. Layout, calling convention and
+  size (4987 bytes) are in math/Core.md.
+* Step 4 is done. basic/reference.py implements basic/Language.md
+  on math/reference.py, with the RAM map as bytes and the evaluator's two
+  stacks; `python3 basic/reference.py` replays the basic and machine
+  corpora and the math corpus's typed lines with no difference, and
+  `python3 basic/programs/check.py` runs 121 programs of the book 119
+  Practical Programs with their published sizes and sessions. No
+  reading is waiting. AREAD,
+  CONT, DEBUG, the cassette and the printer are left to step 6.
+* Step 5 is done (2026-12-05): basic/core/basic.asm is the language in
+  8085 assembly, 5609 bytes on top of the core, called through four
+  entry points and three hooks to the machine layer (basic/Core.md).
+  `python3 basic/test_basic.py` replays the corpora on it and runs it
+  side by side with basic/reference.py on the corpora, the 121 book
+  programs and random lines, comparing displays and the RAM image:
+  no difference.
+* Next: step 6. The machine's user interface (modes, keys, displays
+  outside BASIC) will first be worked out in a local emulator on the Mac,
+  before the Portal.
 
 ## What is kept from the C version
 

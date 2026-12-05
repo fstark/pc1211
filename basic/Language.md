@@ -130,18 +130,22 @@ cassette and printer ones, which belong to the machine layer.
 
 * Assignment, with or without LET, several separated by commas. A number
   into a string variable or a string into a number variable is error 1; a
-  string is cut to 7 characters. **manual** p.53, p.47
+  string is cut to 7 characters. **manual** p.53, p.47. A target must be
+  followed by `=`: `PC=5` is error 1 at the C. A comma must be followed by
+  another assignment: `S=5,:` is error 1 at the `:`. **oracle** BC29, BC30
 * PRINT and PAUSE: one item, a number right-justified or a string
   left-justified; `,` puts two items in 12-column halves (numbers right,
   losing decimals, after a sign column; strings left, losing their tail);
-  a further separator after `,` is error 1 at it (`PRINT 1,2,3`, BC24);
+  a further separator after `,` is error 1 at it (`PRINT 1,2,3`, BC24;
+  `PRINT A$," OF ";B$`, BC28);
   `;` joins from the left. After `;` an item must be a variable or a string
   literal: `PRINT 1;2` and `PRINT "A";1` are error 1 at the second item;
   after `,` a number is fine (`PRINT 1/3,-1/3`). `PRINT A;B$;"X"` shows
   `1.5ABX`. `PRINT USING "m";` sets the format first. **manual** pp.56-58, **oracle** BC01, BC02, BC14,
   BC22, BC23
 * USING "mask" formats every number printed until the next USING; USING
-  alone cancels it. **oracle** BC03. RUN cancels it: **choice**.
+  alone cancels it. **oracle** BC03. RUN keeps it, and it does not
+  format a result typed in RUN mode. **oracle** BC33
 * A label heads a line: `10 "A" PRINT 1`, `10 "A":PRINT 1`, or `10 "A"`
   alone. **manual** p.33, **oracle** BC25
 * GOTO, GOSUB, THEN, RUN and LIST take a line number 1-999 or a string:
@@ -150,7 +154,7 @@ cassette and printer ones, which belong to the machine layer.
 * IF: a number is true when > 0, a string when not empty. True runs the
   rest of the line, false goes to the next line. `THEN n` is `GOTO n`. The
   statements after the condition need LET: `IF A B=1` reads `AB=1` as the
-  condition. **manual** pp.62-63, BC06 pending.
+  condition. **manual** pp.62-63, **oracle** BC06, BC26
 * String comparison looks at the first 7 characters: a 10-character
   string stored (7 kept) equals `"ABCDEFGX"`. **manual** p.63, **oracle**
   BC12
@@ -158,7 +162,8 @@ cassette and printer ones, which belong to the machine layer.
   error 3, shown with the line of that GOSUB. RETURN goes on after the
   GOSUB statement. **manual** p.64, **oracle** BC15, BC15b
 * FOR v = a TO b STEP c: the limit and the step are integer parts (`TO
-  2.9` is `TO 2`, `STEP 1.5` is `STEP 1`), at most 3 digits, else error 1;
+  2.9` is `TO 2`, `STEP 1.5` is `STEP 1`), at most 3 digits, else error 1
+  (`TO 1000`, BC31);
   step 0 is error 1. The body runs at least once (`FOR I=1 TO 0` runs it
   once). NEXT tests before it steps: if the variable has reached the
   limit the loop ends, else the step is added and the body runs again,
@@ -166,7 +171,9 @@ cassette and printer ones, which belong to the machine layer.
   with 1, 3 and 5 and leaves 5. **manual** p.66, **oracle** BC04, BC05,
   BC11
 * NEXT must name the innermost loop, else error 4; NEXT with no loop is
-  error 3; a fifth FOR is error 3. **manual** pp.66-68
+  error 3; a fifth FOR is error 3, even on a variable whose loop is
+  still open: jumping back to a FOR line stacks a new loop each time.
+  **manual** pp.66-68, **oracle** BC32
 * INPUT: each typed line is evaluated as an expression (`1+2` gives 3);
   a string variable takes the text as typed unless it starts with a
   quote; `"X"` into a number variable is error 1. An error in the typed
@@ -208,11 +215,12 @@ All 24 columns:
 `python3 basic/reference.py` replays basic/Oracle_Basic.md and
 machine/Oracle_Machine.md (programs entered after NEW), and the typed lines
 of math/Oracle_Math.md through the tokenizer and the evaluator.
+`python3 basic/test_basic.py` does the same with the 8085 version
+(basic/Core.md) and compares the two line by line.
 
 ## 8. Open
 
-Waiting for readings in basic/Oracle_Basic.md: BC27-BC30, each raised by
-a book program that the reference does not run as printed.
+No reading is waiting.
 
 ## 9. The book programs
 

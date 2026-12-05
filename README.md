@@ -5,7 +5,9 @@ No ROM dump exists; behavior comes from the manuals and from measurements on
 a real PC-1211.
 
 * [docs/Plan.md](docs/Plan.md): the plan and the decisions behind it.
-* [math/](math/): number representation, operations, functions, USING.
+* [math/](math/): number representation, operations, functions, USING;
+  the numeric core in 8085 assembly ([core/](math/core/),
+  [Core.md](math/Core.md)).
   [Oracle_Math.md](math/Oracle_Math.md) is the corpus measured on the real
   PC-1211, [Numbers.md](math/Numbers.md) the rules for numbers,
   arithmetic, display and conversions, [Functions.md](math/Functions.md) the
@@ -16,7 +18,9 @@ a real PC-1211.
   [Language.md](basic/Language.md) the rules,
   [reference.py](basic/reference.py) the Python reference; it replays the
   basic, machine and math corpora. [run.py](basic/run.py) runs a .bas
-  file through it.
+  file through it. [core/](basic/core/) the language in 8085 assembly,
+  described in [Core.md](basic/Core.md); [test_basic.py](basic/test_basic.py)
+  runs it against the reference.
   [programs/](basic/programs/): 121 programs from the book 119 Practical
   Programs for the TRS-80 Pocket Computer and one by aldweb, with their
   published sizes and sessions; `check.py` runs them against the reference.
