@@ -114,3 +114,19 @@ LIST
 RUN
 #24 seconds from ENTER until the prompt comes back (2026-12-05). The 8085
 #version at 2 MHz takes about 0.9 s (17868 T-states a pass, untuned).
+
+### UB08 The longest line, typed and edited (2026-12-06)
+#Typed in PRO mode, 80 keystrokes:
+#  5"N"U=18:I."COURSE? ";Q$,"HOLES? ";U,"RATNG? ";A(112),"GAME ID? ";S$,"DATE? ";R$
+#The $ cannot be typed. The R shows under the cursor but is not stored:
+#78 keystrokes go in (5 and a body of 76 steps, I. being INPUT).
+#Recalled for editing, one more character goes in at the end ($ after the
+#last ;): a body of 77 steps, then the editor refuses more.
+#With 10 PRINT typed, the left arrow lands on the T: a keyword is letters
+#while typing, one step only once stored.
+#INS inside the line at that length: the character goes in and the last
+#one is lost; the body stays at 77.
+#The real tape (basic/programs/tape, PLAY) holds this line with R$: a body
+#of 78, which no typing or editing gives on this machine. Unexplained: a
+#TRS-80 PC-1 ROM that differs, or a master not typed on a pocket. CLOAD of
+#that tape, then LIST and an edit of line 5, would tell more.

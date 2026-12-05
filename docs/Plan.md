@@ -127,7 +127,11 @@ kept hard: a file belongs to one of the three.
   1. Cassette tools in Python: WAV to bytes and back, programs loaded
      into the reference and the 8085 build; tapes saved from the real
      PC-1211 check the tokenizer byte for byte. Written 2026-12-05
-     (machine/tape.py, machine/Tape.md); waiting for recordings.
+     (machine/tape.py, machine/Tape.md). Checked on four programs from a
+     real tape (basic/programs/tape): every checksum, the timing, the
+     tokenizer on 89 lines; they showed the E0H in line numbers and a
+     line longer than our typing limit (Language.md section 8). Still to
+     do with the cassette interface: CLOAD of our files, a data file.
   2. Step 6, the machine layer, in 8085 assembly above a small hardware
      layer (a key, the 24 cells and annunciators, beep, a timer, tape
      bytes, a printed line). The same binary runs on every host; each

@@ -46,8 +46,9 @@ STR_MARK = 0x01                           # byte 0 of a string cell
 
 # ---------------------------------------------------------------- characters
 # The PC-1211's own codes, as its tape files carry them (wav2bin's CodeOld
-# table, shared with the later "old BASIC" pockets; docs/wav2bin.c). Line
-# numbers are 3 BCD digits, a line ends in 00H.
+# table, shared with the later "old BASIC" pockets; docs/wav2bin.c). A
+# line number is E0H plus the hundreds, then the tens and units in BCD (the
+# real tapes in basic/programs/tape); a line ends in 00H.
 CHARS = {0x11: ' ', 0x12: '"', 0x13: '?', 0x14: '!', 0x15: '#', 0x16: '%',
          0x17: '¥', 0x18: '$', 0x19: 'π', 0x1A: '√', 0x1B: ',', 0x1C: ';',
          0x1D: ':', 0x1E: '@', 0x1F: '&',
@@ -349,7 +350,7 @@ class Basic:
         """(number, offset of the body, offset of the EOL) of each line."""
         p, end = PROG, PROG + self.plen
         while p < end:
-            num = bcd(self.ram[p]) * 100 + bcd(self.ram[p + 1])
+            num = bcd(self.ram[p] & 0x0F) * 100 + bcd(self.ram[p + 1])
             q = self.ram.index(EOL, p + 2)
             yield num, p + 2, q
             p = q + 1
@@ -361,7 +362,7 @@ class Basic:
         num, body = int(m.group(1)), tokenize(m.group(2))
         if not 1 <= num <= 999 or len(body) + 3 > INBUF_SIZE:
             raise Err(1)
-        new = bytes([num // 100, num // 10 % 10 << 4 | num % 10] + body
+        new = bytes([0xE0 | num // 100, num // 10 % 10 << 4 | num % 10] + body
                     + [EOL]) if body else b''
         at, old = PROG + self.plen, 0
         for n, b, e in self.lines():

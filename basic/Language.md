@@ -45,8 +45,10 @@ basic/programs/book: their published step counts and example sessions),
   insertion frame is a guess. **oracle**, observed; for the machine layer.
 * A stored line is the line number (2 steps), the body, and an end marker
   (1 step). **oracle** UB03 (no length byte, unlike the PC-1500). The line
-  number is 3 BCD digits, hundreds in the first byte; the end marker is 00H.
-  **tape dumps**
+  number is E0H plus the hundreds in the first byte, then the tens and
+  units in BCD; the end marker is 00H. **tape dumps**: four programs from a
+  real tape (basic/programs/tape) and PocketTools' bas2img; wav2bin
+  ignores the E.
 * The body is one step per keyword and one per character: digits, letters,
   signs, `:`, quotes and string contents. Numbers are kept as typed.
   **oracle** UB03, **manual** p.33. `>=`, `<=` and `<>` are one step each
@@ -220,7 +222,15 @@ of math/Oracle_Math.md through the tokenizer and the evaluator.
 
 ## 8. Open
 
-No reading is waiting.
+* The longest line. Typing or editing at the end of a line stops at a
+  body of 77 steps (UB08, line number 5), which is the reference's rule
+  (line number, body and end marker in 80 steps). A real tape
+  (basic/programs/tape, PLAY line 5) holds the same line with a body of
+  78. INS inside a line at the limit loses the line's last character
+  (UB08), so no typing or editing makes it here; unexplained (another ROM
+  in the TRS-80 PC-1, or a master not typed on a pocket). CLOAD copies, so
+  it loads either way. For the line editor (machine layer): stop at 77,
+  INS at the limit drops the last character.
 
 ## 9. The book programs
 

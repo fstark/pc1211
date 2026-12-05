@@ -390,7 +390,8 @@ numck:  mov     a,m
         jnz     err1
         ret
 
-; HL = n (0..999) as stored: D = hundreds, E = tens and units in BCD.
+; HL = n (0..999) as stored: D = E0H + hundreds, E = tens and units in
+; BCD.
 tobcd:  mvi     b,0
 tb1:    lxi     d,-100
         dad     d
@@ -414,11 +415,16 @@ tb4:    mov     e,a
         rlc
         ora     e
         mov     e,a
-        mov     d,b
+        mov     a,b
+        ori     0E0h                    ; as the PC-1211 stores it (tapes)
+        mov     d,a
         ret
 
 ; HL = the number of the line starting at HL.
-linenum:   mov     c,m
+linenum:
+        mov     a,m
+        ani     0Fh
+        mov     c,a
         inx     h
         mov     b,m
         lxi     h,0

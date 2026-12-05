@@ -28,16 +28,15 @@ BOOK = sorted(
     if f.endswith('.bas') and f != 'driver.bas')
 
 
-def analog_wav(path, bits, rate=44100, speed=1.0, noise=0.0, dc=0.0,
+def analog_wav(path, sig, rate=44100, speed=1.0, noise=0.0, dc=0.0,
                invert=False, seed=1):
     """A continuous-phase FSK sine, 16 bits, the tape running at `speed`
     (1.05 is 5% fast), with noise and a DC offset, as a recording."""
     rnd = random.Random(seed)
     out, phase, t = [], 0.0, 0.0
     step = speed / rate
-    for b in bits:
-        f = tape.F1 if b else tape.F0
-        end = t + tape.BIT
+    for f, halves in sig:
+        end = t + halves / (2.0 * f)
         while t < end:
             v = math.sin(phase) + noise * rnd.gauss(0, 1) + dc
             if invert:
@@ -52,6 +51,90 @@ def analog_wav(path, bits, rate=44100, speed=1.0, noise=0.0, dc=0.0,
         w.writeframes(struct.pack('<%dh' % len(out), *out))
 
 
+REAL = os.path.join(ROOT, 'basic', 'programs', 'tape')
+
+
+def real_tapes():
+    """(wav, bin, tap, txt) of each program from a real tape, found by its
+    .bin (the recordings themselves may be kept out of git)."""
+    for dp, _, fs in sorted(os.walk(REAL)):
+        for f in sorted(fs):
+            if f.endswith('.bin'):
+                base = os.path.join(dp, f[:-4])
+                yield tuple(base + x for x in ('.wav', '.bin', '.tap', '.txt'))
+
+
+def tap_stream(body, name):
+    """The bytes of a file as wav2bin's .tap keeps them: identifier, name,
+    checksums, body, one end mark."""
+    out, s = [tape.IDENT_PROGRAM], 0
+    for b in tape.name_bytes(name):
+        out.append(b)
+        s = tape.checksum(s, b)
+    out.append(s)
+    s = count = 0
+    for b in body:
+        out.append(b)
+        s = tape.checksum(s, b)
+        count += 1
+        if count % 8 == 0:
+            out.append(s)
+            if count == 80:
+                s = count = 0
+    return bytes(out + [tape.END])
+
+
+class RealTapes(unittest.TestCase):
+    """Programs recorded from a real tape (basic/programs/tape)."""
+
+    def test_read(self):
+        """Each recording reads with every checksum right, and our
+        identifier, name, checksums and body give its .tap stream byte for
+        byte. The .bin is the body, or for SV a part of it: the tool that
+        made it stopped at the last line, which has no 00H on the tape."""
+        n = 0
+        for wav, bin_, tap, _ in real_tapes():
+            if not os.path.exists(wav):
+                continue
+            f = tape.read_wav(wav)
+            self.assertEqual(f.errors, [], wav)
+            self.assertTrue(f.ended, wav)
+            with open(tap, 'rb') as th, open(bin_, 'rb') as fh:
+                self.assertEqual(tap_stream(f.body, f.name), th.read(), wav)
+                b = fh.read()
+            body = bytes(f.body)
+            if body.endswith(b'\0'):
+                self.assertEqual(body, b, wav)
+            else:
+                self.assertTrue(body.startswith(b), wav)
+            n += 1
+        if not n:
+            self.skipTest('no recordings in ' + REAL)
+
+    def test_tokenizer(self):
+        """Each line of the listing through basic/reference.py's tokenizer
+        gives the tape's bytes. The listings write the exponent marker as €,
+        π as Π, and a line cut by the end mark with [F0]. Line by line:
+        PLAY line 5 is longer than our typing limit (Language.md
+        section 8)."""
+        B = tape._basic()
+        for wav, bin_, tap, txt in real_tapes():
+            with open(tap, 'rb') as fh:
+                body = tape.parse_stream(fh.read()).body
+            ours = []
+            with open(txt, encoding='utf-8') as fh:
+                for ln in fh:
+                    if ln.strip():
+                        num, text = ln.strip().split(' ', 1)
+                        n = int(num)
+                        cut = text.endswith('[F0]')
+                        text = text.replace('[F0]', '').replace(
+                            '€', 'E').replace('Π', 'π')
+                        ours += [0xE0 | n // 100, n // 10 % 10 << 4 | n % 10]
+                        ours += B.tokenize(text) + ([] if cut else [0])
+            self.assertEqual(bytes(ours), bytes(body), txt)
+
+
 class Tape(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
@@ -60,12 +143,12 @@ class Tape(unittest.TestCase):
         shutil.rmtree(self.tmp)
 
     def roundtrip(self, body, name, **kw):
-        bits = tape.program_bits(body, name, lead=0.5)
+        sig = tape.program_signal(body, name, lead=4000)
         path = os.path.join(self.tmp, 't.wav')
         if kw:
-            analog_wav(path, bits, **kw)
+            analog_wav(path, sig, **kw)
         else:
-            tape.write_wav(path, bits)
+            tape.write_wav(path, sig)
         return tape.read_wav(path)
 
     def test_book_programs(self):
@@ -96,7 +179,7 @@ class Tape(unittest.TestCase):
             body = tape.program_of(p)
             wav = os.path.join(self.tmp, 'p.wav')
             img = os.path.join(self.tmp, 'p.img')
-            tape.write_wav(wav, tape.program_bits(body, 'X'))
+            tape.write_wav(wav, tape.program_signal(body, 'X'))
             subprocess.run([exe, wav, img, 'T:IMG'], capture_output=True,
                            cwd=self.tmp)
             with open(img, 'rb') as fh:
@@ -126,14 +209,14 @@ class Tape(unittest.TestCase):
 
     def test_checksum_catches_a_bit(self):
         body = tape.program_of(BOOK[0])
-        bits = tape.program_bits(body, 'X', lead=0.5)
-        # a data bit of body byte 19: 0.5 s of lead (250 bits), 20 bits a
-        # byte (ident, 8 of name, its checksum), the sync, then 19 bytes
-        # and 2 checksums before it
-        k = 250 + 20 * 10 + SYNC + 20 * (19 + 2) + 2
-        bits[k] ^= 1
+        sig = tape.program_signal(body, 'X', lead=4000)
+        # 6 segments a nibble, 12 a byte: lead, ident, 8 of name, its
+        # checksum, then 19 bytes and 2 checksums before body byte 19;
+        # its first nibble's second data bit flipped
+        k = 1 + 12 * (1 + 8 + 1) + 12 * (19 + 2) + 2
+        sig[k] = (tape.F0, 8) if sig[k][0] == tape.F1 else (tape.F1, 16)
         path = os.path.join(self.tmp, 'bad.wav')
-        tape.write_wav(path, bits)
+        tape.write_wav(path, sig)
         f = tape.read_wav(path)
         self.assertTrue(f.errors)
 
@@ -163,8 +246,6 @@ class Tape(unittest.TestCase):
                          test_basic.image(loaded.ram))
         self.assertEqual(typed.command('RUN'), loaded.command('RUN'))
 
-
-SYNC = tape.SYNC_AFTER_NAME
 
 if __name__ == '__main__':
     unittest.main()
