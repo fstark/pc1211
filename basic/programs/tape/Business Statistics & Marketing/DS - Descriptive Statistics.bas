@@ -1,0 +1,35 @@
+# DS - Descriptive Statistics: "DS", from a Tandy tape (book "Business Statistics & Marketing")
+# steps 804
+# The tape's own bytes, listed by machine/tape.py: each line types back
+# to exactly what the tape holds (.tap: the stream with its checksums).
+10 " ":PRINT " DESCRIPTIVE STATISTICS"
+20 PAUSE "(C)1980 TANDY CORP."
+25 G$="N":INPUT "GROUPED DATA (Y/N) ?";G$
+30 E$="N":INPUT "MEDIAN AND MODE ?";E$
+35 N=0:S=0:Q=0:D=0
+40 F=1:IF G$="N"THEN 58
+50 INPUT "FREQ ?";F:GOTO 60
+55 GOTO 70
+58 K=N+1:PAUSE USING "####";"DATA VALUE #";K
+60 INPUT "VALUE ?";X:FOR J=1TO F:N=N+1:A(N+26)=X:S=S+X:NEXT J:GOTO 40
+65 GOTO 70
+70 PRINT "# OF VALUES =";N:A=S/N
+80 FOR J=1TO N:Q=Q+(A(J+26)-A)*(A(J+26)-A):NEXT J
+90 V=Q/N:B=√V:W=Q/(N-1):C=√W
+110 IF E$="N"THEN 300
+120 H=0:FOR J=1TO N:R=1E95:K=1:FOR I=1TO N:IF A(I+26)=RLET K=K+1:GOTO 135
+130 IF A(I+26)<RLET R=A(I+26):K=1
+135 NEXT I:Y=R
+140 IF K>=HLET T=Y:U=H:H=K
+145 FOR P=1TO N:IF A(P+26)<>RTHEN 149
+146 D=D+1:A(P+26)=1E98:IF D=INT (N/2)LET Z=Y
+147 IF D=INT (N/2)+1LET L=Y
+149 NEXT P
+150 NEXT J:X=L:IF N/2=INT (N/2)LET X=(L+Z)/2
+300 BEEP 3:PRINT "MEAN =";USING "#.#######^";A
+310 PRINT "SUM =";S:PRINT "SUMSQ =";Q
+320 PRINT "V(SMP) =";V:PRINT "SD(SMP) =";B
+330 PRINT "V(EST) =";W:PRINT "SD(EST) =";C:IF E$="N"THEN 300
+340 PRINT "MEDIAN =";X:IF U=HTHEN 360
+350 PRINT "MODE =";T:GOTO 300
+360 PRINT "MULTI-MODAL":GOTO 300

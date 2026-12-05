@@ -8,3 +8,4 @@ __pycache__/
 *.so
 tools/asl/
 docs/basic/*.pdf
+basic/programs/tape/**/*.wav

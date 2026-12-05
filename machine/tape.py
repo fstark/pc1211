@@ -320,15 +320,66 @@ def decode_text(codes):
     return B.decode(bytes(codes))
 
 
-def listing(body):
-    """LIST lines of a program image."""
+def line_text(raw):
+    """A stored line body as text that types back to the same bytes
+    (reference.tokenize): keywords as LIST shows them, π and √, the
+    exponent marker as E after a digit and before a digit or sign (ᴇ
+    otherwise), a letter E that the tokenizer would take for the marker
+    set off by a space."""
+    B = _basic()
+    out, quote, rem = [], False, False
+    for i, b in enumerate(raw):
+        prev = raw[i - 1] if i else None
+        nxt = raw[i + 1] if i + 1 < len(raw) else None
+        digitish = prev is not None and (B.is_digit(prev) or prev == B.CODE['.'])
+        if b == B.CODE['"']:
+            quote = not quote
+        if quote or rem:
+            t = B.CHARS.get(b, '?')
+        elif b == B.EXPM:
+            sign = nxt is not None and (B.is_digit(nxt) or nxt in (
+                B.CODE['-'], B.CODE['+']))
+            t = 'E' if digitish and sign else B.EXP_KEY
+        elif b == B.CODE['E'] and digitish and nxt is not None and (
+                B.is_digit(nxt) or nxt in (B.CODE['-'], B.CODE['+'])):
+            t = ' E'
+        elif b == B.PI:
+            t = 'π'
+        elif b == B.SQR:
+            t = '√'
+        elif b in B.RELATIONS.values():
+            t = B.NAME[b]
+        elif b >= 0x80:
+            t = B.NAME[b] + ' '
+            rem = b == B.TOK['REM']
+        else:
+            t = B.CHARS[b]
+        out.append(t)
+    return ''.join(out)
+
+
+def lines_of(body):
+    """(number, body bytes) of each line of a program image; a last line
+    with no 00H ends at the end of the image."""
     B = _basic()
     out, p = [], 0
     while p + 2 < len(body):
         n = B.bcd(body[p] & 0x0F) * 100 + B.bcd(body[p + 1])
         q = body.index(0, p + 2) if 0 in body[p + 2:] else len(body)
-        out.append('%d %s' % (n, B.detokenize(body[p + 2:q])))
+        out.append((n, bytes(body[p + 2:q])))
         p = q + 1
+    return out
+
+
+def listing(body):
+    """The program as text, one numbered line each, that types back to
+    the same bytes."""
+    out = []
+    for n, raw in lines_of(body):
+        t = line_text(raw)
+        if raw and raw[-1] >= 0x80 and t.endswith(' '):
+            t = t[:-1]                  # the space LIST puts after a keyword
+        out.append('%d %s' % (n, t))
     return out
 
 

@@ -61,10 +61,13 @@ Sources are marked:
   it so; what its CLOAD makes of it is unknown. tape.py's loader adds the
   00H (a choice). The .bin made by a third-party tool stops before that
   line.
-* **Tokenizer check.** Each listing line put through the reference's
-  tokenizer gives exactly the bytes on the tape, for all 19 programs
-  (machine/test_tape.py). The listings write the exponent marker as €
-  and π as Π.
+* **Listings.** Each program's .bas is written from the tape's bytes by
+  tape.listing (UTF-8: π, √, E for the exponent marker after digits),
+  and each of its 669 lines tokenizes back to exactly the tape's bytes
+  (machine/test_tape.py). The .tap is the stream with its checksums, the
+  .bin the body. The recordings (.wav, 147 MB) stay out of git. The
+  listings that came with them (.txt, from another tool) drew the
+  exponent marker as € and π as Π.
 * **A longer line than the machine lets you type.** PLAY's line 5 is 81
   steps, a 78-step body. On the user's PC-1211, typing or editing at the
   end of a line stops at a body of 77 (UB08), as our rule does. How the

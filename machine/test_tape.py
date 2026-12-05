@@ -22,10 +22,11 @@ sys.path.insert(0, os.path.join(ROOT, 'basic'))
 
 import tape                                  # noqa: E402
 
-BOOK = sorted(
+BOOK = sorted(                  # the typed programs, not the tapes'
     os.path.join(dp, f) for dp, _, fs in os.walk(os.path.join(
         ROOT, 'basic', 'programs')) for f in fs
-    if f.endswith('.bas') and f != 'driver.bas')
+    if f.endswith('.bas') and f != 'driver.bas'
+    and os.sep + 'tape' + os.sep not in dp + os.sep)
 
 
 def analog_wav(path, sig, rate=44100, speed=1.0, noise=0.0, dc=0.0,
@@ -55,13 +56,13 @@ REAL = os.path.join(ROOT, 'basic', 'programs', 'tape')
 
 
 def real_tapes():
-    """(wav, bin, tap, txt) of each program from a real tape, found by its
-    .bin (the recordings themselves may be kept out of git)."""
+    """(wav, bin, tap, bas) of each program from a real tape, found by its
+    .tap (the recordings are kept out of git: too big)."""
     for dp, _, fs in sorted(os.walk(REAL)):
         for f in sorted(fs):
-            if f.endswith('.bin'):
+            if f.endswith('.tap'):
                 base = os.path.join(dp, f[:-4])
-                yield tuple(base + x for x in ('.wav', '.bin', '.tap', '.txt'))
+                yield tuple(base + x for x in ('.wav', '.bin', '.tap', '.bas'))
 
 
 def tap_stream(body, name):
@@ -112,28 +113,23 @@ class RealTapes(unittest.TestCase):
             self.skipTest('no recordings in ' + REAL)
 
     def test_tokenizer(self):
-        """Each line of the listing through basic/reference.py's tokenizer
-        gives the tape's bytes. The listings write the exponent marker as €,
-        π as Π, and a line cut by the end mark with [F0]. Line by line:
-        PLAY line 5 is longer than our typing limit (Language.md
-        section 8)."""
+        """Each line of the listing (.bas, written from the tape by
+        tape.listing) through basic/reference.py's tokenizer gives the
+        tape's bytes; the .bin is the tape's body. Line by line: PLAY line
+        5 is longer than our typing limit (Language.md section 8)."""
         B = tape._basic()
-        for wav, bin_, tap, txt in real_tapes():
+        for wav, bin_, tap, bas in real_tapes():
             with open(tap, 'rb') as fh:
-                body = tape.parse_stream(fh.read()).body
-            ours = []
-            with open(txt, encoding='utf-8') as fh:
+                body = bytes(tape.parse_stream(fh.read()).body)
+            with open(bin_, 'rb') as fh:
+                self.assertEqual(fh.read(), body, bin_)
+            lines = []
+            with open(bas, encoding='utf-8') as fh:
                 for ln in fh:
-                    if ln.strip():
-                        num, text = ln.strip().split(' ', 1)
-                        n = int(num)
-                        cut = text.endswith('[F0]')
-                        text = text.replace('[F0]', '').replace(
-                            '€', 'E').replace('Π', 'π')
-                        ours += [0xE0 | n // 100, n // 10 % 10 << 4 | n % 10]
-                        ours += B.tokenize(text) + ([] if cut else [0])
-            self.assertEqual(bytes(ours), bytes(body), txt)
-
+                    if ln[:1].isdigit():
+                        num, text = ln.rstrip('\n').split(' ', 1)
+                        lines.append((int(num), bytes(B.tokenize(text))))
+            self.assertEqual(lines, tape.lines_of(body), bas)
 
 class Tape(unittest.TestCase):
     def setUp(self):

@@ -1,0 +1,33 @@
+# SV - Seasonal Variation: "SV", from a Tandy tape (book "Business Statistics & Marketing")
+# steps 801
+# The tape's own bytes, listed by machine/tape.py: each line types back
+# to exactly what the tape holds (.tap: the stream with its checksums).
+# The tape has no 00H after the last line: the end mark follows it.
+10 " ":PRINT "  SEASONAL  VARIATION":PAUSE "(C)1980 TANDY CORP.":N=14
+20 INPUT "MONTH/QUARTER (M/Q) ?";B$
+25 IF B$="Q"THEN 50
+28 FOR J=1TO 24:PAUSE "MONTH ";USING "####";J
+30 H=J+14:INPUT "DATA ?";A(H):NEXT J
+40 N=24:M=12:GOTO 57
+50 FOR J=1TO 8:PAUSE "QUARTER";USING "####";J
+55 H=J+14:INPUT "DATA ?";A(H):NEXT J:N=8:M=4
+57 K=N-M+1
+58 FOR I=45TO 45+N:A(I)=0:NEXT I
+60 FOR J=1TO K:FOR I=JTO J+M-1:A(J+44)=A(J+44)+A(I+14):NEXT I:NEXT J
+80 I=2:K=K-1:FOR J=1TO K:A(J+44)=A(J+44)+A(J+45):NEXT J
+90 FOR J=1TO K:A(J+44)=A(J+44)/M/I:NEXT J
+100 L=16:IF N=24LET L=20
+110 C=0:FOR J=1TO N/2:IF A(44+J)=0THEN 400
+120 A(44+J)=A(L+J)/A(44+J):C=C+A(44+J):NEXT J
+123 C=(N/2)/C:FOR J=1TO N/2:A(44+J)=A(44+J)*C:NEXT J
+125 BEEP 3:PRINT "SEASONAL INDEXES FOLLOW"
+130 L=0:IF N=8THEN 200
+140 FOR J=51TO 56:GOSUB 300:NEXT J
+150 FOR J=45TO 50:GOSUB 300:NEXT J:GOTO 125
+200 FOR J=47TO 48:GOSUB 350:NEXT J
+210 FOR J=45TO 46:GOSUB 350:NEXT J:GOTO 125
+300 L=L+1:PRINT "MONTH #";USING "####";L
+310 PRINT USING "####.######";A(J):RETURN
+350 L=L+1:PRINT "QUARTER #";USING "####";L
+360 PRINT USING "####.######";A(J):RETURN
+400 PRINT "DIVISION BY ZERO !":GOTO 10
