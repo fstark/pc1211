@@ -20,7 +20,8 @@ a real PC-1211.
   basic, machine and math corpora. [run.py](basic/run.py) runs a .bas
   file through it. [core/](basic/core/) the language in 8085 assembly,
   described in [Core.md](basic/Core.md); [test_basic.py](basic/test_basic.py)
-  runs it against the reference.
+  runs it against the reference; [repl.py](basic/repl.py) lets you type at
+  it in a shell.
   [programs/](basic/programs/): 121 programs from the book 119 Practical
   Programs for the TRS-80 Pocket Computer and one by aldweb, with their
   published sizes and sessions; `check.py` runs them against the reference.
@@ -28,7 +29,8 @@ a real PC-1211.
   interpreter, as a model.
 * [machine/](machine/): everything around the language.
   [Oracle_Machine.md](machine/Oracle_Machine.md): power-on state, error
-  display, memory, LIST.
+  display, memory, LIST, speed. [Tape.md](machine/Tape.md) the cassette
+  format, [tape.py](machine/tape.py) WAV to program and back.
 * [docs/PC-1211_Manual_Reference.md](docs/PC-1211_Manual_Reference.md):
   extracted reference from the instruction manual.
 * [docs/PC-1211_Service_Manual_Notes.md](docs/PC-1211_Service_Manual_Notes.md):

@@ -123,9 +123,23 @@ kept hard: a file belongs to one of the three.
   side by side with basic/reference.py on the corpora, the 121 book
   programs and random lines, comparing displays and the RAM image:
   no difference.
-* Next: step 6. The machine's user interface (modes, keys, displays
-  outside BASIC) will first be worked out in a local emulator on the Mac,
-  before the Portal.
+* Next (agreed 2026-12-05), in this order:
+  1. Cassette tools in Python: WAV to bytes and back, programs loaded
+     into the reference and the 8085 build; tapes saved from the real
+     PC-1211 check the tokenizer byte for byte. Written 2026-12-05
+     (machine/tape.py, machine/Tape.md); waiting for recordings.
+  2. Step 6, the machine layer, in 8085 assembly above a small hardware
+     layer (a key, the 24 cells and annunciators, beep, a timer, tape
+     bytes, a printed line). The same binary runs on every host; each
+     host implements only the hardware layer. Tested from Python with
+     keystroke-to-display readings.
+  3. A PC-1211 front end in SDL3 / C++23 around machine/emu's 8085 core
+     (later the web through Emscripten): where the machine is polished.
+  4. A Portal emulator that boots the Portal's own ROM and floppies,
+     with the ROM read along the way: how to make a bootable floppy, and
+     the Portal-side questions (typing π, the mode and DEF keys).
+  The real PC-1211 is about 30 times slower than the 8085 version (UB07):
+  matching its speed would be a choice, not a constraint.
 
 ## What is kept from the C version
 

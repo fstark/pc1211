@@ -108,3 +108,9 @@ NEW
 LIST
 = 10:A=1<>2
 = 20:B=1<=2
+
+### UB07 Speed: an empty loop of 100 passes
+10 FOR I=1 TO 100:NEXT I
+RUN
+#24 seconds from ENTER until the prompt comes back (2026-12-05). The 8085
+#version at 2 MHz takes about 0.9 s (17868 T-states a pass, untuned).
