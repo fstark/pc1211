@@ -64,5 +64,7 @@ target_compile_options(pc1211 PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -W
 
 if(EMSCRIPTEN)
   set_target_properties(pc1211 PROPERTIES SUFFIX ".html")
-  target_link_options(pc1211 PRIVATE -sALLOW_MEMORY_GROWTH)
+  target_link_options(pc1211 PRIVATE -sALLOW_MEMORY_GROWTH
+    "SHELL:--shell-file ${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html")
+  set_property(TARGET pc1211 APPEND PROPERTY LINK_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html)
 endif()

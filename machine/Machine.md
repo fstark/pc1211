@@ -204,8 +204,14 @@ The keys can be clicked, or typed: characters as on the PC-1211 (a
 second function such as `"` or `:` sends SHFT and its key), Return
 ENTER, Esc CL, Tab MODE, the arrows, Backspace (◀ then DEL), Delete
 (DEL), Insert (INS), F1 BREAK, Alt + a reservable key SHFT and that key
-(DEF programs), `` ` `` Exp, `~` π, `\` √. The `web` preset builds for the
-browser with Emscripten (EMSDK set); not tried yet. PC1211_KEYS and
+The `web` preset builds it for the browser with Emscripten:
+
+    source ~/emsdk/emsdk_env.sh
+    cmake --preset web && cmake --build --preset web
+    cd build/web && python3 -m http.server 8211
+
+then http://localhost:8211/pc1211.html; with `?report` the page also sends
+its console and errors to that server, whose log shows them. PC1211_KEYS and
 PC1211_SHOT (a BMP of the screen after the keys) are for checking the
 drawing.
 

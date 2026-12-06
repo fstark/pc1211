@@ -184,8 +184,6 @@ struct App {
     float scale = 1, ox = 0, oy = 0;  // drawing units to pixels
 };
 
-App* g_app = nullptr;
-
 void beep(App& a) {
     if (!a.audio) return;
     constexpr int rate = 44100;
@@ -691,11 +689,12 @@ SDL_AppResult SDL_AppInit(void** state, int, char**) {
     SDL_SetAppMetadata("PC-1211", "1.0", "pc1211");
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) return SDL_APP_FAILURE;
     auto* a = new App;
-    g_app = a;
     *state = a;
-    if (!SDL_CreateWindowAndRenderer("PC-1211", 1200, 521,
-                                     SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY,
-                                     &a->window, &a->renderer))
+    SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+#ifdef __EMSCRIPTEN__
+    flags |= SDL_WINDOW_FILL_DOCUMENT;              // the whole page, scaled with it
+#endif
+    if (!SDL_CreateWindowAndRenderer("PC-1211", 1200, 521, flags, &a->window, &a->renderer))
         return SDL_APP_FAILURE;
     SDL_SetRenderVSync(a->renderer, 1);
     SDL_StartTextInput(a->window);
