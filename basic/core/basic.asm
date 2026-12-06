@@ -9,12 +9,17 @@
 ;            the stacks at 1504, the input buffer at 1536, A-V at 1616)
 ;   BAS_RAM  page-aligned, 1024 bytes of scratch for this file
 ; and, anywhere, the three hooks to the machine layer:
-;   DISP     show the 24 codes at HL; A = 0 a result, an error or MEM,
-;            1 PRINT, 2 PAUSE, 3 a LIST line, 4 BREAK AT
+;   DISP     show the 24 codes at HL; A = 0 a result or MEM, 1 PRINT,
+;            2 PAUSE, 3 a LIST line, 4 BREAK AT, 5 an error. Returns CY
+;            clear to go on. CY set: for PRINT and PAUSE, A = 0 breaks
+;            the run (CONT goes on after it), A = a reservable key's code
+;            jumps to the line with that label (DEF mode); for LIST, stop
+;            listing.
 ;   GETLN    a line typed at INPUT, into TEXT (codes, 0-terminated); DE =
-;            the prompt's characters or 0, C its length. Returns A = 0 a
-;            line, 1 ENTER alone, 2 stop the run (nothing more to type)
-;   BRKCHK   called before each statement of a run: CY set stops it
+;            the prompt's characters or 0, C its length, B = the code
+;            after the prompt (, or ;) or 0. Returns A = 0 a line, 1 ENTER
+;            alone, 2 break (CONT asks again)
+;   BRKCHK   called before each statement of a run: CY set breaks it
 ;
 ; Entry points (all registers changed):
 ;   BINIT    power on: everything cleared, DEG, no USING
@@ -23,7 +28,9 @@
 ;            or delete it. CY set with A = error code if refused.
 ;   BCMD     TEXT holds a line typed in RUN mode: run it, showing through
 ;            DISP. BSTAT afterwards: 0, 1 a statement not written yet
-;            (machine layer), 2 the run stopped by BRKCHK.
+;            (machine layer), 2 the run broken (BRKCHK, DISP, GETLN).
+;            ERRP: where the last error was met; LLINE: the line LIST
+;            showed last; CONTOK: whether CONT can go on.
 ;
 ; Text and displays use the PC-1211's character codes (reference.py
 ; CHARS): space 11H, digits 40H-49H, A-Z 51H-6AH; the exponent marker is
@@ -167,6 +174,13 @@ STARTED equ     BAS_RAM + 0F1h
 DDP     equ     BAS_RAM + 0F2h          ; word
 HPT     equ     BAS_RAM + 0F4h
 HEX     equ     BAS_RAM + 0F5h
+ERRP    equ     BAS_RAM + 0F6h          ; word: where the last error was met
+LLINE   equ     BAS_RAM + 0F8h          ; word: the line LIST last showed
+CONTP   equ     BAS_RAM + 0FAh          ; word: where CONT goes on
+CONTOK  equ     BAS_RAM + 0FCh          ; CONT possible
+PSEP    equ     BAS_RAM + 0FDh          ; INPUT prompt: , ; or 0
+LBLV    equ     BAS_RAM + 58h           ; a reservable key's label as a
+LBLCH   equ     BAS_RAM + 0FEh          ; string value, and its character
 ITEMS   equ     BAS_RAM + 100h          ; PRINT items, 40 values
 NTXT    equ     BAS_RAM + 240h          ; a number as text, 100
 NUMTXT  equ     BAS_RAM + 2A8h          ; a literal for FVAL, 88
@@ -189,6 +203,8 @@ K_AN    equ     3                       ; A(
 K_AS    equ     4                       ; A$(
 K_IMP   equ     5                       ; implicit multiplication
 K_NI    equ     0FFh                    ; error code: not written yet
+K_BRK   equ     0FEh                    ; not an error: the run is broken
+T_CONT  equ     0B4h
 
 ; ================================================================ entries
 
@@ -204,9 +220,12 @@ BINIT:
         sta     NGOS
         sta     NFOR
         sta     BSTAT
+        sta     CONTOK
         ret
 
 BNEW:
+        xra     a
+        sta     CONTOK
         lxi     h,0
         shld    PLEN
         lxi     h,PROG
@@ -261,7 +280,11 @@ err2:   mvi     a,2
 err3:   mvi     a,3
         jmp     THROW
 err4:   mvi     a,4
-THROW:  lhld    ERRSP
+THROW:  push    psw
+        lhld    EP                      ; where the error was met (the
+        shld    ERRP                    ; evaluator's pointer)
+        pop     psw
+        lhld    ERRSP
         sphl
         pop     h
         shld    ERRSP
@@ -1857,7 +1880,7 @@ se2:    mvi     m,C_DOT
         inx     h
         dcr     b
         jnz     se2
-        xra     a
+        mvi     a,5
         jmp     show
 
 ; The text of the value at HL: DE = characters, C = length. A = 1: a
@@ -1943,9 +1966,13 @@ showr:  mov     a,c                     ; right-justified
 ; with its line).
 run_from:
         shld    RP
+        xra     a
+        sta     CONTOK
         lxi     h,run_body
         call    CATCH
         rnc
+        cpi     K_BRK
+        jz      rb_brk2
         cpi     K_NI
         jz      notimpl
         push    psw
@@ -1977,9 +2004,21 @@ run_body:
 rb_col: inx     h
 rb_go:  shld    RP
         jmp     run_body
-rb_brk: mvi     a,2
+rb_brk: lhld    RP                      ; BREAK: CONT runs this statement
+        shld    CONTP
+        mvi     a,1
+        sta     CONTOK
+rb_brk2:
+        mvi     a,2
         sta     BSTAT
         ret
+
+; Break the run; CONT goes on at HL.
+brk_at: shld    CONTP
+        mvi     a,1
+        sta     CONTOK
+        mvi     a,K_BRK
+        jmp     THROW
 
 ; One statement at HL. Returns HL = where to go on (the `:` or EOL after
 ; it, or the body of a line jumped to), 0 to stop.
@@ -2047,7 +2086,10 @@ st1:    mov     a,m
 st_stop:
         lxi     h,0
         ret
-st_brk: dcx     h                       ; STOP: BREAK AT n (manual p.70)
+st_brk: shld    CONTP                   ; STOP: BREAK AT n (manual p.70);
+        mvi     a,1                     ; CONT goes on after it
+        sta     CONTOK
+        dcx     h
         call    line_of
         push    h
         call    dclear
@@ -2058,7 +2100,8 @@ st_brk: dcx     h                       ; STOP: BREAK AT n (manual p.70)
         call    dputn
         mvi     a,4
         call    show
-        jmp     st_stop
+        lxi     h,0
+        ret
 st_mode:
         mov     a,b
         sta     MODE
@@ -2539,6 +2582,8 @@ it3:    xra     a
 st_input:
         lxi     d,0
         mvi     c,0
+        xra     a
+        sta     PSEP
         mov     a,m
         cpi     C_QT
         jnz     in1
@@ -2548,7 +2593,8 @@ st_input:
         jz      in0
         cpi     C_SEMI
         jnz     in1
-in0:    inx     h
+in0:    sta     PSEP
+        inx     h
 in1:    xchg
         shld    PROMPT
         mov     a,c
@@ -2560,9 +2606,14 @@ in_get: lhld    PROMPT
         xchg
         lda     SLEN
         mov     c,a
+        lda     PSEP
+        mov     b,a
         call    GETLN
         cpi     2
-        jz      st_stop
+        jnz     in_g2
+        lhld    HERE                    ; break: CONT asks again
+        jmp     brk_at
+in_g2:
         cpi     1
         jz      in_skip
         lda     TS
@@ -2708,7 +2759,7 @@ pr_blank:
         lda     PKIND
         call    show
         pop     h
-        ret
+        jmp     pr_hook
 pr1:    xra     a
         sta     NITEM
         sta     SEPN
@@ -2800,7 +2851,23 @@ pr_show:
         lda     PKIND
         call    show
         pop     h
-        ret
+pr_hook:
+        rnc                             ; on: HL after the statement
+        ora     a
+        jz      brk_at                  ; break: CONT goes on after it
+        sta     LBLCH                   ; a reservable key: its label
+        push    h
+        lxi     h,LBLV
+        mvi     m,STR_LIT
+        inx     h
+        mvi     m,LBLCH & 0FFh
+        inx     h
+        mvi     m,LBLCH >> 8
+        inx     h
+        mvi     m,1
+        pop     h
+        lxi     h,LBLV
+        jmp     find
 
 ; One item of PRINT x, y at DP, in 12 columns (reference.half): a
 ; string left-justified, cut; a number right-justified, losing a digit
@@ -2934,6 +3001,8 @@ command:
         jz      cm_list
         cpi     T_RUN
         jz      cm_run
+        cpi     T_CONT
+        jz      cm_cont
         cpi     T_DEGREE
         mvi     b,0
         jz      st_mode
@@ -3026,6 +3095,9 @@ cl1:    call    cmp_pend
 cl2:    pop     h
         push    h
         call    list_line
+        jnc     cl3
+        pop     h                       ; the hook stops the listing
+        ret
 cl3:    pop     h
         call    nextl
         jmp     cl1
@@ -3033,6 +3105,7 @@ cl3:    pop     h
 ; LIST form of the line at HL: `10:` then the body, each keyword
 ; followed by one space (UB04).
 list_line:
+        shld    LLINE
         push    h
         call    dclear
         pop     h
@@ -3092,6 +3165,15 @@ kn1:    mov     b,m
         jmp     kn1
 kn2:    xchg
         ret
+
+; CONT: on from a break (STOP, BREAK, a PRINT or INPUT broken), the
+; stacks as they were. Nothing to continue: nothing done. (manual p.72)
+cm_cont:
+        lda     CONTOK
+        ora     a
+        rz
+        lhld    CONTP
+        jmp     run_from
 
 ; RUN [n]: keeps the variables and USING (BC33), empties the stacks.
 cm_run: xra     a

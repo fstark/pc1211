@@ -862,6 +862,8 @@ class Basic:
             elif b in (TOK['DEGREE'], TOK['RADIAN'], TOK['GRAD']):
                 self.mode = {TOK['DEGREE']: 'DEG', TOK['RADIAN']: 'RAD',
                              TOK['GRAD']: 'GRAD'}[b]
+            elif b == TOK['CONT']:
+                pass        # goes on after a break; the replay never breaks
             else:
                 if self.is_assignment(INBUF):
                     v, p = self.assign(INBUF)

@@ -130,3 +130,16 @@ RUN
 #of 78, which no typing or editing gives on this machine. Unexplained: a
 #TRS-80 PC-1 ROM that differs, or a master not typed on a pocket. CLOAD of
 #that tape, then LIST and an edit of line 5, would tell more.
+
+---
+
+## UC. Keys and the line editor
+
+### UC01 Keys, the 24th and 79th key, a recalled line, BREAK (2026-12-06)
+#SHFT over Q W E R T Y U I O P gives ! " # $ % ¥ ? : , ; and the top row
+#is ↓ ↑ √ ( ) SHFT with π ^ < > over ↑ √ ( ).
+#RUN mode: typing stops at the 79th key as in PRO (the cursor stays on it).
+#Typing the 24th character scrolls the display left.
+#A program line shows as 20:C=... ; recalled to edit, as 20 C=... (the
+#colon is never typed).
+#ON during a run shows BREAK AT 20, also during an INPUT or a PRINT.

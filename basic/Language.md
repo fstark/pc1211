@@ -182,8 +182,11 @@ cassette and printer ones, which belong to the machine layer.
   line shows with no line number and does not end the run: after CL
   the value is typed again. ENTER alone ends the line with no
   display. **manual** pp.54-56, **oracle** BC10
-* STOP shows `BREAK AT n` and ends the run (CONT is the machine's). END
-  ends it. BEEP evaluates its count; the sound is the machine's.
+* STOP shows `BREAK AT n` and breaks the run; CONT goes on after it. A
+  run is also broken by the machine (BREAK key, a PRINT or INPUT broken,
+  machine/Machine.md); CONT with nothing broken does nothing. END ends
+  the run. BEEP evaluates its count; the sound is the machine's.
+  **manual** pp.69, 72
 * The GOSUB stack holds 4 return addresses of 2 bytes, the FOR stack 4
   entries of 6 bytes (where to loop back, the cell, the limit and the step
   as two 12-bit numbers): the 32 bytes of the service manual's map.

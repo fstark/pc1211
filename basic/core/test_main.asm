@@ -10,6 +10,7 @@ IMG             equ     0C000h          ; the PC-1211 RAM image, 1792 bytes
         include "basic.asm"
 
 DISP:   out     0F0h                    ; HL = 24 codes, A = kind
+        ora     a                       ; go on
         ret
 GETLN:  in      0F1h                    ; TEXT filled; A = 0, 1 or 2
         ret

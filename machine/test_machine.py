@@ -1,0 +1,325 @@
+#!/usr/bin/env python3
+"""The machine layer (machine/core/machine.asm) driven by key presses.
+
+    python3 machine/test_machine.py          the tests
+    python3 machine/test_machine.py -v       with names
+
+Machine plays keys into the 8085 build and reads the display back when
+the machine waits for the next key: 24 cells as text, the cursor (column,
+kind) and the annunciators. Most tests are examples of the instruction
+manual, its key operations and displays (machine/Machine.md).
+"""
+import os
+import re
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.join(HERE, '..')
+sys.path.insert(0, os.path.join(HERE, 'emu'))
+sys.path.insert(0, os.path.join(ROOT, 'basic'))
+
+from asm import assemble                    # noqa: E402
+from cpu import CPU, STOP_PC                # noqa: E402
+import test_basic                           # noqa: E402
+
+B = test_basic.B
+SHOWN = dict(test_basic.SHOWN)
+SHOWN.update({0x4D: '▯'})                   # the insertion frame
+
+KEYS = {'ENTER': 0xF0, 'CL': 0xF1, 'MODE': 0xF2, 'SHIFT': 0xF3, 'UP': 0xF4,
+        'DOWN': 0xF5, 'LEFT': 0xF6, 'RIGHT': 0xF7, 'ON': 0xF8, 'OFF': 0xF9,
+        'SPC': 0x11, 'EXP': 0x4B}
+SHIFTED = {'!': 'Q', '"': 'W', '#': 'E', '$': 'R', '%': 'T', '¥': 'Y',
+           '?': 'U', ':': 'I', ',': 'O', ';': 'P', 'π': 'UP', '^': '√',
+           '<': '(', '>': ')'}
+ANNUNCIATORS = ['SHFT', 'DEG', 'RAD', 'GRAD', 'DEF', 'RUN', 'PRO', 'RESERVE']
+CURSORS = {0: '_', 1: 'block', 2: 'frame'}
+
+
+def key_codes(script):
+    """Keys for a script: characters as typed (a shifted one gets SHFT
+    first), a newline for ENTER, a space for SPC, {NAME} for the others
+    ({INS} and {DEL} are SHFT ▶ and SHFT ◀), ᴇ for EXP."""
+    out = []
+    for m in re.finditer(r'\{(\w+)\}|(.)', script, re.S):
+        name, ch = m.groups()
+        if name == 'INS':
+            out += [KEYS['SHIFT'], KEYS['RIGHT']]
+        elif name == 'DEL':
+            out += [KEYS['SHIFT'], KEYS['LEFT']]
+        elif name:
+            out.append(KEYS[name])
+        elif ch == '\n':
+            out.append(KEYS['ENTER'])
+        elif ch == ' ':
+            out.append(KEYS['SPC'])
+        elif ch == 'ᴇ':
+            out.append(KEYS['EXP'])
+        elif ch in SHIFTED:
+            base = SHIFTED[ch]
+            out += [KEYS['SHIFT'], KEYS[base] if base in KEYS else B.CODE[base]]
+        else:
+            out.append(B.CODE[ch.upper()])
+    return out
+
+
+class Machine:
+    """The 8085 build, keys in, display out."""
+    _image = None
+
+    def __init__(self):
+        if Machine._image is None:
+            Machine._image = assemble(
+                os.path.join(HERE, 'core', 'test_main.asm'),
+                [os.path.join(ROOT, 'math', 'core'),
+                 os.path.join(ROOT, 'basic', 'core')])
+        self.sym = Machine._image.sym
+        self.cpu = CPU(in_port=self._in, out_port=self._out)
+        Machine._image.load_into(self.cpu)
+        self.queue = []
+        self.idle = False
+        self.beeps = 0
+        self.frames = []
+        self.cells, self.cursor, self.annun = ' ' * 24, None, set()
+        self.idle_ret = self.sym['GKLOOP'] + 3     # after its CALL HKEY
+        self.cpu.sp = 0xF000
+        self.cpu.pc = self.sym['ENTRY']
+        self._run()
+
+    # -- the hardware layer
+    def _in(self, port):
+        if port == 0xE0:                            # HKEY
+            if self.queue:
+                return self.queue.pop(0)
+            if self.cpu.read16(self.cpu.sp) == self.idle_ret:
+                self.idle = True
+            return 0
+        if port in (0xE3, 0xE4):                    # HTIME, from cycles
+            ms = self.cpu.cycles // 2000
+            return (ms >> 8 if port == 0xE4 else ms) & 0xFF
+        return 0xFF
+
+    def _out(self, port, a):
+        c = self.cpu
+        if port == 0xE2:                            # HSHOW
+            raw = c.read(c.hl, 24)
+            self.cells = ''.join(SHOWN.get(b, '?') for b in raw)
+            self.cursor = None if c.e == 0xFF else (c.e, CURSORS[c.c])
+            self.annun = {n for i, n in enumerate(ANNUNCIATORS)
+                          if c.d >> i & 1}
+            self.frames.append((self.cells, self.cursor, set(self.annun)))
+        elif port == 0xE5:
+            self.beeps += 1
+
+    def _run(self, budget=5 * 10**9):
+        self.idle = False
+        spent = 0
+        while not self.idle:
+            why = self.cpu.run(200000, -1)
+            spent += 200000
+            if spent > budget:
+                raise RuntimeError('the machine does not settle')
+
+    # -- for the tests
+    def press(self, script):
+        """Type the keys, run until the machine waits; the display."""
+        self.frames = []
+        self.queue += key_codes(script)
+        self._run()
+        return self.cells
+
+    @property
+    def text(self):
+        return self.cells.rstrip()
+
+
+class Manual(unittest.TestCase):
+    """Examples of the instruction manual."""
+
+    def setUp(self):
+        self.m = Machine()
+
+    def assertShows(self, cells, want, cursor='same'):
+        self.assertEqual(cells.rstrip() if not want.startswith(' ')
+                         else cells, want if want.startswith(' ')
+                         else want.rstrip())
+        if cursor != 'same':
+            self.assertEqual(self.m.cursor, cursor)
+
+    def test_power_on(self):
+        """Prompt, DEG, RUN (p.10, p.95)."""
+        self.assertEqual(self.m.text, '>')
+        self.assertEqual(self.m.annun, {'DEG', 'RUN'})
+
+    def test_arithmetic(self):
+        """p.15: typed, the cursor at the end; ENTER, the result."""
+        m = self.m
+        self.assertShows(m.press('7-9+14'), '7-9+14', (6, '_'))
+        self.assertEqual(m.press('\n'), ' ' * 21 + '12.')
+        self.assertEqual(m.press('{CL}-4.2+5-12.3\n').strip(), '-11.5')
+
+    def test_result_carried(self):
+        """p.16: after a result, - carries it into the next line."""
+        m = self.m
+        m.press('3+4\n')
+        self.assertShows(m.press('-'), '7.-', (3, '_'))
+        self.assertShows(m.press('5+6'), '7.-5+6')
+        self.assertEqual(m.press('\n').strip(), '8.')
+
+    def test_playback(self):
+        """p.23: ◀ after ENTER recalls the line, the cursor on its head."""
+        m = self.m
+        m.press('A=19+54\n')
+        self.assertShows(m.press('{LEFT}'), 'A=19+54', (0, 'block'))
+
+    def test_playback_error(self):
+        """p.75: 5+*3 is error 1; ◀ recalls it, the cursor on the *."""
+        m = self.m
+        self.assertEqual(m.press('5+*3\n'), '       1................')
+        self.assertShows(m.press('{LEFT}'), '5+*3', (2, 'block'))
+
+    def test_editing(self):
+        """p.24: + typed for *, corrected; SIN inserted; 1 deleted."""
+        m = self.m
+        m.press('A=5+6+')
+        self.assertShows(m.press('{LEFT}'), 'A=5+6+', (5, 'block'))
+        self.assertShows(m.press('*'), 'A=5+6*', (6, '_'))
+        m.press('{CL}A=5+6*(21/30)')
+        self.assertShows(m.press('{LEFT}{LEFT}{LEFT}'), 'A=5+6*(21/30)',
+                         (10, 'block'))
+        self.assertShows(m.press('{INS}'), 'A=5+6*(21/▯30)', (10, 'frame'))
+        self.assertShows(m.press('{INS}{INS}'), 'A=5+6*(21/▯▯▯30)')
+        self.assertShows(m.press('SIN'), 'A=5+6*(21/SIN30)')
+        self.assertEqual(m.press('\n').strip(), '257.')
+        m.press('{CL}A=5+6*(211/SIN30)')
+        m.press('{LEFT}' * 8)
+        self.assertShows(m.press('{DEL}'), 'A=5+6*(21/SIN30)')
+        self.assertEqual(m.press('\n').strip(), '257.')
+
+    def test_modes(self):
+        """MODE steps DEF RUN PRO RESERVE (p.13)."""
+        m = self.m
+        seen = []
+        for _ in range(4):
+            m.press('{MODE}')
+            seen.append(m.annun - {'DEG'})
+        self.assertEqual(seen, [{'PRO'}, {'RESERVE'}, {'DEF'}, {'RUN'}])
+
+    def test_shift(self):
+        """SHFT lights its annunciator; again, it goes (p.12)."""
+        m = self.m
+        m.press('{SHIFT}')
+        self.assertIn('SHFT', m.annun)
+        m.press('{SHIFT}')
+        self.assertNotIn('SHFT', m.annun)
+
+    def test_program_1(self):
+        """pp.29-36: PROGRAM 1 written in PRO, run in RUN."""
+        m = self.m
+        m.press('{MODE}NEW\n')
+        self.assertEqual(m.text, '>')
+        self.assertEqual(m.press('10INPUT A,B\n').rstrip(), '10:INPUT A,B')
+        self.assertEqual(m.press('20C=√(A*A+B*B)\n').rstrip(),
+                         '20:C=√(A*A+B*B)')
+        m.press('30PRINT C\n40END\n')
+        self.assertEqual(m.press('{UP}').rstrip(), '30:PRINT C')
+        self.assertEqual(m.press('{UP}{UP}').rstrip(), '10:INPUT A,B')
+        self.assertEqual(m.press('{DOWN}').rstrip(), '20:C=√(A*A+B*B)')
+        m.press('{MODE}{MODE}{MODE}')                       # to RUN
+        self.assertEqual(m.press('RUN\n').rstrip(), '?')
+        self.assertShows(m.press('12.3'), '12.3')
+        self.assertEqual(m.press('\n').rstrip(), '?')
+        self.assertEqual(m.press('15.7\n').strip(), '19.94442278')
+        self.assertEqual(m.press('\n').rstrip(), '>')
+
+    def test_correction(self):
+        """p.33: a line recalled, corrected, written again."""
+        m = self.m
+        m.press('{MODE}NEW\n20C=√(A*A+B+B)\n')
+        m.press('{UP}')
+        self.assertShows(m.press('{RIGHT}'), '20 C=√(A*A+B+B)', (3, 'block'))
+        m.press('{RIGHT}' * 9)                              # on the +
+        self.assertShows(m.press('*'), '20 C=√(A*A+B*B)')
+        self.assertEqual(m.press('\n').rstrip(), '20:C=√(A*A+B*B)')
+
+    def test_delete_line(self):
+        """p.34: a number alone deletes its line."""
+        m = self.m
+        m.press('{MODE}NEW\n10A=1\n15B=2\n20C=3\n')
+        self.assertEqual(m.press('15\n').rstrip(), '>')
+        m.press('{CL}')
+        self.assertEqual(m.press('{DOWN}').rstrip(), '10:A=1')
+        self.assertEqual(m.press('{DOWN}').rstrip(), '20:C=3')
+
+    def test_input_forms(self):
+        """pp.53-54: ?, a message that goes, a message the text follows."""
+        m = self.m
+        m.press('{MODE}NEW\n10INPUT A,B\n20INPUT "C=",C,"DATA D=";D\n'
+                '{MODE}{MODE}{MODE}')
+        self.assertEqual(m.press('RUN\n').rstrip(), '?')
+        self.assertShows(m.press('3'), '3', (1, '_'))
+        self.assertEqual(m.press('\n4\n').rstrip(), 'C=')
+        self.assertShows(m.press('5'), '5')
+        self.assertEqual(m.press('\n').rstrip(), 'DATA D=')
+        self.assertShows(m.press('5*6'), 'DATA D=5*6', (10, '_'))
+        self.assertEqual(m.press('\n').rstrip(), '>')
+        self.assertEqual(m.press('D\n').strip(), '30.')
+
+    def test_print_wait(self):
+        """p.56: PRINT shows and waits for ENTER."""
+        m = self.m
+        m.press('{MODE}NEW\n10PRINT 5*6\n20PRINT "PROGRAM A"\n'
+                '{MODE}{MODE}{MODE}')
+        self.assertEqual(m.press('RUN\n').strip(), '30.')
+        self.assertEqual(m.press('\n').rstrip(), 'PROGRAM A')
+        self.assertEqual(m.press('\n').rstrip(), '>')
+
+    def test_def_keys(self):
+        """pp.38-40: labelled programs run from SHFT + key in DEF mode."""
+        m = self.m
+        m.press('{MODE}NEW\n10"A":INPUT A,B\n20C=√(A*A+B*B)\n30PRINT C\n'
+                '40END\n50"S":INPUT D\n60E=4/3*π*D^3\n70PRINT E\n80END\n'
+                '{MODE}{MODE}')                              # to DEF
+        self.assertEqual(m.annun - {'DEG'}, {'DEF'})
+        self.assertEqual(m.press('{SHIFT}A').rstrip(), '?')
+        m.press('4\n')
+        self.assertEqual(m.press('3\n').strip(), '5.')
+        m.press('\n')
+        m.press('{SHIFT}S')
+        self.assertEqual(m.press('2\n').strip(), '33.51032164')
+
+    def test_break_cont(self):
+        """ON breaks a run, CONT goes on (pp.72, 91)."""
+        m = self.m
+        m.press('{MODE}NEW\n10A=0\n20A=A+1:GOTO 20\n{MODE}{MODE}{MODE}')
+        m.queue += key_codes('RUN\n')
+        for _ in range(50):
+            m.cpu.run(200000, -1)
+        m.press('{ON}')
+        self.assertTrue(m.text.startswith('BREAK AT '), m.text)
+        a1 = float(m.press('A\n'))
+        m.queue += key_codes('CONT\n')
+        for _ in range(50):
+            m.cpu.run(200000, -1)
+        m.press('{ON}')
+        self.assertGreater(float(m.press('A\n')), a1)
+
+    def test_long_line(self):
+        """A line past 24 columns shifts left so the cursor shows (p.10;
+        at exactly 24, Machine.md section 9); the 79th key shows under the
+        cursor and is not kept (p.25, UB08)."""
+        m = self.m
+        m.press('1+' * 11 + '1')
+        self.assertShows(m.cells, '1+' * 11 + '1', (23, '_'))
+        m.press('+')
+        self.assertShows(m.cells, '+1' * 11 + '+', (23, '_'))
+        m.press('3')
+        self.assertShows(m.cells, '1+' * 11 + '3', (23, '_'))
+        m.press('{CL}' + '1' * 78)
+        self.assertShows(m.press('2'), '1' * 23 + '2', (23, 'block'))
+        self.assertEqual(m.press('\n').strip(), '1.111111111E 77')
+
+
+if __name__ == '__main__':
+    unittest.main()
