@@ -188,6 +188,12 @@ void insert_pc1211(App& a, int drive) {
     a.names[size_t(drive)] = "PC-1211 (built in)";
 }
 
+void eject(App& a, int drive) {
+    a.m->fdc.drives[size_t(drive)] = {};
+    a.m->fdc.present[size_t(drive)] = false;
+    a.names[size_t(drive)].clear();
+}
+
 void type(App& a, const char* s) {
     for (; *s; ++s) a.m->key(uint8_t(*s));
 }
@@ -218,12 +224,16 @@ void draw(App& a, float w, float h) {
                      ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBackground);
     if (ImGui::Button("Reset")) a.m->reset();
     ImGui::SameLine();
-    if (ImGui::Button("Boot")) type(a, "\r");
-    ImGui::SameLine();
     if (ImGui::Button("Clear paper")) a.paper.clear();
     for (int d = 0; d < 4; ++d) {
         ImGui::SameLine();
         ImGui::TextDisabled("  %d: %s", d, a.names[size_t(d)].empty() ? "-" : a.names[size_t(d)].c_str());
+        if (a.m->fdc.present[size_t(d)]) {
+            ImGui::SameLine();
+            ImGui::PushID(d);
+            if (ImGui::SmallButton("Eject")) eject(a, d);
+            ImGui::PopID();
+        }
     }
     ImGui::TextDisabled("Return boots at PORTAL..  PC-1211: Tab MODE, Esc CL, arrows, "
                         "Ctrl+C BREAK, & SHFT, ` EXP, [ pi, ] sqrt.  Drop a disk image: drive 0.");
