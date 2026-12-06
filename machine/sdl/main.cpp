@@ -467,15 +467,15 @@ void draw_display(const Draw& g, App& a) {
     const float x0 = gx + margin, y0 = gy + 54;
     uint64_t now = SDL_GetTicks();
     bool blink = (now / 420) % 2 == 0;
-    if (a.power) {
-        for (int i = 0; i < 8; ++i)
-            if (a.annun >> i & 1) {                     // bold, a cell and more
-                Draw::Ink in = g.ink(a.bold, kAnnun[i], 26);
-                g.legend(x0 + kAnnunCol[i] * cell + (in.x1 - in.x0) / 2, gy + 29, kAnnun[i], 19,
-                         rgb(30, 32, 12, 230));
-            }
-        g.rect(gx + gw - 46, gy + 24, 10, 10, rgb(64, 66, 34, 200), 5);   // battery
+    // every element of the LCD shows faintly when unlit: the annunciators
+    // and the battery dot as the character dots do
+    const ImU32 lit = rgb(30, 32, 12, 230), unlit = rgb(0, 0, 0, 16);
+    for (int i = 0; i < 8; ++i) {
+        Draw::Ink in = g.ink(a.bold, kAnnun[i], 26);
+        g.legend(x0 + kAnnunCol[i] * cell + (in.x1 - in.x0) / 2, gy + 29, kAnnun[i], 19,
+                 a.power && (a.annun >> i & 1) ? lit : unlit);
     }
+    g.rect(gx + gw - 46, gy + 24, 10, 10, a.power ? rgb(64, 66, 34, 200) : unlit, 5);   // battery
     for (int c = 0; c < 24; ++c) {
         uint8_t code = a.power ? a.cells[size_t(c)] : 0x11;
         if (a.power && c == a.cur_col && blink)
