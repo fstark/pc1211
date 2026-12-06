@@ -62,3 +62,48 @@ free space and from the ends of their files, mostly R2E's sources.
 | [0023](0023.md) | SYSTDV | Prologue 1.9 G (telecom), IMP | 1.9 tools, a printer test | 0011 |
 | [0024](0024.md) | PORTAL | the memory test | MPORT and its source | |
 | [0025](0025.md) | TESTFLOP | Prologue 1.5 D | floppy tests, MODENS | |
+
+## Real disks
+
+A [Greaseweazle](https://github.com/keirf/greaseweazle) (V4.1) reads
+and writes real disks, on a 40-track 5.25" drive. `gw`, its tool, is in
+a venv at the repo root (`venv/`, not kept):
+
+    python3 -m venv venv
+    venv/bin/pip install git+https://github.com/keirf/greaseweazle@latest
+    venv/bin/gw info                  the board, its firmware
+
+To write the PC-1211 disk (mkdisk.py run afresh), or any 35 or 40 track
+image, then read it back and compare:
+
+    machine/portal/disks/write.sh [IMAGE]
+
+[portal.cfg](portal.cfg) is the format for gw (`--diskdefs portal.cfg
+--format ss40` or `ss35`): side 0 only, 250 kbps MFM, 16 sectors of 256
+bytes numbered 1 to 16 in order, as read from 0022. Side 1 is not
+touched; old disks often have PC data there.
+
+To read a disk, keep the flux first and decode it after (hxcfe, or `gw
+convert --diskdefs machine/portal/disks/portal.cfg --format ss35`):
+
+    venv/bin/gw read --drive 0 --tracks c=0-39 --revs 3 disk.scp
+
+What the setup needs, and what went wrong with it:
+
+- `--drive 0` on every command: the drive answers as Shugart unit 0.
+  gw's default, A, gives `No Index`; so does an empty drive.
+- `--tracks c=0-39`: past 39 the drive's head is at its stop and gw
+  reads junk.
+- `venv/bin/gw delays --step 30000`: 30 ms a step, for the drive's slow
+  stepper (gw's default is 10 ms). The board keeps it until it is
+  unplugged; `gw delays` shows it. write.sh sets it.
+- A dirty head reads as an empty side: random flux, no sectors. To
+  check, read side 0 of a disk known good (0022 reads in full) with
+  `--tracks c=0-4:h=0`. To clean: a cleaning disk and `venv/bin/gw
+  clean --drive 0 --cyls 40`.
+- Hard-sectored disks (10 holes plus the index: a plain read shows
+  revolutions of 20 ms instead of 200, `--hard-sectors` reads them)
+  are not for the Portal: the drive gives 11 index pulses a turn, where
+  the Portal's disks have one.
+- gw's own decoders (`ibm.360`, `ibm.scan`) gave up on a copy-protected
+  PC disk (French Word); hxcfe read it.

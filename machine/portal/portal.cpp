@@ -435,6 +435,8 @@ void Machine::reset() {
     keys_.clear();
     key_ready_ = false;
     printer_out_ = 0;
+    printer_took_ = false;
+    held = false;
     printed.clear();
     serial.clear();
     last_mask_ = cpu.mask;
@@ -505,13 +507,19 @@ std::string Machine::take_log() {
 uint8_t Machine::in_port(void* ctx, uint8_t port) {
     auto& m = *static_cast<Machine*>(ctx);
     switch (port) {
-    case 0x10:                              // bit 0 a key is there; 6, 7 the printer ready
+    case 0x10: {                            // the status: 42H at rest (probe.asm)
         if (!m.key_ready_ && !m.keys_.empty()) {
             m.key_ = m.keys_.front();
             m.keys_.pop_front();
             m.key_ready_ = true;
         }
-        return uint8_t(0xC0 | (m.key_ready_ ? 1 : 0));
+        // bit 0 a key is there; 1 no key down; 6 the printer ready; 7
+        // the printer took the character strobed, until read once (a guess)
+        uint8_t v = uint8_t(0x40 | (m.printer_took_ ? 0x80 : 0) | (m.held ? 0 : 0x02) |
+                            (m.key_ready_ ? 1 : 0));
+        m.printer_took_ = false;
+        return v;
+    }
     case 0x11:                              // its code; reading takes it
         m.key_ready_ = false;
         return m.key_;
@@ -535,7 +543,10 @@ void Machine::out_port(void* ctx, uint8_t port, uint8_t v) {
     }
     switch (port) {
     case 0x10:                              // the printer: a character, bit 7 its strobe
-        if ((m.printer_out_ & 0x80) && !(v & 0x80)) m.printed += char(v & 0x7F);
+        if ((m.printer_out_ & 0x80) && !(v & 0x80)) {
+            m.printed += char(v & 0x7F);
+            m.printer_took_ = true;
+        }
         m.printer_out_ = v;
         return;
     case 0x00:                              // the serial line's data (IMP.O, TELECOM.O): seen

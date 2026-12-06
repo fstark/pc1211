@@ -14,6 +14,9 @@ known; picked so that the software works, to check on the real machine).
     python3 machine/portal/test_portal.py           the tests
     machine/portal/disks/convert.sh                 the disk images, by hxcfe
     python3 machine/portal/mkdisk.py machine/portal/disks/pc1211.img
+    machine/portal/disks/write.sh                   a real disk, by Greaseweazle (disks/README.md)
+    python3 machine/portal/mkdisk.py OUT.img machine/portal/probe.asm
+                                                    a probe of the real machine (below)
 
 ## 1. Files
 
@@ -38,7 +41,7 @@ through an acknowledge callback (the 8259 answers with a CALL), RST 5.5,
 |---|---|
 | CPU | 8085 at 3 MHz: **guess** (the NEC D8085AC is a 3 MHz part; the ROM's notes say 5) |
 | Memory | 64 KB of RAM; the 2 KB ROM over 0000H-07FFH while SOD is low **known** (the ROM sets SOD before running from F800H). Writes there while the ROM is in are lost: **guess** |
-| 10H in | bit 0 a key is ready **known**; bits 6, 7 the printer ready: always 1 **seen** |
+| 10H in | 42H at rest **seen** (probe.asm, on the real machine). Bit 0 a key is ready **known**; bit 1 clear while a key is down **seen**; bit 6 the printer ready, bit 7 the printer took the character strobed: Prologue (0010) waits for 6 before a character, for 7 after its strobe **seen**; the emulator sets 7 at the strobe until it is read once **guess** |
 | 10H out | the printer: a character, bit 7 its strobe; it is taken on the strobe's fall **seen** (disk 0010's printer routine) |
 | 11H in | the key (7 bits), which reading takes **known** |
 | 11H out | logged: 00 at reset, 30 before booting, 08 and 38 under Prologue. TRANSP-S (disk 0010) calls 11H the serial line's port and sets its low nibble to 0DH for 300 baud; LOEXT-O ORs 0DH into it **seen** |
@@ -49,7 +52,7 @@ through an acknowledge callback (the 8259 answers with a CALL), RST 5.5,
 | 60H, 61H | the 8259, single, 8085 mode **known**; IR6 the floppy **known** |
 | 70H-73H | the 8253 **seen** (Prologue loads counters 0 and 1 with 100, mode 2) |
 | IR7 | counter 1's output, counter 1 counting counter 0's, counter 0 a 1 MHz clock: 100 interrupts a second **guess**, which makes Prologue's delays run |
-| 80H-9FH | the 32 DL1416T cells, 9FH the leftmost **known** |
+| 80H-9FH | the 32 DL1416T cells, 9FH the leftmost **known**. Only codes 20H-5FH show a character; the others a blank **known** (the datasheet; seen with probe.asm). The chip's own cursor (all segments lit) cannot be loaded: its CU input is not on A5, A6 or D7 **seen**, probably tied high (Prologue draws `_`) |
 | others | logged (IN reads FFH) |
 
 Floppy commands: Specify, Sense Drive Status, Recalibrate, Seek, Sense
@@ -105,19 +108,47 @@ pc1211.asm is machine/core/test_main.asm's layout (code at 1000H, the
 image at C000H, the stack below F000H) with the Portal as its hardware
 layer (Machine.md section 1):
 
-* HKEY: the KR3600's ASCII mapped to PC-1211 keys, as the SDL front
-  end maps typed characters (Machine.md section 9); a second function
-  gives SHFT then its key. Return ENTER, Esc CL, Tab MODE, Backspace and
-  ^S ◀, ^D ▶, ^E ↑, ^X ↓, DEL and ^G DEL, ^V INS, ^C BREAK (ON), ^F and
-  `&` SHFT, `` ` `` and `@` EXP, `\` and `]` √, `[` and `~` π. **choice**
+* HKEY: the keyboard's codes mapped to PC-1211 keys; a second function
+  gives SHFT then its key. The codes are the keyboard ROM's
+  (../portal/roms/keyboard.bin, checked key by key with probe.asm):
+  the keypad gives the same codes as the digits above the letters, and
+  Ctrl gives the control codes but for A 1FH, E 17H, W 05H, H 1DH, J
+  1EH, M 1CH. **choice**, after the keys' labels:
+
+  | Key | Code | PC-1211 |
+  |---|---|---|
+  | LINE FEED | 0AH | MODE |
+  | CR, ESC, RESET | 0DH, 1BH, 19H | ENTER, CL, BREAK (ON) |
+  | ← | 08H | ◀ |
+  | SHIFT → (the @ key) | 60H `` ` `` | ▶ |
+  | ANN←, ]-ANN | 7EH `~`, 7DH `}` | ↑, ↓ |
+  | INS, SUP, DEL | 7BH `{`, 7CH `\|`, 7FH | INS, DEL, DEL |
+  | SHIFT INS, SHIFT SUP, SHIFT ]-ANN | `[`, `\`, `]` | π, √, √ |
+  | `&`, `@` | | SHFT, EXP |
+  | Ctrl+S, D, E, X | 13H, 04H, 17H, 18H | ◀ ▶ ↑ ↓ |
+  | Ctrl+C, F, G, V | | BREAK, SHFT, DEL, INS |
+
+  Ctrl+H (1DH) shows the keys on the display, a line a key, Esc back
+  (the cells come back as they were): the help.
 * HSHOW: the 24 cells in columns 0-23; then `S` for SHFT, the mode
   (`DEF RUN PRO RSV`) and the angle (`DEG RAD GRA`): `SRUN DEG`. The
   DL1416T has no π, √ or ¥: `[`, `]`, `\`. **choice**
-* The cursor blinks from HKEY's polling, half a second on, half off:
-  `_` the underscore, `#` the block, `[` the insertion frame. **choice**
+* The cursor blinks from HKEY's polling, half a second on, half off.
+  The DL1416T has no cursor the Portal can use, so it is made of
+  characters flipped every tick (10 ms), which the eye sees as one
+  (chosen on the real display with probe.asm): the block is `O` and `*`
+  (the 8 outer segments and the 8 inner: all 16 lit, as the chip's own
+  cursor), half a second with the character under it; the insertion
+  frame `_` and `^` (the bottom bar under the caret, which the DL1416T
+  draws low), steady on the frames, blinking with a blank at the
+  cursor; the underscore `_`. Every 4 ticks shows flicker. **choice**
 * HTIME: 10 ms a tick of IR7 (the 8253 set as Prologue sets it).
-* HHELD: released (the KR3600 cannot tell); HBEEP: nothing (no beeper
-  known).
+* HHELD: port 10H bit 1 (clear while a key is down); HBEEP: nothing
+  (no beeper known).
+
+probe.asm is a disk to find out what the real machine does (mkdisk.py
+OUT.img probe.asm): candidate cursors, the codes the datasheet leaves
+undefined, and the keys' codes with port 10H, live.
 
 The disk is the MOS records the boot ROM reads from sector 128: data
 records (C2H) at absolute addresses, then an execute record (C6H) at
@@ -143,9 +174,14 @@ taking the ROM from the portal repo.
 The paper shows what the printer receives, but only line feeds and
 the characters from 20H on: NUL, CR and the other control codes print
 nothing (a guess about the Telpar printer; machine.printed keeps every
-byte). The machine runs at 3 MHz in real time. Return, Esc, Tab, Backspace give
-their ASCII codes, Delete 7FH, Insert ^V, the arrows ^E ^X ^S ^D (what
-pc1211.asm takes for ↑ ↓ ◀ ▶), Ctrl+letter the control codes. Lock
+byte). The machine runs at 3 MHz in real time, in steps of a
+millisecond: a segment glows as long as it was lit over the frame, as
+the eye sees the cells (the cursors flip characters every 10 ms). The
+computer's keys give what the Portal's keyboard gives (section 5):
+Return CR, Esc ESC, Tab LINE FEED, Backspace and ← the ← key (08H), →
+60H, ↑ 7EH (ANN←), ↓ 7DH (]-ANN), Insert 7BH (INS), Delete 7FH,
+Ctrl+letter the keyboard ROM's control codes; a key held down clears
+port 10H bit 1. Lock
 (on at start) types letters as capitals, as the keyboard's lock does:
 the ROM takes only `B` and `G`. Clicking a drive offers the built-in
 disks (a fresh copy: what was written is lost) and Eject; a file

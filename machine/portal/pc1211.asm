@@ -22,9 +22,13 @@ pt_MS           equ     HRAM                    ; word: milliseconds
 pt_PEND         equ     HRAM + 2                ; a key after SHFT, or 0
 pt_CURC         equ     HRAM + 3                ; cursor column, FFH none
 pt_CURK         equ     HRAM + 4                ; its kind
-pt_PHASE        equ     HRAM + 5                ; the blink: 0 the cell, 2 the cursor
+pt_PHASE        equ     HRAM + 5                ; the blink: 0 the cell, 2-3 the cursor
 pt_BASE         equ     HRAM + 6                ; word: when the cursor was last shown
 pt_DBUF         equ     HRAM + 8                ; the 24 cells shown, as characters
+pt_SHADOW       equ     HRAM + 32               ; the 32 cells as last written
+pt_SAVE         equ     HRAM + 64               ; the 32 cells under the help
+pt_PAR          equ     HRAM + 96               ; the tick's parity, as the frames show it
+pt_FRMK         equ     01h                     ; in pt_DBUF: an insertion frame
 
 ; ---------------------------------------------------------------- ports
 P_KST   equ     10h                     ; keyboard status: bit 0 a key
@@ -108,7 +112,11 @@ pt_hk1:    in      P_KST
         jnc     pt_hk3                     ; none
         in      P_KEY
         ani     7Fh
-        push    d
+        cpi     1Dh                     ; Ctrl+H: the help
+        jnz     pt_hk4
+        call    pt_help
+        jmp     pt_hk3
+pt_hk4:    push    d
         mov     e,a
         mvi     d,0
         lxi     h,SHKT
@@ -142,7 +150,15 @@ HTIME:  lhld    pt_MS
 
 HBEEP:  ret                             ; no beeper known
 
-HHELD:  ora     a                       ; cannot tell: released
+; Port 10H bit 1 is 0 while a key is down (seen with probe.asm).
+HHELD:  push    b
+        mov     b,a
+        in      P_KST
+        rrc
+        rrc
+        cmc                             ; CY: bit 1 clear, a key held
+        mov     a,b
+        pop     b
         ret
 
 ; Show 24 cells at HL, the annunciators D, the cursor at E of kind C.
@@ -234,17 +250,27 @@ pt_w34:    mov     a,m
 pt_MODES:  db      "RSVPRORUNDEF   "       ; bit 7 RESERVE, 6 PRO, 5 RUN, 4 DEF
 pt_ANGLES: db      "GRARADDEG      "       ; bit 3 GRAD, 2 RAD, 1 DEG (as bits 7-5)
 
-; Character A in column B (0 the leftmost).
-pt_cell:   push    psw
+; Character A in column B (0 the leftmost); kept in pt_SHADOW.
+pt_cell:   push    h
+        push    psw
+        mov     a,b
+        lxi     h,pt_SHADOW
+        call    pt_index
+        pop     psw
+        mov     m,a
+        push    psw
         mvi     a,P_DISP
         sub     b
         sta     pt_cl1 + 1
         pop     psw
+        pop     h
 pt_cl1:    out     P_DISP                  ; the port is set above
         ret
 
 ; The blink, when waiting for a key: about half a second on, half off,
-; from the last HSHOW on.
+; from the last HSHOW on. On, the phase's bit 0 is the tick's parity: the
+; block and the insertion cursors flip between two characters every
+; tick (10 ms), which the eye sees as one (Portal.md section 5).
 pt_blink:  push    psw
         push    d
         lhld    pt_BASE
@@ -256,13 +282,53 @@ pt_blink:  push    psw
         sbb     d                       ; the high byte of pt_MS - pt_BASE
         ani     02h                     ; 512 ms
         xri     02h                     ; 2 on, 0 off
-        lxi     h,pt_PHASE
+        jz      pt_bl2
+        mov     e,a
+        lda     pt_MS                   ; 10 a tick: bit 1 the parity
+        rrc
+        ani     01h
+        ora     e
+pt_bl2:    lxi     h,pt_PHASE
         cmp     m
         jz      pt_bl1
         mov     m,a
         call    pt_curs
-pt_bl1:    pop     d
+pt_bl1:    lda     pt_MS                   ; the frames, at each tick
+        rrc
+        ani     01h
+        lxi     h,pt_PAR
+        cmp     m
+        cnz     pt_frames
+        pop     d
         pop     psw
+        ret
+
+; The insertion frames but the cursor's, _ and ^ as parity A (stored at
+; HL). In pt_DBUF a frame is pt_FRMK, a code the DL1416T shows blank: so
+; it is between ticks, and the cursor's frame blinks with a blank.
+pt_frames: mov     m,a
+        push    b
+        lxi     h,pt_DBUF
+        mvi     b,0
+pt_fr1:    mov     a,m
+        cpi     pt_FRMK
+        jnz     pt_fr2
+        lda     pt_CURC
+        cmp     b
+        jz      pt_fr2
+        push    h
+        lda     pt_PAR
+        lxi     h,pt_CURSORS + 4
+        call    pt_index
+        mov     a,m
+        pop     h
+        call    pt_cell
+pt_fr2:    inx     h
+        inr     b
+        mov     a,b
+        cpi     24
+        jnz     pt_fr1
+        pop     b
         ret
 
 ; Draw the cursor's cell as pt_PHASE says.
@@ -280,7 +346,12 @@ pt_curs:   push    psw
         ora     a
         mov     a,c
         jz      pt_cu1
+        lda     pt_PHASE
+        ani     01h
+        mov     c,a
         lda     pt_CURK
+        add     a
+        add     c
         lxi     h,pt_CURSORS
         call    pt_index
         mov     a,m
@@ -289,27 +360,112 @@ pt_cu2:    pop     b
         pop     psw
         ret
 
-pt_CURSORS: db     "_#["                   ; underscore, block, insertion frame
+; The cursors at parity 0 and 1: the underscore; the block, O and * (the
+; 8 outer segments and the 8 inner: all 16 lit, as the DL1416T's own
+; cursor, which the Portal does not wire); the insertion, _ and ^ (the
+; bottom bar under the caret).
+pt_CURSORS: db     "__*O^_"
 
-; PC-1211 code -> the DL1416T character (codes 80H up: ?)
+; Ctrl+H: the keys, a line at a time on the display; a key the next,
+; Esc or Ctrl+H back. The cells under it come back after.
+pt_help:   push    psw
+        push    b
+        push    d
+        lxi     h,pt_SHADOW
+        lxi     d,pt_SAVE
+        mvi     b,32
+pt_he1:    mov     a,m
+        stax    d
+        inx     h
+        inx     d
+        dcr     b
+        jnz     pt_he1
+        lxi     h,pt_HLINES
+pt_he2:    mov     a,m
+        ora     a
+        jz      pt_he7                     ; the end
+        mvi     b,0
+pt_he3:    mov     a,m                     ; a line, then blanks
+        ora     a
+        jz      pt_he4
+        call    pt_cell
+        inx     h
+        inr     b
+        jmp     pt_he3
+pt_he4:    inx     h
+pt_he5:    mov     a,b
+        cpi     32
+        jnc     pt_he6
+        mvi     a,' '
+        call    pt_cell
+        inr     b
+        jmp     pt_he5
+pt_he6:    in      P_KST                   ; a key
+        rrc
+        jnc     pt_he6
+        in      P_KEY
+        ani     7Fh
+        cpi     1Bh
+        jz      pt_he7
+        cpi     1Dh
+        jnz     pt_he2
+pt_he7:    lxi     h,pt_SAVE               ; the cells back
+        mvi     b,0
+pt_he8:    mov     a,m
+        call    pt_cell
+        inx     h
+        inr     b
+        mov     a,b
+        cpi     32
+        jnz     pt_he8
+        pop     d
+        pop     b
+        pop     psw
+        ret
+
+; The lines of the help, 32 characters at most; the keys as the Portal's
+; keyboard names them.
+pt_HLINES: db      "HELP. ANY KEY: NEXT. ESC: QUIT",0
+        db      "LINE FEED = MODE (RUN PRO...)",0
+        db      "CR = ENTER",0
+        db      "ESC = CL (CLEAR)",0
+        db      "RESET = BREAK (PC-1211 ON)",0
+        db      "<- = LEFT ARROW",0
+        db      "SHIFT -> = RIGHT ARROW",0
+        db      "ANN<- = UP ARROW",0
+        db      "]-ANN = DOWN ARROW",0
+        db      "INS = INSERT",0
+        db      "SUP OR DEL = DELETE",0
+        db      "& = SHFT (DEF: & THEN A LETTER)",0
+        db      "@ = E (EXPONENT)",0
+        db      "SHIFT INS = PI",0
+        db      "SHIFT SUP = SQUARE ROOT",0
+        db      "CTRL H = THIS HELP",0
+        db      0
+
+; PC-1211 code -> the DL1416T character (codes 80H up: ?); the frame's
+; glyph (4DH) pt_FRMK, drawn by pt_frames
 ASCT    db      020h,03Fh,03Fh,03Fh,03Fh,03Fh,03Fh,03Fh,03Fh,03Fh,03Fh,03Fh,03Fh,03Fh,03Fh,03Fh
         db      03Fh,020h,022h,03Fh,021h,023h,025h,05Ch,024h,05Bh,05Dh,02Ch,03Bh,03Ah,040h,026h
         db      03Fh,03Fh,03Fh,03Fh,03Fh,03Fh,03Fh,03Fh,03Fh,03Fh,03Fh,03Fh,03Fh,03Fh,03Fh,03Fh
         db      028h,029h,03Eh,03Ch,03Dh,02Bh,02Dh,02Ah,02Fh,05Eh,03Fh,03Fh,03Fh,03Fh,03Fh,03Fh
-        db      030h,031h,032h,033h,034h,035h,036h,037h,038h,039h,02Eh,045h,023h,05Bh,05Fh,03Fh
+        db      030h,031h,032h,033h,034h,035h,036h,037h,038h,039h,02Eh,045h,023h,001h,05Fh,03Fh
         db      03Fh,041h,042h,043h,044h,045h,046h,047h,048h,049h,04Ah,04Bh,04Ch,04Dh,04Eh,04Fh
         db      050h,051h,052h,053h,054h,055h,056h,057h,058h,059h,05Ah,03Fh,03Fh,03Fh,03Fh,03Fh
         db      03Fh,03Fh,03Fh,03Fh,03Fh,03Fh,03Fh,03Fh,03Fh,03Fh,03Fh,03Fh,03Fh,03Fh,03Fh,03Fh
 
-; ASCII -> PC-1211 key code, 0 none
-KEYT    db      000h,000h,000h,0F8h,0F7h,0F4h,0F3h,0FAh,0F6h,0F2h,0F0h,000h,000h,0F0h,000h,000h
-        db      000h,000h,000h,0F6h,000h,000h,0FBh,000h,0F5h,000h,000h,0F1h,000h,000h,000h,000h
+; ASCII -> PC-1211 key code, 0 none. The codes are the Portal keyboard's
+; (its ROM, ../portal/roms/keyboard.bin): LINE FEED 0AH MODE, ← 08H ◀,
+; SHIFT → 60H ▶, ANN← 7EH ↑, ]-ANN 7DH ↓, INS 7BH INS, SUP 7CH DEL, RESET
+; 19H BREAK; Ctrl+E gives 17H (↑), Ctrl+H 1DH (the help, in HKEY).
+KEYT    db      000h,000h,000h,0F8h,0F7h,000h,0F3h,0FAh,0F6h,000h,0F2h,000h,000h,0F0h,000h,000h
+        db      000h,000h,000h,0F6h,000h,000h,0FBh,0F4h,0F5h,0F8h,000h,0F1h,000h,000h,000h,000h
         db      011h,061h,067h,055h,062h,064h,0F3h,000h,030h,031h,037h,035h,05Fh,036h,04Ah,038h
         db      040h,041h,042h,043h,044h,045h,046h,047h,048h,049h,059h,060h,030h,034h,031h,065h
         db      04Bh,051h,052h,053h,054h,055h,056h,057h,058h,059h,05Ah,05Bh,05Ch,05Dh,05Eh,05Fh
         db      060h,061h,062h,063h,064h,065h,066h,067h,068h,069h,06Ah,0F4h,01Ah,01Ah,01Ah,000h
-        db      04Bh,051h,052h,053h,054h,055h,056h,057h,058h,059h,05Ah,05Bh,05Ch,05Dh,05Eh,05Fh
-        db      060h,061h,062h,063h,064h,065h,066h,067h,068h,069h,06Ah,000h,000h,000h,0F4h,0FAh
+        db      0F7h,051h,052h,053h,054h,055h,056h,057h,058h,059h,05Ah,05Bh,05Ch,05Dh,05Eh,05Fh
+        db      060h,061h,062h,063h,064h,065h,066h,067h,068h,069h,06Ah,0FBh,0FAh,0F5h,0F4h,0FAh
 
 ; ASCII -> 1: SHFT first (a second function)
 SHKT    db      000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h
@@ -319,5 +475,5 @@ SHKT    db      000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h
         db      000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h
         db      000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,001h,000h,000h,001h,000h
         db      000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h
-        db      000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,001h,000h
+        db      000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h
 

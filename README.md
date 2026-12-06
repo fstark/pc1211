@@ -26,8 +26,9 @@ a real PC-1211.
   runs it against the reference; [repl.py](basic/repl.py) lets you type at
   it in a shell.
   [programs/](basic/programs/): 121 programs from the book 119 Practical
-  Programs for the TRS-80 Pocket Computer and one by aldweb, with their
-  published sizes and sessions; `check.py` runs them against the reference.
+  Programs for the TRS-80 Pocket Computer, one by aldweb and Tunnels &
+  Traps (Troy Press, ported), with their published sizes and sessions;
+  `check.py` runs them against the reference.
   [PC1500_Interpreter.md](basic/PC1500_Interpreter.md): the PC-1500 ROM's
   interpreter, as a model.
 * [machine/](machine/): everything around the language.
@@ -38,6 +39,9 @@ a real PC-1211.
   [test_machine.py](machine/test_machine.py); [sdl/](machine/sdl/) the
   PC-1211 on screen (SDL3), running that binary. [Tape.md](machine/Tape.md) the cassette
   format, [tape.py](machine/tape.py) WAV to program and back.
+  [portal/](machine/portal/): the Portal emulator ([Portal.md](machine/portal/Portal.md))
+  and its disks; a real PC-1211 boot disk is written by Greaseweazle
+  ([disks/README.md](machine/portal/disks/README.md#real-disks)).
 * [docs/PC-1211_Manual_Reference.md](docs/PC-1211_Manual_Reference.md):
   extracted reference from the instruction manual.
 * [docs/PC-1211_Service_Manual_Notes.md](docs/PC-1211_Service_Manual_Notes.md):

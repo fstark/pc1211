@@ -13,6 +13,7 @@
 #include <SDL3/SDL_main.h>
 
 #include <algorithm>
+#include <cmath>
 #include <array>
 #include <cstdint>
 #include <cstring>
@@ -45,7 +46,8 @@ enum : uint16_t {
 };
 
 // The DL1416T's 64 characters, 20H to 5FH (drawn after common 16-segment
-// fonts: the datasheet's are close).
+// fonts: the datasheet's are close; [ ] O * ^ _ as the datasheet draws
+// them, which the cursors rely on: Portal.md section 5).
 constexpr std::array<uint16_t, 64> kSegments = {
     0,                          // space
     B | C,                      // !
@@ -106,22 +108,32 @@ constexpr std::array<uint16_t, 64> kSegments = {
     H | J | K | M,              // X
     H | J | L,                  // Y
     A | J | K | D,              // Z
-    A2 | I | L | D2,            // [
+    A1 | F | E | D1,            // [
     H | M,                      // backslash
-    A1 | I | L | D1,            // ]
+    A2 | B | C | D2,            // ]
     K | M,                      // ^
     D,                          // _
 };
 
 uint16_t segments(char ch) {
     auto c = uint8_t(ch);
-    if (c >= 0x60 && c < 0x80) c -= 0x20;   // no lower case: the upper
-    if (c < 0x20 || c >= 0x80) return 0;
+    if (c < 0x20 || c >= 0x60) return 0;    // undefined: a blank (the datasheet; probe.asm)
     return kSegments[c - 0x20];
 }
 
+// How long each of a cell's 16 segments, and its dot (16), was lit in the
+// last frame: 0 to 1.
+using Glow = std::array<float, 17>;
+
+ImU32 glow_colour(float level) {
+    // the eye: half the time lit looks more than half as bright
+    float t = std::sqrt(std::clamp(level, 0.f, 1.f));
+    auto mix = [t](int off, int on) { return int(float(off) + (float(on - off)) * t); };
+    return IM_COL32(mix(44, 255), mix(10, 40), mix(11, 30), 255);
+}
+
 // One character in the box at (x, y), w by h, slanted a little.
-void draw_char(ImDrawList* dl, float x, float y, float w, float h, uint16_t segs) {
+void draw_char(ImDrawList* dl, float x, float y, float w, float h, const Glow& g) {
     struct P { float x, y; };
     constexpr P TL{0, 0}, TC{.5f, 0}, TR{1, 0}, ML{0, .5f}, MC{.5f, .5f}, MR{1, .5f},
         BL{0, 1}, BC{.5f, 1}, BR{1, 1};
@@ -131,30 +143,31 @@ void draw_char(ImDrawList* dl, float x, float y, float w, float h, uint16_t segs
     }};
     const float slant = w * 0.18f, thick = std::max(1.5f, w * 0.13f);
     auto at = [&](P p) { return ImVec2(x + p.x * w + (1 - p.y) * slant, y + p.y * h); };
-    for (int pass = 0; pass < 2; ++pass) {
-        for (size_t s = 0; s < kLines.size(); ++s) {
-            bool on = segs & (1u << s);
-            if (on != bool(pass)) continue;     // the unlit ones first
-            ImVec2 a = at(kLines[s].first), b = at(kLines[s].second);
-            ImVec2 d(b.x - a.x, b.y - a.y);
-            const float gap = 0.14f;
-            ImVec2 a2(a.x + d.x * gap, a.y + d.y * gap), b2(b.x - d.x * gap, b.y - d.y * gap);
-            dl->AddLine(a2, b2, on ? IM_COL32(255, 40, 30, 255) : IM_COL32(44, 10, 11, 255),
-                        thick);
-        }
+    std::array<size_t, 16> order;               // the dimmer ones first
+    for (size_t s = 0; s < order.size(); ++s) order[s] = s;
+    std::stable_sort(order.begin(), order.end(), [&](size_t p, size_t q) { return g[p] < g[q]; });
+    for (size_t s : order) {
+        ImVec2 a = at(kLines[s].first), b = at(kLines[s].second);
+        ImVec2 d(b.x - a.x, b.y - a.y);
+        const float gap = 0.14f;
+        ImVec2 a2(a.x + d.x * gap, a.y + d.y * gap), b2(b.x - d.x * gap, b.y - d.y * gap);
+        dl->AddLine(a2, b2, glow_colour(g[s]), thick);
     }
+    if (g[16] > 0)
+        dl->AddCircleFilled(ImVec2(x + w * 0.5f, y + h * 0.93f), w * 0.11f, glow_colour(g[16]));
 }
 
-// The cell of character ch: a dot for the period, else its segments.
-void draw_cell(ImDrawList* dl, float x, float y, float w, float h, char ch) {
+// What character ch lights: its segments, or the dot for the period.
+void light(Glow& g, char ch, float amount) {
     if (ch == '.') {
-        draw_char(dl, x, y, w, h, 0);
-        dl->AddCircleFilled(ImVec2(x + w * 0.5f, y + h * 0.93f), w * 0.11f,
-                            IM_COL32(255, 40, 30, 255));
+        g[16] += amount;
         return;
     }
-    draw_char(dl, x, y, w, h, segments(ch));
+    uint16_t segs = segments(ch);
+    for (size_t s = 0; s < 16; ++s)
+        if (segs & (1u << s)) g[s] += amount;
 }
+
 
 // ------------------------------------------------------------ app
 
@@ -164,6 +177,7 @@ struct App {
     std::unique_ptr<portal::Machine> m;
     std::array<std::string, 4> names;
     bool lock = true;                   // the keyboard's lock: capitals, digits unshifted
+    std::array<Glow, 32> glow{};        // the cells over the last frame
     std::string paper;
     std::string log;
     uint64_t last_ns = 0;
@@ -257,13 +271,12 @@ void draw(App& a, float w, float h) {
     const float top = margin + 8;
     dl->AddRectFilled(ImVec2(margin - 10, top - 14), ImVec2(w - margin + 10, top + ch + 14),
                       IM_COL32(28, 6, 8, 255), 6);
-    std::string text = a.m->display();
     for (int i = 0; i < 32; ++i) {
         float x = margin + float(i) * cw;
         if (i % 4 == 0)
             dl->AddRect(ImVec2(x + 1, top - 6), ImVec2(x + 4 * cw - 1, top + ch + 6),
                         IM_COL32(50, 14, 16, 255), 3);
-        draw_cell(dl, x + cw * 0.18f, top, cw * 0.56f, ch, text[size_t(i)]);
+        draw_char(dl, x + cw * 0.18f, top, cw * 0.56f, ch, a.glow[size_t(i)]);
     }
 
     // Below: the printer's paper, the drives, the keys.
@@ -317,29 +330,46 @@ void draw(App& a, float w, float h) {
     ImGui::End();
 }
 
-// A key the computer has that the text events do not give.
+// A key the computer has that the text events do not give, as the
+// Portal's keyboard sends it (its ROM, ../portal/roms/keyboard.bin).
 const char* control(SDL_Keycode key, SDL_Keymod mod) {
     if (mod & SDL_KMOD_CTRL) {
         static char c[2];
         if (key >= SDLK_A && key <= SDLK_Z) {
-            c[0] = char(key - SDLK_A + 1);
+            // the control codes, but for six letters
+            static constexpr char kOdd[][2] = {{'A', 0x1F}, {'E', 0x17}, {'W', 0x05},
+                                               {'H', 0x1D}, {'J', 0x1E}, {'M', 0x1C}};
+            char letter = char('A' + (key - SDLK_A));
+            c[0] = char(letter - 'A' + 1);
+            for (const auto& o : kOdd)
+                if (o[0] == letter) c[0] = o[1];
             return c;
         }
         return nullptr;
     }
     switch (key) {
-    case SDLK_RETURN: case SDLK_KP_ENTER: return "\r";
-    case SDLK_ESCAPE: return "\x1b";
-    case SDLK_TAB: return "\t";
-    case SDLK_BACKSPACE: return "\x08";
-    case SDLK_DELETE: return "\x7f";
-    case SDLK_INSERT: return "\x16";
-    case SDLK_UP: return "\x05";
-    case SDLK_DOWN: return "\x18";
-    case SDLK_LEFT: return "\x13";
-    case SDLK_RIGHT: return "\x04";
+    case SDLK_RETURN: case SDLK_KP_ENTER: return "\r";    // CR
+    case SDLK_ESCAPE: return "\x1b";                      // ESC
+    case SDLK_TAB: return "\n";                           // LINE FEED: the Portal has no Tab
+    case SDLK_BACKSPACE: case SDLK_LEFT: return "\x08";   // the ← key
+    case SDLK_RIGHT: return "`";                          // SHIFT →
+    case SDLK_UP: return "~";                             // ANN←
+    case SDLK_DOWN: return "}";                           // ]-ANN
+    case SDLK_DELETE: return "\x7f";                      // DEL
+    case SDLK_INSERT: return "{";                         // INS
     default: return nullptr;
     }
+}
+
+// Port 10H bit 1: a key down, modifiers aside (seen with probe.asm).
+bool any_key_down() {
+    int n = 0;
+    const bool* down = SDL_GetKeyboardState(&n);
+    for (int s = 0; s < n; ++s)
+        if (down[s] && (s < SDL_SCANCODE_LCTRL || s > SDL_SCANCODE_RGUI) &&
+            s != SDL_SCANCODE_CAPSLOCK)
+            return true;
+    return false;
 }
 
 }  // namespace
@@ -393,6 +423,10 @@ SDL_AppResult SDL_AppEvent(void* state, SDL_Event* e) {
         return SDL_APP_SUCCESS;
     case SDL_EVENT_KEY_DOWN:
         if (const char* s = control(e->key.key, e->key.mod)) type(a, s);
+        a.m->held = any_key_down();
+        break;
+    case SDL_EVENT_KEY_UP:
+        a.m->held = any_key_down();
         break;
     case SDL_EVENT_TEXT_INPUT:
         if (SDL_GetModState() & SDL_KMOD_CTRL) break;
@@ -423,7 +457,21 @@ SDL_AppResult SDL_AppIterate(void* state) {
     uint64_t now = SDL_GetTicksNS();
     double dt = std::min(double(now - a.last_ns) / 1e9, 0.1);
     a.last_ns = now;
-    a.m->run(uint64_t(dt * double(portal::kCpuHz)));
+    // The machine in steps of a millisecond, the cells looked at after
+    // each: a segment glows as long as it was lit, as the eye sees the
+    // DL1416T (the cursors flip characters every 10 ms: Portal.md).
+    const uint64_t step = portal::kCpuHz / 1000, end = a.m->cycles() + uint64_t(dt * double(portal::kCpuHz));
+    std::array<Glow, 32> glow{};
+    int looks = 0;
+    do {
+        if (a.m->cycles() < end) a.m->run(std::min(step, end - a.m->cycles()));
+        const auto& cells = a.m->cells();
+        for (size_t i = 0; i < 32; ++i) light(glow[i], cells[i], 1.f);
+        ++looks;
+    } while (a.m->cycles() < end);
+    for (auto& g : glow)
+        for (float& v : g) v /= float(looks);
+    a.glow = glow;
     // The paper shows what prints: line feeds, and characters from space
     // on; NUL, CR and the other control codes show nothing (a guess:
     // Portal.md).

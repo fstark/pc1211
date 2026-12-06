@@ -53,6 +53,7 @@ const uint8_t *portal_disk(portal_t *p, int drive, size_t *size) {
 void portal_run(portal_t *p, uint64_t cycles) { p->m.run(cycles); }
 
 void portal_key(portal_t *p, uint8_t ascii) { p->m.key(ascii); }
+void portal_hold(portal_t *p, int held) { p->m.held = held != 0; }
 
 void portal_display(portal_t *p, char *out) {
     std::string s = p->m.display();

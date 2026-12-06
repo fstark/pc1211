@@ -37,6 +37,7 @@ def _load():
         'portal_disk': (u8p, [vp, ctypes.c_int, ctypes.POINTER(ctypes.c_size_t)]),
         'portal_run': (None, [vp, ctypes.c_uint64]),
         'portal_key': (None, [vp, ctypes.c_uint8]),
+        'portal_hold': (None, [vp, ctypes.c_int]),
         'portal_display': (None, [vp, ctypes.c_char_p]),
         'portal_log': (ctypes.c_char_p, [vp]),
         'portal_cycles': (ctypes.c_uint64, [vp]),
@@ -108,6 +109,10 @@ class Portal:
         for ch in text:
             _lib.portal_key(self._p, ord(ch))
             self.run_ms(ms_per_key)
+
+    def hold(self, held):
+        """A key down (True) or none: port 10H bit 1, which HHELD reads."""
+        _lib.portal_hold(self._p, int(held))
 
     def display(self):
         out = ctypes.create_string_buffer(33)

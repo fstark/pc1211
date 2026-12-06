@@ -131,6 +131,15 @@ TICK:   push    h
         after = int.from_bytes(p.mem(0x3000, 2), 'little')
         self.assertEqual(after - before, 100)
 
+    def test_probe(self):
+        """probe.asm: Esc steps from the cursors to the undefined codes, then the keys."""
+        p = booted(assemble(os.path.join(HERE, 'probe.asm'), []))
+        self.assertEqual(p.display()[:3], 'IN ')
+        p.type('\x1b\x1b', 60)
+        self.assertEqual(p.display()[:8], '`abcdefg')
+        p.type('\x1ba\n', 60)
+        self.assertEqual(p.display(), '-- 42   -- -- -- 1B 1B 1B 61 0A ')
+
     def test_write_sector(self):
         # Seek to track 3, then write sector 5 from 3000H by DMA; poll the
         # result.
@@ -260,9 +269,9 @@ class PC1211(unittest.TestCase):
 
     def test_program(self):
         p = booted(self.img)
-        p.type('\t10 A=6*7:PRINT A\r', 60)
+        p.type('\n10 A=6*7:PRINT A\r', 60)       # LINE FEED: MODE
         self.assertEqual(p.display(), '10:A=6*7:PRINT A'.ljust(25) + 'PRO DEG')
-        p.type('\t\t\tRUN\r', 60)
+        p.type('\n\n\nRUN\r', 60)
         p.run_ms(300)
         self.assertEqual(p.display(), '42.'.rjust(24) + ' RUN DEG')
 
@@ -273,6 +282,19 @@ class PC1211(unittest.TestCase):
         p.type('\x1b"', 60)                     # CL, then " (SHFT W)
         self.assertTrue(p.display().startswith('"'), p.display())
 
+
+    def test_cursors_and_help(self):
+        p = booted(self.img)
+        p.type('12\x08', 60)                   # the ← key: the block on 2
+        seen = set()
+        for _ in range(150):
+            p.run_ms(7)
+            seen.add(p.display()[1])
+        self.assertEqual(seen, {'*', 'O', '2'})   # O and * flipped, then the 2
+        p.type('\x1d', 60)                     # Ctrl+H: the help
+        self.assertTrue(p.display().startswith('HELP. '), p.display())
+        p.type('\x1b', 60)                     # Esc: the cells back
+        self.assertTrue(p.display().endswith('RUN DEG'), p.display())
 
 if __name__ == '__main__':
     unittest.main()

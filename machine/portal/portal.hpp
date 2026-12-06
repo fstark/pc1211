@@ -144,7 +144,8 @@ public:
     void reset();
     void run(uint64_t cycles);          // at least this many T-states
     void key(uint8_t ascii);            // a key typed on the keyboard
-    std::string display() const;        // the 32 characters
+    std::string display() const;        // the 32 characters, ? for the undefined
+    const std::array<char, 32>& cells() const { return disp_; }  // as written
     std::string take_log();             // what was logged since last time
     uint64_t cycles() const { return cpu.cycles; }
     void log(const std::string& line);
@@ -156,6 +157,7 @@ public:
     Fdc fdc{*this};
     Pit pit;
     uint8_t kbd_out = 0;                // last OUT 11h
+    bool held = false;                  // a key is down (port 10H bit 1 clear)
     std::string printed;                // what the printer received
     std::string serial;                 // what was sent on port 00H (the serial line)
 
@@ -175,6 +177,7 @@ private:
     std::deque<uint8_t> keys_;
     bool key_ready_ = false;
     uint8_t printer_out_ = 0;           // last OUT 10h
+    bool printer_took_ = false;         // port 10H bit 7
     uint8_t key_ = 0;
     std::map<int, int> unknown_;        // port (IN: +256) -> times seen
     std::string log_;

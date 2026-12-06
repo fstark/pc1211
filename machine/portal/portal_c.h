@@ -22,6 +22,8 @@ int portal_insert(portal_t *p, int drive, const uint8_t *data, size_t size, int 
 const uint8_t *portal_disk(portal_t *p, int drive, size_t *size);
 void portal_run(portal_t *p, uint64_t cycles);
 void portal_key(portal_t *p, uint8_t ascii);
+/* A key held down (1) or none (0): port 10H bit 1. */
+void portal_hold(portal_t *p, int held);
 /* The 32 characters shown, NUL-terminated, into out[33]. */
 void portal_display(portal_t *p, char *out);
 /* What was logged since the last call (unknown ports, ...); valid until the next call. */

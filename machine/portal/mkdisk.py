@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
-"""A Portal disk that boots the PC-1211 (pc1211.asm).
+"""A Portal disk that boots the PC-1211 (pc1211.asm), or another program.
 
-    python3 machine/portal/mkdisk.py OUT.img
+    python3 machine/portal/mkdisk.py OUT.img [SOURCE.asm]
+
+SOURCE: a program with an ENTRY, such as probe.asm (the keys' codes and
+the display's cursor, on the real machine); default pc1211.asm.
 
 The boot ROM reads MOS records from sector 128 on (Portal.md): data
 records (C2H) load the program at its addresses, an execute record (C6H)
@@ -53,9 +56,9 @@ def disk(img):
 
 
 def main(argv):
-    if len(argv) != 2:
+    if len(argv) not in (2, 3):
         sys.exit(__doc__)
-    img = assemble_pc1211()
+    img = assemble(argv[2]) if len(argv) == 3 else assemble_pc1211()
     data = disk(img)
     with open(argv[1], 'wb') as f:
         f.write(data)
