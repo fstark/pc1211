@@ -23,6 +23,10 @@ RETURN_TRAP = 0xFFFE
 
 InFn = ctypes.CFUNCTYPE(ctypes.c_uint8, ctypes.c_void_p, ctypes.c_uint8)
 OutFn = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_uint8, ctypes.c_uint8)
+IntaFn = ctypes.CFUNCTYPE(ctypes.c_uint16, ctypes.c_void_p)
+
+# The interrupt lines of `rst` (i8085.h).
+RST55, RST65, RST75, TRAP = 0x01, 0x02, 0x04, 0x08
 
 
 class _I8085(ctypes.Structure):
@@ -39,6 +43,8 @@ class _I8085(ctypes.Structure):
         ("cycles", ctypes.c_uint64),
         ("in_fn", InFn), ("out_fn", OutFn),
         ("ctx", ctypes.c_void_p),
+        ("intr", ctypes.c_uint8), ("rst", ctypes.c_uint8), ("ei_delay", ctypes.c_uint8),
+        ("inta", IntaFn),
     ]
 
 
@@ -61,7 +67,7 @@ _lib = _load_lib()
 
 
 class CPU:
-    def __init__(self, in_port=None, out_port=None):
+    def __init__(self, in_port=None, out_port=None, inta=None):
         self._s = _I8085()
         self._ref = ctypes.byref(self._s)
         # Keep the callback objects alive as long as the CPU.
@@ -69,6 +75,9 @@ class CPU:
         self._out = OutFn(lambda _ctx, port, v: out_port(port, v)) if out_port else OutFn()
         self._s.in_fn = self._in
         self._s.out_fn = self._out
+        # inta(): the address an acknowledged INTR calls.
+        self._inta = IntaFn(lambda _ctx: inta() & 0xFFFF) if inta else IntaFn()
+        self._s.inta = self._inta
         self.reset()
 
     # -- control --
@@ -122,7 +131,8 @@ class CPU:
 
     def __getattr__(self, name):
         if name in ("pc", "sp", "a", "f", "b", "c", "d", "e", "h", "l",
-                    "ie", "mask", "sod", "halted", "cycles"):
+                    "ie", "mask", "sod", "halted", "cycles",
+                    "intr", "rst", "ei_delay"):
             return getattr(self._s, name)
         if name in ("bc", "de", "hl"):
             return getattr(self._s, name[0]) << 8 | getattr(self._s, name[1])
@@ -130,7 +140,8 @@ class CPU:
 
     def __setattr__(self, name, v):
         if name in ("pc", "sp", "a", "f", "b", "c", "d", "e", "h", "l",
-                    "ie", "mask", "sod", "halted", "cycles"):
+                    "ie", "mask", "sod", "halted", "cycles",
+                    "intr", "rst", "ei_delay"):
             setattr(self._s, name, v)
         elif name in ("bc", "de", "hl"):
             setattr(self._s, name[0], (v >> 8) & 0xFF)

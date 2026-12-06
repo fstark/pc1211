@@ -5,7 +5,7 @@ Run: python3 machine/emu/test_i8085.py
 import random
 import unittest
 
-from cpu import CPU, F_AC, F_CY, F_P, F_S, F_Z
+from cpu import CPU, F_AC, F_CY, F_P, F_S, F_Z, RST55, RST65, RST75, TRAP
 
 ORG = 0x100
 
@@ -103,6 +103,65 @@ class ControlFlow(unittest.TestCase):
         cpu.load(ORG, bytes([0xDB, 0x10, 0xD3, 0x80, 0xC9]))  # IN 10h; OUT 80h
         cpu.call(ORG)
         self.assertEqual(seen, [(0x80, 0x11)])
+
+
+class Interrupts(unittest.TestCase):
+    # At ORG: EI; NOP; NOP; HLT.  The handlers at 24h/2Ch/34h/3Ch: HLT.
+    def machine(self, **kw):
+        cpu = CPU(**kw)
+        cpu.load(ORG, bytes([0xFB, 0x00, 0x00, 0x76]))
+        for v in (0x24, 0x2C, 0x34, 0x3C, 0x200):
+            cpu.load(v, b"\x76")
+        cpu.pc, cpu.sp = ORG, 0x8000
+        return cpu
+
+    def test_ei_waits_one_instruction(self):
+        cpu = self.machine()
+        cpu.rst = RST55
+        cpu.mask = 0
+        cpu.step()                              # EI
+        self.assertEqual(cpu.pc, ORG + 1)
+        cpu.step()                              # the NOP after it runs
+        self.assertEqual(cpu.pc, ORG + 2)
+        cpu.step()                              # then RST 5.5
+        self.assertEqual((cpu.pc, cpu.ie), (0x2C, 0))
+        self.assertEqual(cpu.read16(cpu.sp), ORG + 2)
+
+    def test_masks_and_priority(self):
+        cpu = self.machine()
+        cpu.rst = RST55 | RST65                 # masked after reset
+        cpu.run(1000)
+        self.assertEqual(cpu.pc, ORG + 4)       # halted at the HLT
+        cpu.mask = 0x01                         # 5.5 masked, 6.5 open
+        cpu.step()
+        self.assertEqual(cpu.pc, 0x34)
+
+    def test_rst75_latch(self):
+        cpu = self.machine()
+        cpu.mask = 0
+        cpu.rst = RST75
+        cpu.run(1000)
+        self.assertEqual(cpu.pc, 0x3D)          # taken, then the handler's HLT
+        self.assertEqual(cpu.rst & RST75, 0)    # the edge latch cleared
+
+    def test_trap_ignores_ie(self):
+        cpu = self.machine()
+        cpu.load(ORG, b"\x76")                  # HLT, interrupts disabled
+        self.assertEqual(cpu.run(1000), 1)      # STOP_HALT: nothing can wake it
+        cpu.rst = TRAP
+        cpu.step()
+        self.assertEqual(cpu.pc, 0x24)
+
+    def test_intr_calls_vector(self):
+        cpu = self.machine(inta=lambda: 0x200)
+        cpu.intr = 1
+        cpu.run(1000)
+        self.assertEqual(cpu.pc, 0x201)
+        self.assertEqual(cpu.read16(cpu.sp), ORG + 2)
+
+    def test_rim_sim(self):
+        cpu, _ = run([0x3E, 0x1D, 0x30, 0x20], rst=RST75 | RST55)  # MVI A,1Dh; SIM; RIM
+        self.assertEqual(cpu.a, 0x10 | 0x05)    # 7.5 reset by SIM; 5.5 pending, masks 101
 
 
 class Undocumented(unittest.TestCase):

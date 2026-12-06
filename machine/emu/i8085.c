@@ -185,10 +185,48 @@ void i8085_reset(i8085 *cpu)
     cpu->sod = 0;
     cpu->halted = 0;
     cpu->cycles = 0;
+    cpu->rst &= (uint8_t)~(I8085_RST75 | I8085_TRAP);
+    cpu->ei_delay = 0;
+}
+
+/* Take a pending interrupt, if one may be taken now: its T-states, or 0. */
+static int interrupt(i8085 *cpu)
+{
+    uint16_t vector;
+    int t;
+    if (cpu->rst & I8085_TRAP) {
+        cpu->rst &= (uint8_t)~I8085_TRAP;
+        vector = 0x24; t = 12;
+    } else if (!cpu->ie) {
+        return 0;
+    } else if ((cpu->rst & I8085_RST75) && !(cpu->mask & 4)) {
+        cpu->rst &= (uint8_t)~I8085_RST75;
+        vector = 0x3C; t = 12;
+    } else if ((cpu->rst & I8085_RST65) && !(cpu->mask & 2)) {
+        vector = 0x34; t = 12;
+    } else if ((cpu->rst & I8085_RST55) && !(cpu->mask & 1)) {
+        vector = 0x2C; t = 12;
+    } else if (cpu->intr && cpu->inta) {
+        vector = cpu->inta(cpu->ctx); t = 18;               /* a CALL */
+    } else {
+        return 0;
+    }
+    cpu->halted = 0;
+    cpu->ie = 0;
+    push(cpu, cpu->pc);
+    cpu->pc = vector;
+    cpu->cycles += (uint64_t)t;
+    return t;
 }
 
 int i8085_step(i8085 *cpu)
 {
+    if (cpu->ei_delay) {
+        cpu->ei_delay = 0;                  /* the instruction after EI runs */
+    } else {
+        int t = interrupt(cpu);
+        if (t) return t;
+    }
     if (cpu->halted) {
         cpu->cycles += 4;
         return 4;
@@ -317,12 +355,13 @@ int i8085_step(i8085 *cpu)
     case 0x37: cpu->f |= F_CY; t = 4; break;                    /* STC */
     case 0x3F: cpu->f ^= F_CY; t = 4; break;                    /* CMC */
 
-    /* RIM / SIM (interrupt inputs are not modelled yet) */
+    /* RIM / SIM: pending RST lines in bits 6-4, IE, the masks; SID reads 0 */
     case 0x20:
-        cpu->a = (uint8_t)((cpu->ie ? 0x08 : 0) | (cpu->mask & 0x07));
+        cpu->a = (uint8_t)(((cpu->rst & 7) << 4) | (cpu->ie ? 0x08 : 0) | (cpu->mask & 0x07));
         t = 4; break;
     case 0x30:
         if (cpu->a & 0x08) cpu->mask = cpu->a & 0x07;
+        if (cpu->a & 0x10) cpu->rst &= (uint8_t)~I8085_RST75;
         if (cpu->a & 0x40) cpu->sod = cpu->a >> 7;
         t = 4; break;
 
@@ -446,7 +485,7 @@ int i8085_step(i8085 *cpu)
     }
     case 0xF9: cpu->sp = HL; t = 6; break;                      /* SPHL */
     case 0xF3: cpu->ie = 0; t = 4; break;                       /* DI */
-    case 0xFB: cpu->ie = 1; t = 4; break;                       /* EI */
+    case 0xFB: cpu->ie = 1; cpu->ei_delay = 1; t = 4; break;   /* EI */
 
     default: t = 4; break;  /* unreachable: all 256 opcodes are covered */
     }
@@ -461,8 +500,9 @@ int i8085_run(i8085 *cpu, uint64_t max_cycles, int32_t stop_pc)
     while (cpu->cycles < end) {
         if (stop_pc >= 0 && cpu->pc == (uint16_t)stop_pc)
             return I8085_STOP_PC;
-        if (cpu->halted)
-            return I8085_STOP_HALT;
+        if (cpu->halted && !(cpu->rst & I8085_TRAP) &&
+            !(cpu->ie && ((cpu->rst & ~cpu->mask & 7) || (cpu->intr && cpu->inta))))
+            return I8085_STOP_HALT;                 /* nothing can wake it */
         i8085_step(cpu);
     }
     return I8085_STOP_CYCLES;

@@ -9,6 +9,10 @@
  * documented by Intel and implemented exactly. V and K are not documented;
  * they follow the reverse-engineered descriptions and are best effort. The
  * PC-1211 code does not branch on them (no JK, JNK, RSTV).
+ *
+ * Interrupts: TRAP, RST 7.5, 6.5, 5.5 (masked by SIM) and INTR (through
+ * `inta`), in that priority, taken between instructions when enabled;
+ * taking one disables interrupts and wakes a HLT.
  */
 #ifndef I8085_H
 #define I8085_H
@@ -29,6 +33,13 @@ enum {
 
 typedef uint8_t (*i8085_in_fn)(void *ctx, uint8_t port);
 typedef void (*i8085_out_fn)(void *ctx, uint8_t port, uint8_t value);
+/* INTR acknowledged: the address the interrupting device has the CPU call
+ * (an 8259 in 8085 mode supplies CALL and its two address bytes). */
+typedef uint16_t (*i8085_inta_fn)(void *ctx);
+
+/* The interrupt lines in `rst`: levels the host sets and clears, except
+ * RST 7.5 and TRAP, edges the core latches (it clears them when taken). */
+enum { I8085_RST55 = 0x01, I8085_RST65 = 0x02, I8085_RST75 = 0x04, I8085_TRAP = 0x08 };
 
 typedef struct i8085 {
     uint8_t mem[65536];
@@ -42,6 +53,10 @@ typedef struct i8085 {
     i8085_in_fn in;         /* NULL: IN reads FFH */
     i8085_out_fn out;       /* NULL: OUT is ignored */
     void *ctx;
+    uint8_t intr;           /* INTR line, a level */
+    uint8_t rst;            /* RST 5.5 6.5 7.5 and TRAP (I8085_RST55 ...) */
+    uint8_t ei_delay;       /* EI: interrupts accepted after the next instruction */
+    i8085_inta_fn inta;     /* NULL: INTR is never taken */
 } i8085;
 
 void i8085_reset(i8085 *cpu);          /* registers only; memory is kept */
