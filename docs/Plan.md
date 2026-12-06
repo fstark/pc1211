@@ -143,7 +143,9 @@ kept hard: a file belongs to one of the three.
      BREAK and CONT, DEF keys; machine/test_machine.py plays the manual's
      examples. The second stage (the same day): DEBUG, ↑ held, AREAD,
      RESERVE and the reservable keys, held keys running, BEEP; about 3 KB
-     in all, 24 tests. Next: the SDL front end (3) on the same binary.
+     in all, 24 tests.
+  3. Started 2026-12-06: machine/sdl/ (Machine.md section 9), the
+     PC-1211 drawn, its keys clicked or typed, the binary at 2 MHz.
   3. A PC-1211 front end in SDL3 / C++23 around machine/emu's 8085 core
      (later the web through Emscripten): where the machine is polished.
   4. A Portal emulator that boots the Portal's own ROM and floppies,

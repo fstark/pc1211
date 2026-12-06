@@ -9,3 +9,4 @@ __pycache__/
 tools/asl/
 docs/basic/*.pdf
 basic/programs/tape/**/*.wav
+machine/sdl/build/

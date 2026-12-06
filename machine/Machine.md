@@ -188,7 +188,28 @@ One editor serves RUN, DEF, PRO, RESERVE and INPUT.
   no step reaches E0H, so the steps run to the next label or a 0. How the
   PC-1211 marks them is unknown: a reserve tape would show it. **choice**
 
-## 9. Open questions
+## 9. The front end
+
+machine/sdl/ runs the same machine binary on a computer, drawn as the
+PC-1211 (SDL3 and Dear ImGui, as ../bodgewire does; C++23). The 8085
+runs at 2 MHz in machine/emu's core; the hardware layer is answered as
+the Python tests answer it (machine/core/test_main.asm's ports).
+
+    tools/build-asl.sh                      once, for the assembler
+    cd machine/sdl
+    cmake --preset native && cmake --build --preset native
+    ./build/native/pc1211
+
+The keys can be clicked, or typed: characters as on the PC-1211 (a
+second function such as `"` or `:` sends SHFT and its key), Return
+ENTER, Esc CL, Tab MODE, the arrows, Backspace (◀ then DEL), Delete
+(DEL), Insert (INS), F1 BREAK, Alt + a reservable key SHFT and that key
+(DEF programs), `` ` `` Exp, `~` π, `\` √. The `web` preset builds for the
+browser with Emscripten (EMSDK set); not tried yet. PC1211_KEYS and
+PC1211_SHOT (a BMP of the screen after the keys) are for checking the
+drawing.
+
+## 10. Open questions
 
 1. The cursor on a keyword step: which columns blink?
 2. The reserve memory's layout (a reserve tape).

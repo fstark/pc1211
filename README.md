@@ -32,7 +32,8 @@ a real PC-1211.
   display, memory, LIST, speed. [Machine.md](machine/Machine.md) the
   machine layer (keys, modes, editor, displays) and its hardware layer;
   [core/](machine/core/) it in 8085 assembly, played key by key by
-  [test_machine.py](machine/test_machine.py). [Tape.md](machine/Tape.md) the cassette
+  [test_machine.py](machine/test_machine.py); [sdl/](machine/sdl/) the
+  PC-1211 on screen (SDL3), running that binary. [Tape.md](machine/Tape.md) the cassette
   format, [tape.py](machine/tape.py) WAV to program and back.
 * [docs/PC-1211_Manual_Reference.md](docs/PC-1211_Manual_Reference.md):
   extracted reference from the instruction manual.
