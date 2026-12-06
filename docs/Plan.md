@@ -144,13 +144,18 @@ kept hard: a file belongs to one of the three.
      examples. The second stage (the same day): DEBUG, ↑ held, AREAD,
      RESERVE and the reservable keys, held keys running, BEEP; about 3 KB
      in all, 24 tests.
-  3. Started 2026-12-06: machine/sdl/ (Machine.md section 9), the
-     PC-1211 drawn, its keys clicked or typed, the binary at 2 MHz.
-  3. A PC-1211 front end in SDL3 / C++23 around machine/emu's 8085 core
-     (later the web through Emscripten): where the machine is polished.
+  3. A PC-1211 front end in SDL3 / C++23 around machine/emu's 8085 core:
+     done 2026-12-06 (machine/sdl/, Machine.md section 9), the PC-1211
+     drawn, its keys clicked or typed, the binary at 2 MHz; in the
+     browser through Emscripten, on GitHub Pages.
   4. A Portal emulator that boots the Portal's own ROM and floppies,
      with the ROM read along the way: how to make a bootable floppy, and
      the Portal-side questions (typing π, the mode and DEF keys).
+     Started 2026-12-06 (machine/portal/, Portal.md), headless, C++23
+     with a C interface for the Python tests: the boot ROM runs,
+     Prologue 1.5 boots from disk 0010 and lists it, and the PC-1211
+     boots from a disk mkdisk.py makes, over a Portal hardware layer
+     (pc1211.asm). Next: a front end (SDL), checks on the real Portal.
   The real PC-1211 is about 30 times slower than the 8085 version (UB07):
   matching its speed would be a choice, not a constraint.
 

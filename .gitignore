@@ -10,3 +10,5 @@ tools/asl/
 docs/basic/*.pdf
 basic/programs/tape/**/*.wav
 machine/sdl/build/
+machine/portal/disks/
+machine/portal/sdl/build/

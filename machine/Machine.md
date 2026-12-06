@@ -12,8 +12,9 @@ known; picked here, to check). Open questions are in the last section.
 ## 1. The hardware layer
 
 The same machine binary runs on every host: the Python tests, the SDL
-front end and the Portal. A host provides five routines; nothing else in
-the machine layer touches hardware.
+front end and the Portal (machine/portal/pc1211.asm, Portal.md section 5).
+A host provides five routines; nothing else in the machine layer touches
+hardware.
 
 | Routine | Does |
 |---|---|

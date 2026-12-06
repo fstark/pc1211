@@ -1,0 +1,38 @@
+/* A C interface to the Portal machine (portal.hpp), for the Python tests
+ * (ctypes) and anything else that is not C++. */
+#ifndef PORTAL_C_H
+#define PORTAL_C_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct portal_t portal_t;
+
+portal_t *portal_new(const uint8_t *rom, size_t size);
+void portal_free(portal_t *p);
+void portal_reset(portal_t *p);
+/* A raw single-sided image (tracks x 16 x 256 bytes) in drive 0-3; NULL
+ * takes the disk out. */
+int portal_insert(portal_t *p, int drive, const uint8_t *data, size_t size, int write_protected);
+/* The disk's bytes as they are now (written sectors included). */
+const uint8_t *portal_disk(portal_t *p, int drive, size_t *size);
+void portal_run(portal_t *p, uint64_t cycles);
+void portal_key(portal_t *p, uint8_t ascii);
+/* The 32 characters shown, NUL-terminated, into out[33]. */
+void portal_display(portal_t *p, char *out);
+/* What was logged since the last call (unknown ports, ...); valid until the next call. */
+const char *portal_log(portal_t *p);
+uint64_t portal_cycles(portal_t *p);
+/* What was printed since the last call; valid until the next call. */
+const char *portal_printed(portal_t *p);
+/* The CPU: registers, memory (machine/emu/i8085.h). */
+void *portal_cpu(portal_t *p);
+
+#ifdef __cplusplus
+}
+#endif
+#endif
