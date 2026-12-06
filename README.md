@@ -1,5 +1,7 @@
 # PC-1211 on the Micral Portal
 
+**Try it in your browser: https://fstark.github.io/pc1211/**
+
 A Sharp PC-1211 reimplemented in 8085 assembly for the R2E/CCMC Portal.
 No ROM dump exists; behavior comes from the manuals and from measurements on
 a real PC-1211.
