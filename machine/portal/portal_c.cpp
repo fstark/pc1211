@@ -66,10 +66,11 @@ const char *portal_log(portal_t *p) {
 
 uint64_t portal_cycles(portal_t *p) { return p->m.cycles(); }
 
-const char *portal_printed(portal_t *p) {
+const char *portal_printed(portal_t *p, size_t *size) {
     p->printed.swap(p->m.printed);
     p->m.printed.clear();
-    return p->printed.c_str();
+    *size = p->printed.size();
+    return p->printed.data();
 }
 
 void *portal_cpu(portal_t *p) { return &p->m.cpu; }

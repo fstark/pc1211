@@ -5,7 +5,7 @@ to run its boot ROM, Prologue from the original disks, and the PC-1211
 built for it. It lives here until it moves to the portal repository
 (github.com/fstark/portal, `../portal`), whose docs it draws on: what is
 known of the hardware is there (docs/hardware.md, docs/findings.md,
-docs/filesystem.md), the ROM's disassembly in ../micral-p2/portal/disasm.
+docs/filesystem.md; Prologue's basics in docs/prologue.md), the ROM's disassembly in ../micral-p2/portal/disasm.
 
 Sources are marked: **known** (the ROM's code, the chips' datasheets,
 the portal docs), **seen** (what Prologue does with it), **guess** (not
@@ -74,10 +74,11 @@ emulator reads as good. 0001's track 34 has a sector ID read as sector
 * The boot ROM: ` PORTAL.._`, its commands, booting from a drive
   (Return: drive 0, sector 128).
 * Prologue 1.5, from disk 0010: the prompt `-> _`, `/` lists the files;
-  its banner goes to the printer ("Realisations Etudes Electroniques,
-  P R O L O G U E Version 1.5 Date 9": the text in memory goes on
-  `\0/3\0/81`, then "Espace Utilisateur": the printing stops at the
-  first NUL, the date's day and month fields perhaps never filled).
+  its banner goes to the printer: "Realisations Etudes Electroniques",
+  "P R O L O G U E Version 1.5 Date 9`\0`/3`\0`/81", "Espace
+  Utilisateur [ 44C4 , FF60 ]". The NULs are sent to the printer too
+  (seen): the date's fields padded with them, it seems. Prologue 1.9
+  (0001) sends DC3 (13H), then NULs where its banner's text would be.
 * The PC-1211, from mkdisk.py's disk: below.
 
 Each dump booted from drive 0, five seconds (2026-12-06):
@@ -133,7 +134,10 @@ built in.
     ./build/native/portal                   drive 0: the PC-1211; Return boots it
     ./build/native/portal ../disks/0010.img Prologue
 
-The machine runs at 3 MHz in real time. Return, Esc, Tab, Backspace give
+The paper shows what the printer receives, but only line feeds and
+the characters from 20H on: NUL, CR and the other control codes print
+nothing (a guess about the Telpar printer; machine.printed keeps every
+byte). The machine runs at 3 MHz in real time. Return, Esc, Tab, Backspace give
 their ASCII codes, Delete 7FH, Insert ^V, the arrows ^E ^X ^S ^D (what
 pc1211.asm takes for ↑ ↓ ◀ ▶), Ctrl+letter the control codes. Lock
 (on at start) types letters as capitals, as the keyboard's lock does:

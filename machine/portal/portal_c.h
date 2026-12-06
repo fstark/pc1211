@@ -27,8 +27,9 @@ void portal_display(portal_t *p, char *out);
 /* What was logged since the last call (unknown ports, ...); valid until the next call. */
 const char *portal_log(portal_t *p);
 uint64_t portal_cycles(portal_t *p);
-/* What was printed since the last call; valid until the next call. */
-const char *portal_printed(portal_t *p);
+/* The bytes printed since the last call, NULs included: *size of them;
+ * valid until the next call. */
+const char *portal_printed(portal_t *p, size_t *size);
 /* The CPU: registers, memory (machine/emu/i8085.h). */
 void *portal_cpu(portal_t *p);
 

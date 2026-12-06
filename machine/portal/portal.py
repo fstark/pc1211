@@ -40,7 +40,7 @@ def _load():
         'portal_display': (None, [vp, ctypes.c_char_p]),
         'portal_log': (ctypes.c_char_p, [vp]),
         'portal_cycles': (ctypes.c_uint64, [vp]),
-        'portal_printed': (ctypes.c_char_p, [vp]),
+        'portal_printed': (ctypes.c_void_p, [vp, ctypes.POINTER(ctypes.c_size_t)]),
         'portal_cpu': (ctypes.POINTER(_I8085), [vp]),
     }
     for name, (res, args) in sig.items():
@@ -92,7 +92,9 @@ class Portal:
     def run(self, cycles):
         _lib.portal_run(self._p, cycles)
         self.log += _lib.portal_log(self._p).decode('latin-1').splitlines()
-        self.printed += _lib.portal_printed(self._p).decode('latin-1')
+        n = ctypes.c_size_t()
+        at = _lib.portal_printed(self._p, ctypes.byref(n))
+        self.printed += ctypes.string_at(at, n.value).decode('latin-1') if n.value else ''
 
     def run_ms(self, ms):
         self.run(CLOCK_HZ * ms // 1000)

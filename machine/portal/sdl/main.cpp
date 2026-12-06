@@ -257,7 +257,7 @@ void draw(App& a, float w, float h) {
     ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(236, 232, 220, 255));
     ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(40, 40, 60, 255));
     ImGui::BeginChild("paper", ImVec2(0, 0), ImGuiChildFlags_Borders);
-    ImGui::TextUnformatted(a.paper.c_str());
+    ImGui::TextUnformatted(a.paper.data(), a.paper.data() + a.paper.size());
     if (ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 4) ImGui::SetScrollHereY(1.0f);
     ImGui::EndChild();
     ImGui::PopStyleColor(2);
@@ -369,10 +369,12 @@ SDL_AppResult SDL_AppIterate(void* state) {
     double dt = std::min(double(now - a.last_ns) / 1e9, 0.1);
     a.last_ns = now;
     a.m->run(uint64_t(dt * double(portal::kCpuHz)));
-    a.paper += a.m->printed;
+    // The paper shows what prints: line feeds, and characters from space
+    // on; NUL, CR and the other control codes show nothing (a guess:
+    // Portal.md).
+    for (char c : a.m->printed)
+        if (c == '\n' || uint8_t(c) >= 0x20) a.paper += c;
     a.m->printed.clear();
-    for (char& c : a.paper)
-        if (c == '\r') c = ' ';
     if (std::string l = a.m->take_log(); !l.empty()) SDL_Log("%s", l.c_str());
 
     int w, h;

@@ -218,7 +218,9 @@ class Prologue(unittest.TestCase):
         p.type('\r')
         p.run_ms(3000)
         self.assertEqual(p.display(), '-> _'.ljust(32))
-        self.assertIn('P R O L O G U E  Version 1.5', p.printed)
+        # The banner, NULs included (the date's day and month fields).
+        self.assertIn('P R O L O G U E  Version 1.5 Date 9\0/3\0/81\r\n'
+                      'Espace  Utilisateur   [ 44C4 , FF60 ]\r\n', p.printed)
         p.type('/\r', 60)
         seen = set()
         for _ in range(500):
