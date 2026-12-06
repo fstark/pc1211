@@ -126,8 +126,11 @@ ENTRY; the rest E5. `10 FOR I=1 TO 100:NEXT I` takes 0.6 s, against
 sdl/ draws the 32 cells as red 16-segment characters (the DL1416T's 64,
 upper case; `.` a dot), types the computer's keyboard as the Portal's
 and shows the printer's paper below; SDL3 and Dear ImGui as machine/sdl,
-C++23. The boot ROM (PORTAL_ROM, ../portal's) and a PC-1211 disk are
-built in.
+C++23. The boot ROM (PORTAL_ROM, ../portal's) and three disks are built
+in (sdl/make_assets.py): the PC-1211, 0010 (Prologue 1.5) and 0022
+(Prologue Portal). The `web` preset builds it for the browser, as
+machine/sdl's; the GitHub Pages workflow publishes it under portal/,
+taking the ROM from the portal repo.
 
     cd machine/portal/sdl
     cmake --preset native && cmake --build --preset native
@@ -141,8 +144,13 @@ byte). The machine runs at 3 MHz in real time. Return, Esc, Tab, Backspace give
 their ASCII codes, Delete 7FH, Insert ^V, the arrows ^E ^X ^S ^D (what
 pc1211.asm takes for ↑ ↓ ◀ ▶), Ctrl+letter the control codes. Lock
 (on at start) types letters as capitals, as the keyboard's lock does:
-the ROM takes only `B` and `G`. Each drive has an Eject button; a file
-dropped on the window goes in drive 0. PORTAL_KEYS (typed at start, `|`
+the ROM takes only `B` and `G`. Clicking a drive offers the built-in
+disks (a fresh copy: what was written is lost) and Eject; a file
+dropped on the window goes in drive 0, in the browser too (SDL puts it
+in the page's memory file system). Beside the paper (48 columns, the
+printer's) is the cheat sheet of the disk last inserted (sdl/sheets/, a
+text file per built-in disk; a file loaded that is a built-in disk gets
+its sheet). PORTAL_KEYS (typed at start, `|`
 for Return) and PORTAL_SHOT (a BMP of the window after four seconds) are
 for checking the drawing. The SDL and ImGui sources can come from
 machine/sdl's build instead of the network:

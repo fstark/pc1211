@@ -5,7 +5,9 @@
 //     portal [DISK0 [DISK1 [DISK2 [DISK3]]]]      raw images (disks/README.md)
 //
 // With no disk given, drive 0 holds the PC-1211 (mkdisk.py): Return at
-// ` PORTAL..` boots it. A disk image dropped on the window goes in drive 0.
+// ` PORTAL..` boots it. Clicking a drive offers the built-in disks
+// (make_assets.py) and Eject; a disk image dropped on the window goes in
+// drive 0. Native, or the browser through Emscripten (the `web` preset).
 #define SDL_MAIN_USE_CALLBACKS 1
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -18,6 +20,7 @@
 #include <iterator>
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "assets.hpp"
 #include "imgui.h"
@@ -167,6 +170,7 @@ struct App {
     const char* shot = nullptr;
     int frames = 0;
     std::string note;                   // why the last disk was refused
+    int sheet = 0;                      // the built-in disk whose sheet shows; -1 none
 };
 
 // A raw image, as hxcfe makes them from the .afi dumps (disks/README.md):
@@ -191,15 +195,48 @@ bool load(App& a, int drive, const std::string& path) {
     a.m->fdc.present[size_t(drive)] = true;
     a.names[size_t(drive)] = name;
     a.note.clear();
+    a.sheet = -1;                       // its sheet, if it is a built-in disk
+    for (size_t i = 0; i < kDiskCount; ++i) {
+        const auto& data = a.m->fdc.drives[size_t(drive)].data;
+        if (std::equal(data.begin(), data.end(), kDisks[i].data, kDisks[i].data + kDisks[i].size))
+            a.sheet = int(i);
+    }
     return true;
 }
 
-void insert_pc1211(App& a, int drive) {
+// One of the built-in disks, a fresh copy: what was written to it before
+// is gone.
+void insert_builtin(App& a, int drive, size_t i) {
     portal::Disk d;
-    d.data.assign(kDisk, kDisk + kDiskSize);
+    d.data.assign(kDisks[i].data, kDisks[i].data + kDisks[i].size);
     a.m->fdc.drives[size_t(drive)] = std::move(d);
     a.m->fdc.present[size_t(drive)] = true;
-    a.names[size_t(drive)] = "PC-1211 (built in)";
+    a.names[size_t(drive)] = kDisks[i].name;
+    a.note.clear();
+    a.sheet = int(i);
+}
+
+// The cheat sheet of the disk last inserted: `# ` lines as headings.
+void draw_sheet(const App& a) {
+    const ImU32 heading = IM_COL32(255, 190, 90, 255);
+    if (a.sheet < 0) {
+        ImGui::TextDisabled("No notes for this disk.");
+        return;
+    }
+    std::string_view text = kDisks[size_t(a.sheet)].sheet;
+    while (!text.empty()) {
+        size_t end = text.find('\n');
+        std::string_view line = text.substr(0, end);
+        if (line.starts_with("# ")) {
+            ImGui::PushStyleColor(ImGuiCol_Text, heading);
+            ImGui::TextUnformatted(line.data() + 2, line.data() + line.size());
+            ImGui::PopStyleColor();
+        } else {
+            ImGui::TextUnformatted(line.data(), line.data() + line.size());
+        }
+        if (end == std::string_view::npos) break;
+        text.remove_prefix(end + 1);
+    }
 }
 
 void eject(App& a, int drive) {
@@ -241,26 +278,42 @@ void draw(App& a, float w, float h) {
     if (ImGui::Button("Clear paper")) a.paper.clear();
     ImGui::SameLine();
     ImGui::Checkbox("Lock", &a.lock);
+    // The drives: a click offers the built-in disks and Eject.
     for (int d = 0; d < 4; ++d) {
         ImGui::SameLine();
-        ImGui::TextDisabled("  %d: %s", d, a.names[size_t(d)].empty() ? "-" : a.names[size_t(d)].c_str());
-        if (a.m->fdc.present[size_t(d)]) {
-            ImGui::SameLine();
-            ImGui::PushID(d);
-            if (ImGui::SmallButton("Eject")) eject(a, d);
-            ImGui::PopID();
+        ImGui::PushID(d);
+        std::string label = std::to_string(d) + ": " +
+                            (a.names[size_t(d)].empty() ? "empty" : a.names[size_t(d)]);
+        if (ImGui::Button(label.c_str())) ImGui::OpenPopup("disk");
+        if (ImGui::BeginPopup("disk")) {
+            for (size_t i = 0; i < kDiskCount; ++i)
+                if (ImGui::MenuItem(kDisks[i].name)) insert_builtin(a, d, i);
+            ImGui::Separator();
+            if (ImGui::MenuItem("Eject", nullptr, false, a.m->fdc.present[size_t(d)])) eject(a, d);
+            ImGui::EndPopup();
         }
+        ImGui::PopID();
     }
-    ImGui::TextDisabled("Return boots at PORTAL..  PC-1211: Tab MODE, Esc CL, arrows, "
-                        "Ctrl+C BREAK, & SHFT, ` EXP, [ pi, ] sqrt.  Drop a disk image (.img): drive 0.");
+    ImGui::TextDisabled("Return at PORTAL.. boots drive 0. Click a drive to change its disk, "
+                        "or drop a disk image (.img) on the window: drive 0.");
     if (!a.note.empty()) ImGui::TextColored(ImVec4(1.f, .45f, .35f, 1.f), "%s", a.note.c_str());
+    // The paper, as wide as the printer's 48 columns (at most half the
+    // panel), and beside it the cheat sheet of the disk last inserted.
+    float avail = ImGui::GetContentRegionAvail().x;
+    float paper_w = std::min(ImGui::CalcTextSize("M").x * 48 + 2 * ImGui::GetStyle().WindowPadding.x,
+                             avail * 0.5f);
     ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(236, 232, 220, 255));
     ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(40, 40, 60, 255));
-    ImGui::BeginChild("paper", ImVec2(0, 0), ImGuiChildFlags_Borders);
+    ImGui::BeginChild("paper", ImVec2(paper_w, 0), ImGuiChildFlags_Borders);
     ImGui::TextUnformatted(a.paper.data(), a.paper.data() + a.paper.size());
     if (ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 4) ImGui::SetScrollHereY(1.0f);
     ImGui::EndChild();
     ImGui::PopStyleColor(2);
+    ImGui::SameLine();
+    ImGui::BeginChild("sheet", ImVec2(0, 0), ImGuiChildFlags_Borders,
+                      ImGuiWindowFlags_HorizontalScrollbar);
+    draw_sheet(a);
+    ImGui::EndChild();
     ImGui::End();
 }
 
@@ -296,9 +349,11 @@ SDL_AppResult SDL_AppInit(void** state, int argc, char** argv) {
     if (!SDL_Init(SDL_INIT_VIDEO)) return SDL_APP_FAILURE;
     auto* a = new App;
     *state = a;
-    if (!SDL_CreateWindowAndRenderer("Micral Portal", 1200, 520,
-                                     SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY,
-                                     &a->window, &a->renderer))
+    SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+#ifdef __EMSCRIPTEN__
+    flags |= SDL_WINDOW_FILL_DOCUMENT;              // the whole page, scaled with it
+#endif
+    if (!SDL_CreateWindowAndRenderer("Micral Portal", 1200, 680, flags, &a->window, &a->renderer))
         return SDL_APP_FAILURE;
     SDL_SetRenderVSync(a->renderer, 1);
     SDL_StartTextInput(a->window);
@@ -313,7 +368,7 @@ SDL_AppResult SDL_AppInit(void** state, int argc, char** argv) {
     ImGui_ImplSDLRenderer3_Init(a->renderer);
 
     a->m = std::make_unique<portal::Machine>(std::span<const uint8_t>(kRom, kRomSize));
-    if (argc <= 1) insert_pc1211(*a, 0);
+    if (argc <= 1) insert_builtin(*a, 0, 0);
     for (int i = 1; i < argc && i <= 4; ++i) {
         if (!load(*a, i - 1, argv[i])) {
             SDL_Log("%s", a->note.c_str());

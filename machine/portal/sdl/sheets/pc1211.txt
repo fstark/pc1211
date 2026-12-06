@@ -1,0 +1,23 @@
+# The PC-1211 on the Portal
+Return at PORTAL.. boots it: > and RUN DEG.
+
+# Keys
+Tab          MODE: DEF RUN PRO RESERVE
+Esc          CL
+Ctrl+C       ON (BREAK)
+&            SHFT
+`            E, the exponent
+[  ]         pi, square root
+arrows       up, down, left, right
+Delete       DEL
+Insert       INS
+
+# Try it
+1+2 Return                 3.
+Tab: PRO mode
+10 A=6*7:PRINT A Return
+Tab Tab Tab: RUN mode
+RUN Return                 42.
+
+The display has no pi, square root or yen:
+they show as [ ] and \.

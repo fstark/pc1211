@@ -1,7 +1,9 @@
 # The Portal front end: machine/portal's emulator, its 32 DL1416T cells
 # drawn and its keyboard typed, with SDL3 and Dear ImGui (as machine/sdl).
-# The boot ROM (PORTAL_ROM, from ../portal) and a PC-1211 boot disk are
-# embedded; disk images given on the command line go in drives 0-3.
+# The boot ROM (PORTAL_ROM, from ../portal) and the built-in disks (the
+# PC-1211 and images of ../disks: make_assets.py) are embedded; disk
+# images given on the command line go in drives 0-3. Native, or the
+# browser through Emscripten (the `web` preset).
 cmake_minimum_required(VERSION 3.28)
 project(portal LANGUAGES C CXX)
 
@@ -50,7 +52,9 @@ add_custom_command(
           ${ROOT}/machine/portal/mkdisk.py ${ROOT}/machine/portal/pc1211.asm
           ${ROOT}/math/core/core.asm ${ROOT}/math/core/number.inc
           ${ROOT}/basic/core/basic.asm ${ROOT}/machine/core/machine.asm
-  COMMENT "Embedding the Portal ROM and the PC-1211 disk"
+          ${ROOT}/machine/portal/disks/0010.img ${ROOT}/machine/portal/disks/0022.img
+          ${CMAKE_CURRENT_SOURCE_DIR}/sheets/pc1211.txt ${CMAKE_CURRENT_SOURCE_DIR}/sheets/prologue.txt
+  COMMENT "Embedding the Portal ROM and the built-in disks"
 )
 
 add_executable(portal main.cpp ${ROOT}/machine/portal/portal.cpp ${ROOT}/machine/emu/i8085.c
@@ -59,3 +63,10 @@ target_include_directories(portal PRIVATE ${ROOT}/machine/emu ${ROOT}/machine/po
                            ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(portal PRIVATE portal_imgui)
 target_compile_options(portal PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -Wpedantic>)
+
+if(EMSCRIPTEN)
+  set_target_properties(portal PROPERTIES SUFFIX ".html")
+  target_link_options(portal PRIVATE -sALLOW_MEMORY_GROWTH
+    "SHELL:--shell-file ${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html")
+  set_property(TARGET portal APPEND PROPERTY LINK_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html)
+endif()
