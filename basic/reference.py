@@ -291,6 +291,7 @@ class Basic:
         self.keys = []                   # lines typed at INPUT (replay)
         self.budget = None               # statements per RUN, for tools
         self.out_of_time = False
+        self.debug = False               # DEBUG: stop leaving a line
 
     # ------------------------------------------------------------ cells
     def cell(self, n):
@@ -621,6 +622,9 @@ class Basic:
         if b == TOK['CLEAR']:
             self.clear()
             return p + 1
+        if b == TOK['AREAD']:            # takes a DEF key's display: the
+            _, _, p = self.target(p + 1)  # replay has none (machine layer)
+            return p
         if b == TOK['BEEP']:             # the sound is the machine layer's
             _, p = self.expr(p + 1)
             return p
@@ -801,6 +805,7 @@ class Basic:
         r = self.ram
         here = p
         count = 0
+        last = None
         try:
             while True:
                 here = p
@@ -808,6 +813,12 @@ class Basic:
                 if self.budget and count > self.budget:
                     self.out_of_time = True  # a program that never stops,
                     return                   # for the replay tools
+                if self.debug:               # leaving a line: its number
+                    line = self.line_of(p)   # (manual p.72); CONT, the
+                    if last and line != last:  # machine's, goes on
+                        out.append(show_string('%d:' % last))
+                        return
+                    last = line
                 p = self.statement(p, out)
                 if p is None:
                     return
@@ -849,9 +860,10 @@ class Basic:
                     if start is None or bb >= start:
                         out.append(show_string('%d:' % n + detokenize(
                             r[bb:e])))
-            elif b == TOK['RUN']:
+            elif b in (TOK['RUN'], TOK['DEBUG']):
                 # RUN keeps the variables and USING (BC33); it resets the
-                # stacks
+                # stacks. DEBUG stops leaving the first line.
+                self.debug = b == TOK['DEBUG']
                 self.gosubs = self.fors = 0
                 if r[p] != EOL:
                     start = self.find(self.expr(p)[0])

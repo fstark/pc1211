@@ -8,6 +8,7 @@
 ;           none), cursor kind C (0 underscore, 1 block, 2 frame)
 ;   HTIME   HL = milliseconds, free running
 ;   HBEEP   one beep
+;   HHELD   CY set while the key HKEY returned last is still held
 ; and MRAM: page-aligned, 1024 bytes of scratch.
 ; Entry: MSTART, with SP set; it never returns.
 
@@ -72,6 +73,14 @@ T0      equ     MRAM + 5Ch              ; word: PAUSE start time
 MTMP    equ     MRAM + 5Eh
 LNGAP   equ     MRAM + 4Dh              ; a recalled line: a space shown
                                         ; after this many steps (0: none)
+RKEY    equ     MRAM + 78h              ; the key that may repeat
+NOCUR   equ     MRAM + 79h              ; render without the cursor
+RESK    equ     MRAM + 7Ah              ; RESERVE: the label being edited
+RPFX    equ     MRAM + 7Ch              ; RESERVE: "A:", 2
+VIEWA   equ     MRAM + 7Eh              ; word: the address ↑ shows
+RESMEM  equ     IMG                     ; the 48 reserve steps (RAM map)
+RESEND  equ     IMG + 48
+DS_RESVIEW equ  6                       ; RESERVE: a key's steps shown
 
 ; ================================================================ main
 
@@ -86,8 +95,69 @@ m_reset:
         call    show_prompt
 m_loop:
         call    getkey
+        mov     b,a                     ; a key that may repeat when held
+        lda     SHIFTF
+        ora     a
+        mov     a,b
+        jz      ml1
+        xra     a
+ml1:    sta     RKEY
+        mov     a,b
         call    m_key
+        call    key_rep
         jmp     m_loop
+
+; Held ◀ ▶ (editing) and ↑ ↓ (PRO) run: after about a second, ten a
+; second (manual pp.25, 32).
+key_rep:
+        lda     RKEY
+        cpi     K_LEFT
+        jz      kr0
+        cpi     K_RIGHT
+        jz      kr0
+        cpi     K_UP
+        jz      kr_pro
+        cpi     K_DOWN
+        rnz
+kr_pro: lda     MMODE
+        cpi     M_PRO
+        rnz
+        jmp     kr00
+kr0:    lda     DSTATE
+        cpi     DS_EDIT
+        rnz
+kr00:   call    HTIME
+        shld    T0
+        lxi     b,1000
+kr1:    call    HHELD
+        rnc
+        push    b
+        call    elapsed
+        pop     b
+        call    cmphd2
+        jc      kr1
+        lda     RKEY
+        call    m_key
+        call    HTIME
+        shld    T0
+        lxi     b,100
+        jmp     kr1
+
+; HL = milliseconds since T0.
+elapsed:
+        call    HTIME
+        xchg
+        lhld    T0
+        xchg
+        jmp     subde
+
+; CY if HL < BC.
+cmphd2: mov     a,h
+        cmp     b
+        rnz
+        mov     a,l
+        cmp     c
+        ret
 
 ; Wait for a key: A.
 getkey:
@@ -187,8 +257,13 @@ sh3:    mov     b,m
 m_reskey:
         mov     b,a
         lda     MMODE
+        cpi     M_RES
+        jz      res_select
         cpi     M_DEF
-        rnz                             ; RUN, PRO, RESERVE: stage 2
+        jnz     res_type
+        push    b                       ; AREAD takes what is shown: the
+        call    ard_take                ; line typed, or a result
+        pop     b
         mov     a,b
         lxi     h,TEXT                  ; RUN "x"
         mvi     m,62h                   ; R
@@ -206,10 +281,55 @@ m_reskey:
         mvi     m,0
         jmp     do_cmd
 
+; What the display shows, for AREAD (basic's ARDTXT, ARDOK).
+ard_take:
+        xra     a
+        sta     ARDOK
+        lxi     d,ARDTXT
+        lda     DSTATE
+        cpi     DS_EDIT
+        jz      at_ed
+        cpi     DS_RESULT
+        rnz
+        lxi     h,MDISP                 ; a result: its text
+        mvi     c,24
+at1:    mov     a,m
+        cpi     C_SP
+        jnz     at2
+        inx     h
+        dcr     c
+        jmp     at1
+at2:    mov     a,m
+        stax    d
+        inx     h
+        inx     d
+        dcr     c
+        jnz     at2
+        jmp     at_end
+at_ed:  lda     EDLEN                   ; the line typed, as it stands
+        ora     a
+        rz
+        mov     c,a
+        lxi     h,TEXT
+at3:    mov     a,m
+        cpi     FRAME
+        jz      at4
+        stax    d
+        inx     d
+at4:    inx     h
+        dcr     c
+        jnz     at3
+at_end: xra     a
+        stax    d
+        inr     a
+        sta     ARDOK
+        ret
+
 ; ================================================================ editor
 
 clr_edit:
         xra     a
+        sta     NOCUR
         sta     LNGAP
         sta     EDLEN
         sta     EDCUR
@@ -227,6 +347,15 @@ m_char: mov     b,a
         lda     DSTATE
         cpi     DS_EDIT
         jz      mc_ed
+        cpi     DS_RESVIEW              ; RESERVE: typing over the steps
+        jnz     mc0
+        xra     a
+        sta     NOCUR
+        sta     EDCUR
+        mvi     a,DS_EDIT
+        sta     DSTATE
+        jmp     mc_ed
+mc0:
         cpi     DS_RESULT
         jnz     mc_new
         mov     a,b                     ; + - * / after a result: the
@@ -333,6 +462,15 @@ m_lr:   mov     b,a
         lda     DSTATE
         cpi     DS_EDIT
         jz      lr_ed
+        cpi     DS_RESVIEW              ; RESERVE: the cursor comes in, on
+        jnz     m_lr2                   ; the first step (p.44)
+        xra     a
+        sta     NOCUR
+        sta     EDCUR
+        mvi     a,DS_EDIT
+        sta     DSTATE
+        jmp     render
+m_lr2:
         cpi     DS_RESULT
         jz      m_play
         cpi     DS_ERROR
@@ -500,6 +638,8 @@ reshow: lda     MCURE
 show_prompt:
         mvi     a,DS_PROMPT
         sta     DSTATE
+        xra     a
+        sta     RESK
         lxi     h,EXBUF
         push    h
         mvi     m,C_PROMPT
@@ -643,7 +783,14 @@ rd15:   mov     a,c
         dcr     c
         jmp     rd15
 rd16:   ; cursor column and kind
-        lhld    SCRL
+        lda     NOCUR
+        ora     a
+        jz      rd16a
+        pop     h
+        mvi     e,0FFh
+        mvi     c,0
+        jmp     mshow
+rd16a:  lhld    SCRL
         xchg
         lhld    CURC
         call    subde
@@ -786,14 +933,17 @@ ex_two: stax    d
 
 m_enter:
         lda     DSTATE
+        cpi     DS_RESVIEW
+        jz      me1
         cpi     DS_EDIT
         rnz                             ; ENTER on a display: nothing
+me1:
         call    ed_done
         lda     MMODE
         cpi     M_PRO
         jz      en_pro
         cpi     M_RES
-        rz                              ; RESERVE: stage 2
+        jz      en_res
 do_cmd: xra     a
         sta     SHOWN
         mvi     a,DS_PROMPT
@@ -870,6 +1020,283 @@ show_line:
         call    list_line               ; through DISP
         jmp     show_mdisp
 
+; ================================================================ RESERVE
+
+; The label code of reservable key B (its index in RESKEYS: E0H on,
+; F0H skipped, never in a step): A. A choice (Machine.md section 8).
+reslabel:
+        lxi     h,RESKEYS
+        mvi     c,0
+rl1:    mov     a,m
+        cmp     b
+        jz      rl2
+        inx     h
+        inr     c
+        jmp     rl1
+rl2:    mov     a,c
+        adi     0E0h
+        cpi     0F0h
+        rc
+        inr     a
+        ret
+
+; HL = the label A in the reserve memory, CY set; CY clear if none.
+res_find:
+        mov     b,a
+        lxi     h,RESMEM
+rf1:    mov     a,l
+        cpi     RESEND & 0FFh
+        rz                              ; (CY clear: Z from cpi equal)
+        mov     a,m
+        ora     a
+        rz
+        cmp     b
+        stc
+        rz
+        inx     h
+        jmp     rf1
+
+; HL = the end of the entry whose label is at HL.
+res_end:
+        inx     h
+re1:    mov     a,l
+        cpi     RESEND & 0FFh
+        rz
+        mov     a,m
+        ora     a
+        rz
+        cpi     0E0h
+        rnc
+        inx     h
+        jmp     re1
+
+; HL = the end of what the reserve memory holds.
+res_used:
+        lxi     h,RESMEM
+ru1:    mov     a,l
+        cpi     RESEND & 0FFh
+        rz
+        mov     a,m
+        ora     a
+        rz
+        inx     h
+        jmp     ru1
+
+; SHFT + a reservable key in RESERVE: "A:" and its steps (manual p.44);
+; nothing reserved: the cursor after "A:".
+res_select:
+        call    clr_edit
+        mov     a,b
+        sta     RPFX
+        mvi     a,C_COL
+        sta     RPFX + 1
+        lxi     h,RPFX
+        shld    PREFP
+        mvi     a,2
+        sta     PREFL
+        call    reslabel
+        sta     RESK
+        call    res_find
+        jnc     rs_new
+        mov     d,h
+        mov     e,l
+        call    res_end                 ; HL = its end
+        xchg                            ; HL = its label, DE = its end
+        inx     h
+        lxi     b,TEXT
+        mvi     a,0
+        sta     EDLEN
+rs1:    call    cmphd
+        jz      rs2
+        mov     a,m
+        stax    b
+        inx     h
+        inx     b
+        lda     EDLEN
+        inr     a
+        sta     EDLEN
+        jmp     rs1
+rs2:    xra     a
+        stax    b
+        mvi     a,1
+        sta     NOCUR
+        mvi     a,DS_RESVIEW
+        sta     DSTATE
+        jmp     render
+rs_new: mvi     a,DS_EDIT
+        sta     DSTATE
+        jmp     render
+
+; ENTER in RESERVE: a key's steps stored (no spaces, keywords one step);
+; otherwise NEW clears the reserve memory, other lines are commands.
+en_res: lda     RESK
+        ora     a
+        jnz     er_store
+        lxi     d,TEXT
+        lxi     h,INBUF
+        mvi     c,80
+        call    TOKENIZE
+        lda     INBUF
+        cpi     T_NEW
+        jnz     do_cmd
+        lxi     h,RESMEM
+        lxi     b,48
+        call    zfill
+        jmp     show_prompt
+er_store:
+        lxi     d,TEXT
+        lxi     h,INBUF
+        mvi     c,80
+        call    TOKENIZE                ; HL = after its 0
+        lxi     d,(-(INBUF + 1)) & 0FFFFh
+        dad     d
+        mov     a,l
+        sta     MTMP                    ; the new length
+        lda     RESK                    ; room? the old entry goes
+        call    res_find
+        lxi     d,0
+        jnc     es1
+        push    h
+        call    res_end
+        pop     d
+        call    subde
+        xchg                            ; DE = the old size
+es1:    push    d
+        call    res_used
+        lxi     d,(-RESMEM) & 0FFFFh
+        dad     d                       ; used
+        pop     d
+        call    subde                   ; without the old entry
+        lda     MTMP
+        ora     a
+        jz      es2
+        inr     a                       ; + label + steps
+es2:    add     l
+        cpi     49
+        jnc     es_full
+        lda     RESK                    ; the old entry out
+        call    res_find
+        jnc     es4
+        push    h
+        call    res_end
+        pop     d                       ; DE = label, HL = end
+es3:    mov     a,l
+        cpi     RESEND & 0FFh
+        jz      es3z
+        mov     a,m
+        stax    d
+        inx     h
+        inx     d
+        jmp     es3
+es3z:   mov     a,e                     ; zero what is left
+        cpi     RESEND & 0FFh
+        jz      es4
+        xra     a
+        stax    d
+        inx     d
+        jmp     es3z
+es4:    lda     MTMP
+        ora     a
+        jz      es_done
+        call    res_used                ; the new one at the end
+        lda     RESK
+        mov     m,a
+        inx     h
+        lxi     d,INBUF
+es5:    ldax    d
+        ora     a
+        jz      es_done
+        mov     m,a
+        inx     h
+        inx     d
+        jmp     es5
+es_done:
+        lda     RPFX                    ; shown again, no cursor
+        mov     b,a
+        jmp     res_select
+es_full:
+        mvi     a,4
+        lxi     h,0
+        call    show_err
+        jmp     show_mdisp
+
+; SHFT + a reservable key in RUN or PRO: its steps typed at the cursor;
+; insertion frames are filled first, then more room is made (p.43).
+res_type:
+        call    reslabel
+        call    res_find
+        rnc
+        push    h
+        call    res_end
+        pop     d
+        inx     d                       ; DE = first step, HL = end
+        push    h
+        push    d
+        lda     DSTATE
+        cpi     DS_EDIT
+        jz      rty1
+        call    clr_edit
+        mvi     a,DS_EDIT
+        sta     DSTATE
+rty1:   pop     d
+        pop     h
+rty2:   call    cmphd
+        jz      render
+        ldax    d
+        push    h
+        push    d
+        call    ed_step
+        pop     d
+        pop     h
+        inx     d
+        jmp     rty2
+
+; A step typed by a reserve program: over a frame at the cursor, at the
+; end, or else in a new step at the cursor.
+ed_step:
+        mov     b,a
+        lda     EDCUR
+        mov     c,a
+        lda     EDLEN
+        cmp     c
+        mov     a,b
+        jz      ed_put
+        mov     a,c
+        call    stepad
+        mov     a,m
+        cpi     FRAME
+        mov     a,b
+        jz      ed_put
+        lda     EDLEN                   ; a new step: room?
+        cpi     EDMAX
+        rnc
+        push    b
+        mov     a,c
+        mov     b,a                     ; open a step at the cursor
+        lda     EDLEN
+        mov     c,a
+        call    stepad
+        inx     h
+ei1:    dcx     h
+        mov     a,m
+        inx     h
+        mov     m,a
+        dcx     h
+        mov     a,c
+        cmp     b
+        jz      ei2
+        dcr     c
+        jmp     ei1
+ei2:    pop     b
+        mov     m,b
+        lda     EDLEN
+        inr     a
+        sta     EDLEN
+        lda     EDCUR
+        inr     a
+        sta     EDCUR
+        ret
+
 ; ================================================================ recall
 
 ; Playback: the line last run, as steps; the cursor on its first step,
@@ -913,10 +1340,19 @@ pl2:    mov     a,b
 ; PRO: the line shown, to edit: its number's digits, then its steps; the
 ; cursor on the first step after the number.
 m_recall:
+        lhld    PLINE
+        call    load_line
+        jmp     render
+
+; The program line at HL into the buffer: its number's digits, a space
+; shown after them (display only), its steps; the cursor after the
+; number (LNGAP = the digits).
+load_line:
+        push    h
         call    clr_edit
         mvi     a,DS_EDIT
         sta     DSTATE
-        lhld    PLINE
+        pop     h
         push    h
         call    linenum                 ; HL = the number
         lxi     d,TEXT
@@ -948,15 +1384,95 @@ rc3:    mov     a,m
         jmp     rc3
 rc4:    mov     a,b
         sta     EDLEN
-        jmp     render
+        ret
+
+; While ↑ is held, the program line holding address HL, the cursor on
+; it (manual pp.75, 93). CY set if there was one to show.
+view_at:
+        shld    VIEWA
+        call    cmp_pend
+        rnc
+        lxi     d,PROG
+        call    cmphd
+        cmc
+        rnc
+        lxi     h,PROG
+va1:    push    h
+        call    nextl
+        dcx     h                       ; its EOL
+        xchg
+        lhld    VIEWA
+        call    cmphd                   ; the address <= the EOL?
+        pop     h
+        jc      va2
+        jz      va2
+        xchg
+        inx     h
+        jmp     va1
+va2:    push    h
+        call    load_line
+        pop     h
+        inx     h
+        inx     h
+        xchg
+        lhld    VIEWA
+        call    subde                   ; the step in the body
+        lda     LNGAP
+        add     l
+        mov     c,a
+        lda     EDLEN
+        cmp     c
+        jnc     va3
+        mov     c,a
+va3:    mov     a,c
+        sta     EDCUR
+        call    render
+HOLDL:  call    HHELD
+        jc      HOLDL
+        stc
+        ret
 
 ; PRO: ↓ the next line, ↑ the previous; with no line shown, ↓ the first
 ; and ↑ the last (manual pp.93-94).
 m_ud:   mov     b,a
         lda     MMODE
         cpi     M_PRO
-        rnz                             ; RUN, DEF: stage 2
-        lhld    PLEN
+        jz      ud_pro
+        cpi     M_RES
+        rz
+        mov     a,b                     ; RUN, DEF
+        cpi     K_DOWN
+        jz      ud_step
+        lda     DSTATE                  ; ↑ held: the line of the error,
+        cpi     DS_ERROR                ; or where a break stopped
+        jnz     uv1
+        lhld    ERRP
+        jmp     uv2
+uv1:    lda     CONTOK
+        ora     a
+        rz
+        lhld    VIEWP
+uv2:    call    view_at
+        rnc
+        jmp     m_cl                    ; let go: the prompt (p.75)
+ud_step:
+        lda     CONTOK                  ; ↓ after a break: one more line
+        ora     a                       ; (DEBUG, manual p.37)
+        rz
+        mvi     a,1
+        sta     DBGNEXT
+        lxi     h,TEXT                  ; CONT
+        mvi     m,53h
+        inx     h
+        mvi     m,5Fh
+        inx     h
+        mvi     m,5Eh
+        inx     h
+        mvi     m,64h
+        inx     h
+        mvi     m,0
+        jmp     do_cmd
+ud_pro: lhld    PLEN
         mov     a,h
         ora     l
         rz
@@ -1037,10 +1553,29 @@ d_list: call    keep_dbuf               ; one line; ↑ ↓ for the others
 ; PRINT: shown until ENTER; ON breaks; in DEF mode a reservable key
 ; jumps to its label (Machine.md section 6).
 d_print:
-        call    show_dbuf
+        lda     DBG                     ; DEBUG: a PRINT stops the run, its
+        ora     a                       ; display shown (manual p.37)
+        jz      dpr0
+        call    keep_dbuf
+        mvi     a,DS_SHOWN
+        sta     DSTATE
+        jmp     dpr_brk
+dpr0:   call    show_dbuf
 dpr1:   call    getkey
         cpi     K_ENTER
         jz      dpr_go
+        cpi     K_DOWN                  ; ↓: on, debugging (p.93)
+        jnz     dpr1a
+        mvi     a,1
+        sta     DBG
+        jmp     dpr_go
+dpr1a:  cpi     K_UP                    ; ↑ held: the line being run
+        jnz     dpr1b
+        lhld    HERE
+        call    view_at
+        call    show_dbuf
+        jmp     dpr1
+dpr1b:
         cpi     K_ON
         jz      dpr_brk
         cpi     K_SHIFT
@@ -1173,6 +1708,14 @@ gl_ent: lda     EDLEN
         xra     a
         ret
 gl_brk: mvi     a,2
+        ret
+
+; BEEP: HL beeps.
+BEEPN:  call    HBEEP
+        dcx     h
+        mov     a,h
+        ora     l
+        jnz     BEEPN
         ret
 
 ; Before each statement of a run: ON breaks.

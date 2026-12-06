@@ -141,8 +141,9 @@ kept hard: a file belongs to one of the three.
      modes, SHFT, the line editor, manual calculation with playback and
      carried results, errors, PRO mode, programs with PRINT, PAUSE, INPUT,
      BREAK and CONT, DEF keys; machine/test_machine.py plays the manual's
-     examples. Still to write: DEBUG, AREAD, RESERVE and the reservable
-     keys in RUN and PRO, ↑ held, held keys running.
+     examples. The second stage (the same day): DEBUG, ↑ held, AREAD,
+     RESERVE and the reservable keys, held keys running, BEEP; about 3 KB
+     in all, 24 tests. Next: the SDL front end (3) on the same binary.
   3. A PC-1211 front end in SDL3 / C++23 around machine/emu's 8085 core
      (later the web through Emscripten): where the machine is polished.
   4. A Portal emulator that boots the Portal's own ROM and floppies,

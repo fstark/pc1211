@@ -17,3 +17,4 @@ GETLN:  in      0F1h                    ; TEXT filled; A = 0, 1 or 2
 BRKCHK: in      0F2h                    ; bit 0: stop the run
         rrc
         ret
+BEEPN:  ret                             ; the sound is the machine's

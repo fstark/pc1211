@@ -40,10 +40,24 @@ CURSORS = {0: '_', 1: 'block', 2: 'frame'}
 def key_codes(script):
     """Keys for a script: characters as typed (a shifted one gets SHFT
     first), a newline for ENTER, a space for SPC, {NAME} for the others
-    ({INS} and {DEL} are SHFT ▶ and SHFT ◀), ᴇ for EXP."""
+    ({INS} and {DEL} are SHFT ▶ and SHFT ◀), ᴇ for EXP. {NAME+} holds the
+    key until {-}; {NAME*ms} holds it that long. A list of (code, hold):
+    hold None, 'held', or milliseconds."""
+    return [(c, None) if not isinstance(c, tuple) else c
+            for c in _codes(script)]
+
+
+def _codes(script):
     out = []
-    for m in re.finditer(r'\{(\w+)\}|(.)', script, re.S):
-        name, ch = m.groups()
+    for m in re.finditer(r'\{(\w+)([+]|\*\d+)?\}|\{-\}|(.)', script, re.S):
+        name, hold, ch = m.groups()
+        if m.group(0) == '{-}':
+            out.append(('release', None))
+            continue
+        if hold:
+            h = 'held' if hold == '+' else int(hold[1:])
+            out.append((KEYS[name], h))
+            continue
         if name == 'INS':
             out += [KEYS['SHIFT'], KEYS['RIGHT']]
         elif name == 'DEL':
@@ -78,7 +92,8 @@ class Machine:
         self.cpu = CPU(in_port=self._in, out_port=self._out)
         Machine._image.load_into(self.cpu)
         self.queue = []
-        self.idle = False
+        self.held = None                # the key last given: None, 'held'
+        self.idle = False               # or until a cycle count
         self.beeps = 0
         self.frames = []
         self.cells, self.cursor, self.annun = ' ' * 24, None, set()
@@ -90,14 +105,39 @@ class Machine:
     # -- the hardware layer
     def _in(self, port):
         if port == 0xE0:                            # HKEY
-            if self.queue:
-                return self.queue.pop(0)
-            if self.cpu.read16(self.cpu.sp) == self.idle_ret:
+            if self.queue and self.queue[0][0] == 'release':
+                self.queue.pop(0)
+                self.held = None
+            waiting = self.cpu.read16(self.cpu.sp) == self.idle_ret
+            if self.queue and not waiting and self.queue[0][0] != 0xF8:
+                return 0                            # typed when it waits,
+            if self.queue:                          # but ON breaks a run
+                code, hold = self.queue.pop(0)
+                self.held = (hold if hold in (None, 'held') else
+                             self.cpu.cycles + hold * 2000)
+                return code
+            if waiting:
                 self.idle = True
             return 0
-        if port in (0xE3, 0xE4):                    # HTIME, from cycles
-            ms = self.cpu.cycles // 2000
-            return (ms >> 8 if port == 0xE4 else ms) & 0xFF
+        if port == 0xE1:                            # HHELD
+            if self.queue and self.queue[0][0] == 'release':
+                self.queue.pop(0)
+                self.held = None
+            if self.held == 'held':
+                if not self.queue:
+                    self.idle = True                # waiting, key down
+                return 1
+            if self.held is None:
+                return 0
+            if self.cpu.cycles < self.held:
+                return 1
+            self.held = None
+            return 0
+        if port == 0xE3:                            # HTIME, from cycles:
+            self.ms = self.cpu.cycles // 2000       # the low byte latches
+            return self.ms & 0xFF
+        if port == 0xE4:
+            return self.ms >> 8 & 0xFF
         return 0xFF
 
     def _out(self, port, a):
@@ -319,6 +359,128 @@ class Manual(unittest.TestCase):
         m.press('{CL}' + '1' * 78)
         self.assertShows(m.press('2'), '1' * 23 + '2', (23, 'block'))
         self.assertEqual(m.press('\n').strip(), '1.111111111E 77')
+
+
+class Stage2(unittest.TestCase):
+    """DEBUG, ↑ held, AREAD, RESERVE and the reservable keys, held keys."""
+
+    def setUp(self):
+        self.m = Machine()
+
+    def prog(self, lines):
+        m = self.m
+        m.press('{MODE}NEW\n' + ''.join(l + '\n' for l in lines))
+        m.press('{MODE}{MODE}{MODE}')                       # to RUN
+
+    def test_debug(self):
+        """p.37: PROGRAM 1 under DEBUG, A=36, B=27."""
+        m = self.m
+        self.prog(['10INPUT A,B', '20C=√(A*A+B*B)', '30PRINT C', '40END'])
+        self.assertEqual(m.press('DEBUG\n').rstrip(), '?')
+        m.press('36\n')
+        self.assertEqual(m.press('27\n').rstrip(), '10:')
+        self.assertEqual(m.press('{UP+}').rstrip(), '10 INPUT A,B')
+        self.assertEqual(m.cursor, (12, '_'))           # after the line
+        self.assertEqual(m.press('{-}').rstrip(), '>')
+        self.assertEqual(m.press('{DOWN}').rstrip(), '20:')
+        self.assertEqual(m.press('{DOWN}').strip(), '45.')
+        self.assertEqual(m.press('A\n').strip(), '36.')
+        self.assertEqual(m.press('B\n').strip(), '27.')
+        self.assertEqual(m.press('{DOWN}').rstrip(), '30:')
+        self.assertEqual(m.press('{DOWN}').rstrip(), '>')
+
+    def test_error_line(self):
+        """p.75: ↑ held after an error in line 30 shows it, the cursor on
+        the error; let go, the prompt."""
+        m = self.m
+        self.prog(['30A=5+*3'])
+        self.assertEqual(m.press('RUN\n'), '30:    1................')
+        self.assertEqual(m.press('{UP+}').rstrip(), '30 A=5+*3')
+        self.assertEqual(m.cursor, (7, 'block'))
+        self.assertEqual(m.press('{-}').rstrip(), '>')
+
+    def test_print_up(self):
+        """↑ held at a PRINT shows the line being run (p.93)."""
+        m = self.m
+        self.prog(['10A=2:PRINT A*3', '20END'])
+        self.assertEqual(m.press('RUN\n').strip(), '6.')
+        self.assertEqual(m.press('{UP+}').rstrip(), '10 A=2:PRINT A*3')
+        self.assertEqual(m.cursor, (7, 'block'))         # on PRINT
+        self.assertEqual(m.press('{-}').strip(), '6.')
+        self.assertEqual(m.press('\n').rstrip(), '>')
+
+    def test_aread(self):
+        """p.70: compound interest, each value typed before its DEF key."""
+        m = self.m
+        m.press('{MODE}NEW\n10"A":AREAD I\n20I=I/100\n30END\n'
+                '40"B":AREAD N\n50END\n60"D":AREAD P\n70END\n'
+                '80"F":F=P*(1+I)^N\n90PRINT F\n100END\n{MODE}{MODE}')
+        self.assertEqual(m.annun - {'DEG'}, {'DEF'})
+        self.assertEqual(m.press('6.8{SHIFT}A').rstrip(), '>')
+        m.press('4{SHIFT}B5000{SHIFT}D')
+        self.assertEqual(m.press('{SHIFT}F').strip(), '6505.115547')
+        m.press('\n5{SHIFT}B')
+        self.assertEqual(m.press('{SHIFT}F').strip(), '6947.463404')
+
+    def test_reserve(self):
+        """pp.41-45: reserve COS, A*A+B*B, RUN 130; check, correct,
+        delete; error 4 when full."""
+        m = self.m
+        m.press('{MODE}{MODE}')
+        self.assertEqual(m.annun - {'DEG'}, {'RESERVE'})
+        m.press('NEW\n')
+        self.assertShows = None
+        self.assertEqual(m.press('{SHIFT}A').rstrip(), 'A:')
+        self.assertEqual(m.cursor, (2, '_'))
+        self.assertEqual(m.press('COS').rstrip(), 'A:COS')
+        self.assertEqual(m.press('\n').rstrip(), 'A:COS')
+        self.assertIsNone(m.cursor)
+        m.press('{SHIFT}SA*A+B*B\n{SHIFT}ZRUN130\n')
+        self.assertEqual(m.press('{SHIFT}S').rstrip(), 'S:A*A+B*B')
+        self.assertEqual(m.press('{SHIFT}Z').rstrip(), 'Z:RUN 130')
+        self.assertEqual(m.press('{SHIFT}D').rstrip(), 'D:')
+        m.press('{SHIFT}A')                              # correction
+        self.assertEqual(m.press('{LEFT}').rstrip(), 'A:COS')
+        self.assertEqual(m.cursor, (2, 'block'))
+        self.assertEqual(m.press('SIN\n').rstrip(), 'A:SIN')
+        m.press('{SHIFT}Z{LEFT}')                         # deletion
+        m.press('       \n')
+        self.assertEqual(m.press('{SHIFT}Z').rstrip(), 'Z:')
+        # 10 steps used (A:SIN, S:A*A+B*B); 1 + 44 more do not fit
+        self.assertEqual(m.press('{CL}{SHIFT}X' + 'A+' * 22 + '\n'),
+                         '       4................')
+        m.press('{CL}{SHIFT}X' + 'A+' * 18 + '\n')       # 1 + 36: 47
+        self.assertEqual(m.press('{CL}{SHIFT}C1+2+3\n'),
+                         '       4................')
+
+    def test_reserve_keys(self):
+        """pp.42-43: reserved steps typed in RUN, frames filled first."""
+        m = self.m
+        m.press('{MODE}{MODE}NEW\n{SHIFT}ACOS\n{SHIFT}SA*A+B*B\n'
+                '{MODE}{MODE}')                           # to RUN
+        self.assertEqual(m.press('DEGREE\n{SHIFT}A').rstrip(), 'COS')
+        self.assertEqual(m.press('60').rstrip(), 'COS 60')
+        self.assertEqual(m.press('\n').strip(), '0.5')
+        m.press('A=32\nB=53\n')
+        self.assertEqual(m.press('{SHIFT}S\n').strip(), '3833.')
+        m.press('{CL}5*6*60{LEFT}{LEFT}{INS}')
+        self.assertEqual(m.text, '5*6*▯60')
+        self.assertEqual(m.press('{SHIFT}A').rstrip(), '5*6*COS 60')
+        m.press('{LEFT}{INS}{INS}')
+        self.assertEqual(m.press('{SHIFT}S').rstrip(), '5*6*A*A+B*BCOS 60')
+
+    def test_held_cursor(self):
+        """p.25: ◀ held runs at 10 steps a second after about a second."""
+        m = self.m
+        m.press('1234567890123456789')
+        m.press('{LEFT*1550}')
+        self.assertEqual(m.cursor, (12, 'block'))         # 1 + 6 steps
+
+    def test_beep(self):
+        m = self.m
+        self.prog(['10BEEP 3', '20END'])
+        m.press('RUN\n')
+        self.assertEqual(m.beeps, 3)
 
 
 if __name__ == '__main__':

@@ -19,13 +19,23 @@ the machine layer touches hardware.
 |---|---|
 | HKEY | the next key pressed, A = its code (section 2), or 0 if none; never waits |
 | HHELD | CY set if the key last returned by HKEY is still held down (hosts that cannot tell say released) |
-| HSHOW | show the display: 24 cells at HL (PC-1211 codes), the annunciators in D (section 3), the cursor column in E (FFH none) and its kind in C (0 underscore, 1 block, 2 insertion frame); the host blinks it |
+| HSHOW | show the display: 24 cells at HL (PC-1211 codes), the annunciators in D (section 3), the cursor column in E (FFH none) and its kind in C (0 underscore, 1 block, 2 insertion frame); the host blinks it (below) |
 | HTIME | HL = a free-running count of milliseconds |
 | HBEEP | one beep |
 
 Tape and printer routines come later. Blinking is the host's: the
 DL1416T cells of the Portal cannot blink by themselves, and a window
-can draw a blinking cursor however it likes. **choice**
+can draw a blinking cursor however it likes. **choice** The three
+cursors (**manual** p.11, pp.23-24, the user):
+
+* the underscore `_` after the last step, where the next key goes;
+* the block on a step: it alternates with the character under it, so
+  that character can still be read;
+* the insertion frame on an empty step opened by INS (top and bottom rows
+  full, the corner dots of rows 2 and 6): where the next key goes in.
+
+BASIC's BEEP calls BEEPN (HL = the count), which sounds HBEEP that many
+times.
 
 ## 2. Keys
 
@@ -124,18 +134,29 @@ One editor serves RUN, DEF, PRO, RESERVE and INPUT.
   n`, also during INPUT or PRINT; CONT continues. **manual** pp.72, 91,
   **oracle** UC01
 * PRINT shows and waits: ENTER continues (CONT too); ↑ held shows the
-  line being run; ON breaks. In DEF mode a reservable key jumps to its
-  label. **manual** pp.55, 93, **oracle** (memory: DEF keys interrupt a
-  PRINT wait, not a PAUSE)
+  line being run, the cursor on the PRINT, and let go the PRINT again; ↓
+  continues debugging; ON breaks. In DEF mode a reservable key jumps to
+  its label. **manual** pp.55, 93, **oracle** (DEF keys interrupt a PRINT
+  wait, not a PAUSE)
 * PAUSE shows for about 0.85 s and goes on. **manual** p.58
 * INPUT waits for a line: `?` alone, or the message; with `,` after the
   message the message goes when typing starts, with `;` the typed text
   follows it. CL brings the prompt back. ENTER alone skips the rest of the
   line. **manual** pp.53-54
 * STOP shows `BREAK AT n` (basic); CONT continues. **manual** p.69
-* DEBUG runs line by line: after each line its number and `:`, and ↓
-  runs the next; manual calculations are allowed in between; CONT runs on
-  normally. **manual** pp.37, 72
+* DEBUG runs line by line: leaving a line it stops with its number and
+  `:`, and ↓ runs the next; manual calculations are allowed in between;
+  CONT runs on normally. Under DEBUG a PRINT stops too, its display
+  shown (the manual's example checks memories there). ↓ after any break
+  runs one line under DEBUG. **manual** pp.37, 72, 93
+* ↑ held after an error in a program, or after a break, shows the line,
+  `30 A=5+*3`, the cursor where the error was met or the run stopped;
+  let go, the prompt. **manual** pp.37, 75, 93
+* AREAD: a DEF key passes what the display shows (the line being typed,
+  or a result) to the program it starts; AREAD, its first statement,
+  takes it. **manual** p.70
+* Held ◀ ▶ while editing, and ↑ ↓ in PRO, repeat after about a second,
+  ten a second. **manual** pp.25, 32
 * END or the last line: the prompt.
 
 ## 7. PRO
@@ -158,10 +179,14 @@ One editor serves RUN, DEF, PRO, RESERVE and INPUT.
   steps, no colon. **manual** p.45
 * In RESERVE, SHFT + key shows `A:` and its steps; typing and ENTER store
   them; NEW clears all. Full: error 4. **manual** pp.41-45
-* In RUN and PRO, SHFT + key types its steps at the cursor (insertion
-  frames are filled first, then more room is made). **manual** p.43
-* How a label is told apart from the steps in memory is unknown: a
-  reserve tape would show it. **choice** for now.
+* In RUN and PRO, SHFT + key types its steps at the cursor: over
+  insertion frames first, then in new steps; at the end of the line
+  added. **manual** p.43; over a step that is not a frame: inserted,
+  **choice**
+* In memory a label is a code from E0H (A) to F2H (SPC) in the order A S
+  D F G H J K L = Z X C V B N M SPC, F0H skipped (it ends a tape file):
+  no step reaches E0H, so the steps run to the next label or a 0. How the
+  PC-1211 marks them is unknown: a reserve tape would show it. **choice**
 
 ## 9. Open questions
 

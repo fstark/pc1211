@@ -22,5 +22,8 @@ HTIME:  in      0E3h                    ; HL = milliseconds
         ret
 HBEEP:  out     0E5h
         ret
+HHELD:  in      0E1h                    ; bit 0: the key is held
+        rrc
+        ret
 ENTRY:  lxi     sp,0F000h
         jmp     MSTART

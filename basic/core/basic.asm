@@ -20,6 +20,8 @@
 ;            after the prompt (, or ;) or 0. Returns A = 0 a line, 1 ENTER
 ;            alone, 2 break (CONT asks again)
 ;   BRKCHK   called before each statement of a run: CY set breaks it
+;   BEEPN    BEEP: sound HL times
+; A DEF key sets ARDOK and ARDTXT (what the display showed) for AREAD.
 ;
 ; Entry points (all registers changed):
 ;   BINIT    power on: everything cleared, DEG, no USING
@@ -184,6 +186,13 @@ LBLCH   equ     BAS_RAM + 0FEh          ; string value, and its character
 ITEMS   equ     BAS_RAM + 100h          ; PRINT items, 40 values
 NTXT    equ     BAS_RAM + 240h          ; a number as text, 100
 NUMTXT  equ     BAS_RAM + 2A8h          ; a literal for FVAL, 88
+DBG     equ     BAS_RAM + 300h          ; DEBUG: stop between lines
+DBGNEXT equ     BAS_RAM + 301h          ; what CONT sets DBG to (then 0)
+DBGL    equ     BAS_RAM + 302h          ; word: the line last run (DEBUG)
+ARDOK   equ     BAS_RAM + 304h          ; AREAD takes ARDTXT (DEF key)
+LASTP   equ     BAS_RAM + 306h          ; word: after the statement last run
+VIEWP   equ     BAS_RAM + 308h          ; word: what ↑ shows after a break
+ARDTXT  equ     BAS_RAM + 310h          ; what was shown, codes, 0-ended
 TEXT    equ     BAS_RAM + 380h          ; the typed line, 128
 
 ; Priorities (reference.py P_*), and the operator kinds that are not a
@@ -205,6 +214,8 @@ K_IMP   equ     5                       ; implicit multiplication
 K_NI    equ     0FFh                    ; error code: not written yet
 K_BRK   equ     0FEh                    ; not an error: the run is broken
 T_CONT  equ     0B4h
+T_DEBUG equ     0B5h
+T_AREAD equ     0DCh
 
 ; ================================================================ entries
 
@@ -221,6 +232,9 @@ BINIT:
         sta     NFOR
         sta     BSTAT
         sta     CONTOK
+        sta     DBG
+        sta     DBGNEXT
+        sta     ARDOK
         ret
 
 BNEW:
@@ -1985,11 +1999,56 @@ run_body:
         shld    HERE
         call    BRKCHK
         jc      rb_brk
+        lda     DBG                     ; DEBUG: leaving a line, stop and
+        ora     a                       ; show its number (manual p.72)
+        jz      rb_run
         lhld    RP
+        call    line_of
+        xchg                            ; DE = this statement's line
+        lhld    DBGL
+        mov     a,h
+        ora     l
+        jz      rb_dl
+        call    cmphd
+        jz      rb_run
+        push    h
+        call    dclear                  ; nn:
+        pop     h
+        call    dputn
+        mvi     a,C_COL
+        call    dput
+        mvi     a,4
+        call    show
+        lxi     h,0
+        shld    DBGL
+        lhld    LASTP                   ; ↑ shows where it stopped
+        shld    VIEWP
+        lhld    RP
+        shld    CONTP
+        mvi     a,1
+        sta     CONTOK
+        mvi     a,2
+        sta     BSTAT
+        ret
+rb_dl:  xchg
+        shld    DBGL
+rb_run: lhld    RP
         call    statement
         mov     a,h
         ora     l
         rz
+        mov     a,m                     ; where a statement ended (a jump:
+        cpi     C_COL                   ; the jump itself)
+        jz      rb_lp
+        ora     a
+        jz      rb_lp
+        push    h
+        lhld    HERE
+        shld    LASTP
+        pop     h
+        jmp     rb_lp2
+rb_lp:  shld    LASTP
+rb_lp2:
         mov     a,m
         cpi     C_COL
         jz      rb_col
@@ -2006,6 +2065,7 @@ rb_go:  shld    RP
         jmp     run_body
 rb_brk: lhld    RP                      ; BREAK: CONT runs this statement
         shld    CONTP
+        shld    VIEWP
         mvi     a,1
         sta     CONTOK
 rb_brk2:
@@ -2015,6 +2075,10 @@ rb_brk2:
 
 ; Break the run; CONT goes on at HL.
 brk_at: shld    CONTP
+        push    h
+        lhld    HERE                    ; ↑ shows the statement broken
+        shld    VIEWP
+        pop     h
         mvi     a,1
         sta     CONTOK
         mvi     a,K_BRK
@@ -2034,6 +2098,12 @@ statement:
         rz
 st1:    mov     a,m
         inx     h
+        cpi     T_AREAD
+        jz      st_aread
+        push    psw
+        xra     a                       ; AREAD only as the first statement
+        sta     ARDOK                   ; of a DEF key's program
+        pop     psw
         cpi     T_LET
         jz      let_
         cpi     T_REM
@@ -2076,7 +2146,7 @@ st1:    mov     a,m
         cpi     T_CLEAR
         jz      st_clear
         cpi     T_BEEP
-        jz      EXPR                    ; the sound is the machine's
+        jz      st_beep
         cpi     80h
         mvi     a,K_NI
         jnc     THROW
@@ -2086,9 +2156,77 @@ st1:    mov     a,m
 st_stop:
         lxi     h,0
         ret
+
+; BEEP n: the machine sounds n beeps (none for n below 1).
+st_beep:
+        call    EXPR
+        push    h
+        lxi     h,VSTK
+        call    numck
+        xchg
+        call    FTOI
+        jc      THROW
+        mov     a,h
+        ora     a
+        jm      sb1
+        ora     l
+        cnz     BEEPN
+sb1:    pop     h
+        ret
+
+; AREAD v: in a program a DEF key started, as its first statement, v
+; takes what the display showed (ARDTXT): a number or expression, or
+; for a string the text (manual p.70). Anywhere else it does nothing.
+st_aread:
+        call    target
+        lda     ARDOK
+        ora     a
+        rz
+        xra     a
+        sta     ARDOK
+        push    h
+        lda     TS
+        ora     a
+        jnz     ar_str
+        lxi     d,ARDTXT
+        lxi     h,INBUF
+        mvi     c,80
+        call    TOKENIZE
+        lxi     h,INBUF
+        call    EXPR
+        mov     a,m
+        ora     a
+        jnz     err1
+        call    typeck
+        lxi     h,VSTK
+        call    store
+        pop     h
+        ret
+ar_str: lxi     h,T1
+        call    zero8
+        mvi     m,STR_MARK
+        inx     h
+        lxi     d,ARDTXT
+        mvi     b,7
+ar1:    ldax    d
+        ora     a
+        jz      ar2
+        mov     m,a
+        inx     h
+        inx     d
+        dcr     b
+        jnz     ar1
+ar2:    lxi     h,T1
+        call    store
+        pop     h
+        ret
 st_brk: shld    CONTP                   ; STOP: BREAK AT n (manual p.70);
         mvi     a,1                     ; CONT goes on after it
         sta     CONTOK
+        push    h
+        lhld    HERE
+        shld    VIEWP
+        pop     h
         dcx     h
         call    line_of
         push    h
@@ -3003,6 +3141,8 @@ command:
         jz      cm_run
         cpi     T_CONT
         jz      cm_cont
+        cpi     T_DEBUG
+        jz      cm_debug
         cpi     T_DEGREE
         mvi     b,0
         jz      st_mode
@@ -3169,14 +3309,41 @@ kn2:    xchg
 ; CONT: on from a break (STOP, BREAK, a PRINT or INPUT broken), the
 ; stacks as they were. Nothing to continue: nothing done. (manual p.72)
 cm_cont:
+        lda     DBGNEXT                 ; ↓ asks for one more line (DEBUG)
+        sta     DBG
+        xra     a
+        sta     DBGNEXT
         lda     CONTOK
         ora     a
         rz
-        lhld    CONTP
+        lhld    CONTP                   ; after STOP or a PRINT: past its
+        mov     a,m                     ; : or to the next line
+        cpi     C_COL
+        jz      cc_col
+        ora     a
+        jnz     run_from
+        inx     h
+        call    cmp_pend
+        rnc                             ; that was the last line
+        inx     h
+        inx     h
         jmp     run_from
+cc_col: inx     h
+        jmp     run_from
+
+; DEBUG [n]: RUN, stopping between lines (manual pp.37, 72).
+cm_debug:
+        mvi     a,1
+        jmp     cr0
 
 ; RUN [n]: keeps the variables and USING (BC33), empties the stacks.
 cm_run: xra     a
+cr0:    sta     DBG
+        push    h                       ; a new run: no line run yet
+        lxi     h,0
+        shld    DBGL
+        pop     h
+        xra     a
         sta     NGOS
         sta     NFOR
         mov     a,m
