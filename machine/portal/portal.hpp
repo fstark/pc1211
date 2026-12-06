@@ -79,8 +79,13 @@ private:
     bool high_ = false;                 // the first/last flip-flop
 };
 
-// A drive's disk: raw sectors, single sided, in track and sector order.
+// A drive's disk: raw sectors, single sided, in track and sector order,
+// as hxcfe's RAW_LOADER writes them: only the tracks the disk has, so a
+// sector past the end of the data is not found, as on an unformatted track.
 struct Disk {
+    // Whether an image of this size can be a Portal disk: whole sectors,
+    // 40 tracks at most.
+    static bool fits(size_t bytes) { return bytes > 0 && bytes % 256 == 0 && bytes <= 40 * 16 * 256; }
     std::vector<uint8_t> data;
     int tracks = 40, sectors = 16, size = 256;
     bool write_protected = false;

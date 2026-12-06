@@ -2,7 +2,7 @@
 // cells drawn as 16-segment characters, the computer's keyboard typed as
 // the Portal's, the printer's paper below (Portal.md).
 //
-//     portal [DISK0 [DISK1 [DISK2 [DISK3]]]]      raw images (afi.py, mkdisk.py)
+//     portal [DISK0 [DISK1 [DISK2 [DISK3]]]]      raw images (disks/README.md)
 //
 // With no disk given, drive 0 holds the PC-1211 (mkdisk.py): Return at
 // ` PORTAL..` boots it. A disk image dropped on the window goes in drive 0.
@@ -169,9 +169,9 @@ struct App {
     std::string note;                   // why the last disk was refused
 };
 
-// A raw image: 40 tracks of 16 sectors of 256 bytes, 163840 bytes, as
-// afi.py makes them from the .afi dumps. Anything else is refused, with
-// the reason in a.note.
+// A raw image, as hxcfe makes them from the .afi dumps (disks/README.md):
+// 256-byte sectors, 16 a track, 40 tracks at most. Anything else is
+// refused, with the reason in a.note.
 bool load(App& a, int drive, const std::string& path) {
     auto slash = path.find_last_of('/');
     std::string name = slash == std::string::npos ? path : path.substr(slash + 1);
@@ -182,10 +182,9 @@ bool load(App& a, int drive, const std::string& path) {
     }
     portal::Disk d;
     d.data.assign(std::istreambuf_iterator<char>(f), {});
-    size_t want = size_t(d.tracks) * size_t(d.sectors) * size_t(d.size);
-    if (d.data.size() != want) {
-        a.note = name + " is not a Portal disk image (" + std::to_string(want) +
-                 " bytes; afi.py makes them from .afi dumps)";
+    if (!portal::Disk::fits(d.data.size())) {
+        a.note = name + " is not a Portal disk image (raw sectors, 160 KB at most: "
+                        "disks/README.md)";
         return false;
     }
     a.m->fdc.drives[size_t(drive)] = std::move(d);
@@ -253,7 +252,7 @@ void draw(App& a, float w, float h) {
         }
     }
     ImGui::TextDisabled("Return boots at PORTAL..  PC-1211: Tab MODE, Esc CL, arrows, "
-                        "Ctrl+C BREAK, & SHFT, ` EXP, [ pi, ] sqrt.  Drop a 160 KB .img: drive 0.");
+                        "Ctrl+C BREAK, & SHFT, ` EXP, [ pi, ] sqrt.  Drop a disk image (.img): drive 0.");
     if (!a.note.empty()) ImGui::TextColored(ImVec4(1.f, .45f, .35f, 1.f), "%s", a.note.c_str());
     ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(236, 232, 220, 255));
     ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(40, 40, 60, 255));

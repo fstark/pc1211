@@ -8,16 +8,15 @@ import sys
 import tempfile
 import unittest
 
-from portal import PORTAL_REPO, ROM, Portal
+from portal import ROM, Portal
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'emu'))
 from asm import assemble                    # noqa: E402
-import afi                                  # noqa: E402
 import mkdisk                               # noqa: E402
 
 HAVE_ROM = os.path.exists(ROM)
-DUMP_0010 = os.path.join(PORTAL_REPO, 'disks', 'dumps', '0010.afi')
+DISK_0010 = os.path.join(HERE, 'disks', '0010.img')   # Prologue 1.5
 
 
 def program(source):
@@ -205,12 +204,12 @@ WRITE:  db      45h, 0, 3, 0, 5, 1, 16, 32, 0FFh
         self.assertEqual(p.disk(0)[at:at + 256], bytes(range(256)))
 
 
-@unittest.skipUnless(HAVE_ROM and os.path.exists(DUMP_0010), 'no disk dump 0010')
+@unittest.skipUnless(HAVE_ROM, 'no Portal ROM (PORTAL_ROM, ../portal)')
 class Prologue(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.image, bad = afi.image(DUMP_0010, report=lambda _: None)
-        assert bad == 0
+        with open(DISK_0010, 'rb') as f:
+            cls.image = f.read()
 
     def test_boots_and_lists(self):
         p = Portal()

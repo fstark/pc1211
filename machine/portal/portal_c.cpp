@@ -30,9 +30,9 @@ int portal_insert(portal_t *p, int drive, const uint8_t *data, size_t size, int 
         fdc.drives[size_t(drive)] = {};
         return 0;
     }
+    if (!portal::Disk::fits(size)) return -1;
     portal::Disk d;
     d.data.assign(data, data + size);
-    d.tracks = int(size / (size_t(d.sectors) * size_t(d.size)));
     d.write_protected = write_protected != 0;
     fdc.drives[size_t(drive)] = std::move(d);
     fdc.present[size_t(drive)] = true;

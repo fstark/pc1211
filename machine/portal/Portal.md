@@ -12,7 +12,7 @@ the portal docs), **seen** (what Prologue does with it), **guess** (not
 known; picked so that the software works, to check on the real machine).
 
     python3 machine/portal/test_portal.py           the tests
-    python3 machine/portal/afi.py --all machine/portal/disks
+    machine/portal/disks/convert.sh                 the disk images, by hxcfe
     python3 machine/portal/mkdisk.py machine/portal/disks/pc1211.img
 
 ## 1. Files
@@ -23,10 +23,9 @@ known; picked so that the software works, to check on the real machine).
 | portal_c.h, portal_c.cpp | a C interface, for Python (ctypes) and others |
 | portal.py | the Python wrapper (`Portal`); builds libportal with the Makefile |
 | test_portal.py | the tests |
-| afi.py | HxC .afi dumps to raw images (MFM decoded here: no hxcfe needed) |
 | pc1211.asm | the PC-1211 (core, basic, machine layer) over the Portal's hardware |
 | mkdisk.py | a disk the boot ROM loads pc1211.asm from |
-| disks/ | images made by afi.py and mkdisk.py (not in git) |
+| disks/ | the images of the original disks, made by hxcfe (README.md) |
 | sdl/ | the front end: the display drawn, the keyboard typed (section 6) |
 
 The 8085 is machine/emu's (i8085.c), which now takes interrupts: INTR
@@ -60,12 +59,15 @@ sectors of 256 bytes, the IDs C = the track, H = 0, R = 1-16, N = 1.
 
 ## 3. Disks
 
-afi.py decodes the HxC dumps of ../portal/disks/dumps: each track's MFM
-cells, the A1 syncs, the ID and data fields, CRC-checked. All 25 decode.
-Most have tracks 35-39 unreadable, 80 sectors (formatted for 35 tracks,
-it seems), 0001 three more, 0005 one more; 0016 has 32 bad, 0012 one;
-0007, 0010 and 0024 are whole. Disk 0010's image matches the files extracted in
-../portal/disks/files.
+disks/ holds the images of the 25 dumps of ../portal/disks/dumps, made
+by hxcfe (disks/convert.sh). hxcfe writes the tracks a disk has: most
+were formatted for 35 tracks (140 KB images), 0016 for 38; 0007, 0010,
+0012 and 0024 have 40. A sector past the end of an image is not found,
+as on an unformatted track. Where a sector's CRC fails (0001, 0005 and
+0012, one sector or a few each) hxcfe keeps the data read, which the
+emulator reads as good. 0001's track 34 has a sector ID read as sector
+0, and its image is a sector short: its end is off by one sector. Disk
+0010's image matches the files extracted in ../portal/disks/files.
 
 ## 4. What runs
 
@@ -129,7 +131,7 @@ built in.
     cd machine/portal/sdl
     cmake --preset native && cmake --build --preset native
     ./build/native/portal                   drive 0: the PC-1211; Return boots it
-    ./build/native/portal ../disks/0010.img Prologue (afi.py made the image)
+    ./build/native/portal ../disks/0010.img Prologue
 
 The machine runs at 3 MHz in real time. Return, Esc, Tab, Backspace give
 their ASCII codes, Delete 7FH, Insert ^V, the arrows ^E ^X ^S ^D (what

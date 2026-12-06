@@ -15,8 +15,8 @@ typedef struct portal_t portal_t;
 portal_t *portal_new(const uint8_t *rom, size_t size);
 void portal_free(portal_t *p);
 void portal_reset(portal_t *p);
-/* A raw single-sided image (tracks x 16 x 256 bytes) in drive 0-3; NULL
- * takes the disk out. */
+/* A raw single-sided image (16 sectors of 256 bytes a track, 40 tracks at
+ * most) in drive 0-3; NULL takes the disk out. -1 for a bad drive or size. */
 int portal_insert(portal_t *p, int drive, const uint8_t *data, size_t size, int write_protected);
 /* The disk's bytes as they are now (written sectors included). */
 const uint8_t *portal_disk(portal_t *p, int drive, size_t *size);

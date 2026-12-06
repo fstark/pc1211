@@ -77,7 +77,8 @@ class Portal:
         if data is None:
             _lib.portal_insert(self._p, drive, None, 0, 0)
         else:
-            _lib.portal_insert(self._p, drive, _buf(data), len(data), int(write_protected))
+            if _lib.portal_insert(self._p, drive, _buf(data), len(data), int(write_protected)):
+                raise ValueError(f'not a Portal disk image: {len(data)} bytes')
 
     def disk(self, drive):
         n = ctypes.c_size_t()
