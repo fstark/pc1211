@@ -1,0 +1,60 @@
+# The web build of the PC-1211 (machine/sdl, the `web` preset) published on
+# GitHub Pages: the page, its script and its wasm, which holds the 8085
+# emulator and the machine binary (numeric core, basic, machine layer).
+# Pages must be set to deploy from GitHub Actions (Settings → Pages → Source).
+name: web
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  EMSDK_VERSION: 7.0.1  # the version the web build was made with
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: The assembler (asl)
+        run: tools/build-asl.sh
+      - name: Emscripten SDK
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
+          sudo apt-get install -y ninja-build
+      - name: Build
+        working-directory: machine/sdl
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          cmake --preset web
+          cmake --build --preset web
+      - name: Site
+        run: |
+          mkdir -p site
+          cp machine/sdl/build/web/pc1211.html site/index.html
+          cp machine/sdl/build/web/pc1211.js machine/sdl/build/web/pc1211.wasm site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

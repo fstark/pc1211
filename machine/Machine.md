@@ -210,7 +210,9 @@ The `web` preset builds it for the browser with Emscripten:
     cmake --preset web && cmake --build --preset web
     cd build/web && python3 -m http.server 8211
 
-then http://localhost:8211/pc1211.html; with `?report` the page also sends
+then http://localhost:8211/pc1211.html (each push to main also publishes
+it on GitHub Pages, .github/workflows/web.yml:
+https://fstark.github.io/pc1211/); with `?report` the page also sends
 its console and errors to that server, whose log shows them. PC1211_KEYS and
 PC1211_SHOT (a BMP of the screen after the keys) are for checking the
 drawing.

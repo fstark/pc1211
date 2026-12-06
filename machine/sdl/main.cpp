@@ -631,7 +631,8 @@ void draw_help(const Draw& g) {
 void layout(App& a) {
     int w, h;
     SDL_GetCurrentRenderOutputSize(a.renderer, &w, &h);
-    a.scale = std::min(w / DW, h / DH);
+    constexpr float margin = 40;                    // around the machine
+    a.scale = std::min(w / (DW + 2 * margin), h / (DH + 2 * margin));
     a.ox = (w - DW * a.scale) / 2;
     a.oy = (h - DH * a.scale) / 2;
 }
