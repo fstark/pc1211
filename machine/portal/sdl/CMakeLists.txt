@@ -1,0 +1,61 @@
+# The Portal front end: machine/portal's emulator, its 32 DL1416T cells
+# drawn and its keyboard typed, with SDL3 and Dear ImGui (as machine/sdl).
+# The boot ROM (PORTAL_ROM, from ../portal) and a PC-1211 boot disk are
+# embedded; disk images given on the command line go in drives 0-3.
+cmake_minimum_required(VERSION 3.28)
+project(portal LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
+
+set(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
+set(PORTAL_ROM ${ROOT}/../portal/roms/portal.bin CACHE FILEPATH "The Portal's boot ROM")
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+
+include(FetchContent)
+set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+set(SDL_STATIC ON CACHE BOOL "" FORCE)
+set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(SDL3
+  GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
+  GIT_TAG release-3.4.18
+)
+FetchContent_Declare(imgui
+  GIT_REPOSITORY https://github.com/ocornut/imgui.git
+  GIT_TAG v1.93.0-docking
+)
+FetchContent_MakeAvailable(SDL3 imgui)
+
+add_library(portal_imgui STATIC
+  ${imgui_SOURCE_DIR}/imgui.cpp
+  ${imgui_SOURCE_DIR}/imgui_draw.cpp
+  ${imgui_SOURCE_DIR}/imgui_tables.cpp
+  ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+  ${imgui_SOURCE_DIR}/backends/imgui_impl_sdlrenderer3.cpp
+)
+target_include_directories(portal_imgui SYSTEM PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
+target_link_libraries(portal_imgui PUBLIC SDL3::SDL3-static)
+
+file(READ "${imgui_SOURCE_DIR}/misc/fonts/Cousine-Regular.ttf" font_hex HEX)
+string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," font_bytes "${font_hex}")
+configure_file(font.cpp.in ${CMAKE_CURRENT_BINARY_DIR}/font.cpp @ONLY)
+
+add_custom_command(
+  OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/assets.cpp ${CMAKE_CURRENT_BINARY_DIR}/assets.hpp
+  COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/make_assets.py
+          ${PORTAL_ROM} ${CMAKE_CURRENT_BINARY_DIR}
+  DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/make_assets.py ${PORTAL_ROM}
+          ${ROOT}/machine/portal/mkdisk.py ${ROOT}/machine/portal/pc1211.asm
+          ${ROOT}/math/core/core.asm ${ROOT}/math/core/number.inc
+          ${ROOT}/basic/core/basic.asm ${ROOT}/machine/core/machine.asm
+  COMMENT "Embedding the Portal ROM and the PC-1211 disk"
+)
+
+add_executable(portal main.cpp ${ROOT}/machine/portal/portal.cpp ${ROOT}/machine/emu/i8085.c
+               ${CMAKE_CURRENT_BINARY_DIR}/assets.cpp ${CMAKE_CURRENT_BINARY_DIR}/font.cpp)
+target_include_directories(portal PRIVATE ${ROOT}/machine/emu ${ROOT}/machine/portal
+                           ${CMAKE_CURRENT_BINARY_DIR})
+target_link_libraries(portal PRIVATE portal_imgui)
+target_compile_options(portal PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -Wpedantic>)
