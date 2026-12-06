@@ -430,6 +430,7 @@ SDL_AppResult SDL_AppIterate(void* state) {
     for (char c : a.m->printed)
         if (c == '\n' || uint8_t(c) >= 0x20) a.paper += c;
     a.m->printed.clear();
+    a.m->serial.clear();                    // the serial line: not shown
     if (std::string l = a.m->take_log(); !l.empty()) SDL_Log("%s", l.c_str());
 
     int w, h;

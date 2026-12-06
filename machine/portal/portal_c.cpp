@@ -10,12 +10,13 @@ struct portal_t {
     portal::Machine m;
     std::string log;
     std::string printed;
+    std::string serial;
 };
 
 extern "C" {
 
 portal_t *portal_new(const uint8_t *rom, size_t size) {
-    return new portal_t{portal::Machine({rom, size}), {}, {}};
+    return new portal_t{portal::Machine({rom, size}), {}, {}, {}};
 }
 
 void portal_free(portal_t *p) { delete p; }
@@ -71,6 +72,13 @@ const char *portal_printed(portal_t *p, size_t *size) {
     p->m.printed.clear();
     *size = p->printed.size();
     return p->printed.data();
+}
+
+const char *portal_serial(portal_t *p, size_t *size) {
+    p->serial.swap(p->m.serial);
+    p->m.serial.clear();
+    *size = p->serial.size();
+    return p->serial.data();
 }
 
 void *portal_cpu(portal_t *p) { return &p->m.cpu; }

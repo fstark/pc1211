@@ -41,6 +41,7 @@ def _load():
         'portal_log': (ctypes.c_char_p, [vp]),
         'portal_cycles': (ctypes.c_uint64, [vp]),
         'portal_printed': (ctypes.c_void_p, [vp, ctypes.POINTER(ctypes.c_size_t)]),
+        'portal_serial': (ctypes.c_void_p, [vp, ctypes.POINTER(ctypes.c_size_t)]),
         'portal_cpu': (ctypes.POINTER(_I8085), [vp]),
     }
     for name, (res, args) in sig.items():
@@ -65,6 +66,7 @@ class Portal:
         self.cpu = _lib.portal_cpu(self._p).contents
         self.log = []
         self.printed = ''
+        self.serial = ''                    # port 00H: the serial line
 
     def __del__(self):
         if getattr(self, '_p', None):
@@ -95,6 +97,8 @@ class Portal:
         n = ctypes.c_size_t()
         at = _lib.portal_printed(self._p, ctypes.byref(n))
         self.printed += ctypes.string_at(at, n.value).decode('latin-1') if n.value else ''
+        at = _lib.portal_serial(self._p, ctypes.byref(n))
+        self.serial += ctypes.string_at(at, n.value).decode('latin-1') if n.value else ''
 
     def run_ms(self, ms):
         self.run(CLOCK_HZ * ms // 1000)

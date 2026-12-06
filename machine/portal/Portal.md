@@ -41,7 +41,9 @@ through an acknowledge callback (the 8259 answers with a CALL), RST 5.5,
 | 10H in | bit 0 a key is ready **known**; bits 6, 7 the printer ready: always 1 **seen** |
 | 10H out | the printer: a character, bit 7 its strobe; it is taken on the strobe's fall **seen** (disk 0010's printer routine) |
 | 11H in | the key (7 bits), which reading takes **known** |
-| 11H out | logged: 00 at reset, 30 before booting, 08 and 38 under Prologue: the drive's motor? |
+| 11H out | logged: 00 at reset, 30 before booting, 08 and 38 under Prologue. TRANSP-S (disk 0010) calls 11H the serial line's port and sets its low nibble to 0DH for 300 baud; LOEXT-O ORs 0DH into it **seen** |
+| 00H out | the serial line's data: kept in `serial` (machine.serial, portal_serial). IMP-O, MODIMP-O, MODENS-O and TELECOM-O send to it **seen** |
+| 01H | the serial line's command and status: reads FFH (ready). TRANSP-S: out 04H DTR, 06H DTR and RTS; in bit 0 a character received, 2 DSR, 4 CTS, 7 sent. IMP-S waits for bit 7 and bits 3 and 5 (`AND 40`, "CTS") **seen** |
 | 40H-48H | the 8257 DMA: channel 0 for the floppy **known**; autoload, TC stop |
 | 50H, 51H | the µPD765: status, data **known**; DMA mode only; four drives |
 | 60H, 61H | the 8259, single, 8085 mode **known**; IR6 the floppy **known** |
@@ -94,7 +96,8 @@ Each dump booted from drive 0, five seconds (2026-12-06):
 | 0003 0004 0017 0018 | ` PORTAL..` again: data disks (RETOUR, SAISIE, STATUS.O), no system at sector 128 |
 
 Ports 00H and 01H (IN 01H, OUT 00H = 1AH) come with the Epson printer and
-transmission disks: the UART or the 2652, it seems.
+transmission disks: the serial line (section 2), the UART or the 2652, it
+seems. What each disk holds: disks/NNNN.md.
 
 ## 5. The PC-1211 on the Portal
 

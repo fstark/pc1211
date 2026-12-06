@@ -231,6 +231,19 @@ class Prologue(unittest.TestCase):
         self.assertIn('SYSTPOT-O', text)
         self.assertEqual(p.display(), '-> _'.ljust(32))
 
+    def test_serial_printer(self):
+        # IMP-O sends the printer's characters to the serial line (port 00H).
+        p = Portal()
+        p.insert(0, self.image)
+        p.run_ms(50)
+        p.type('\r')
+        p.run_ms(3000)
+        p.type('IMP\r', 60)
+        p.run_ms(1000)
+        p.type('/,LIS=LO\r', 60)
+        p.run_ms(3000)
+        self.assertIn('VOL: SYST        NBFIC = 63', p.serial)
+
 
 @unittest.skipUnless(HAVE_ROM, 'no Portal ROM (PORTAL_ROM, ../portal)')
 class PC1211(unittest.TestCase):

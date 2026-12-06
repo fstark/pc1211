@@ -436,6 +436,7 @@ void Machine::reset() {
     key_ready_ = false;
     printer_out_ = 0;
     printed.clear();
+    serial.clear();
     last_mask_ = cpu.mask;
 }
 
@@ -536,6 +537,9 @@ void Machine::out_port(void* ctx, uint8_t port, uint8_t v) {
     case 0x10:                              // the printer: a character, bit 7 its strobe
         if ((m.printer_out_ & 0x80) && !(v & 0x80)) m.printed += char(v & 0x7F);
         m.printer_out_ = v;
+        return;
+    case 0x00:                              // the serial line's data (IMP.O, TELECOM.O): seen
+        m.serial += char(v);
         return;
     case 0x11:
         if (v != m.kbd_out) m.log(std::format("OUT 11 = {:02X}", v));

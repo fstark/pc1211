@@ -157,6 +157,7 @@ public:
     Pit pit;
     uint8_t kbd_out = 0;                // last OUT 11h
     std::string printed;                // what the printer received
+    std::string serial;                 // what was sent on port 00H (the serial line)
 
     static constexpr int kFdcIr = 6;
     static constexpr int kTimerIr = 7;

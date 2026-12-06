@@ -30,6 +30,9 @@ uint64_t portal_cycles(portal_t *p);
 /* The bytes printed since the last call, NULs included: *size of them;
  * valid until the next call. */
 const char *portal_printed(portal_t *p, size_t *size);
+/* The bytes sent on port 00H (the serial line) since the last call: *size
+ * of them; valid until the next call. */
+const char *portal_serial(portal_t *p, size_t *size);
 /* The CPU: registers, memory (machine/emu/i8085.h). */
 void *portal_cpu(portal_t *p);
 
