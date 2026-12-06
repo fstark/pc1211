@@ -160,23 +160,38 @@ struct App {
     SDL_Renderer* renderer = nullptr;
     std::unique_ptr<portal::Machine> m;
     std::array<std::string, 4> names;
+    bool lock = true;                   // the keyboard's lock: capitals, digits unshifted
     std::string paper;
     std::string log;
     uint64_t last_ns = 0;
     const char* shot = nullptr;
     int frames = 0;
+    std::string note;                   // why the last disk was refused
 };
 
+// A raw image: 40 tracks of 16 sectors of 256 bytes, 163840 bytes, as
+// afi.py makes them from the .afi dumps. Anything else is refused, with
+// the reason in a.note.
 bool load(App& a, int drive, const std::string& path) {
+    auto slash = path.find_last_of('/');
+    std::string name = slash == std::string::npos ? path : path.substr(slash + 1);
     std::ifstream f(path, std::ios::binary);
-    if (!f) return false;
+    if (!f) {
+        a.note = "cannot read " + name;
+        return false;
+    }
     portal::Disk d;
     d.data.assign(std::istreambuf_iterator<char>(f), {});
-    d.tracks = int(d.data.size() / (size_t(d.sectors) * size_t(d.size)));
+    size_t want = size_t(d.tracks) * size_t(d.sectors) * size_t(d.size);
+    if (d.data.size() != want) {
+        a.note = name + " is not a Portal disk image (" + std::to_string(want) +
+                 " bytes; afi.py makes them from .afi dumps)";
+        return false;
+    }
     a.m->fdc.drives[size_t(drive)] = std::move(d);
     a.m->fdc.present[size_t(drive)] = true;
-    auto slash = path.find_last_of('/');
-    a.names[size_t(drive)] = slash == std::string::npos ? path : path.substr(slash + 1);
+    a.names[size_t(drive)] = name;
+    a.note.clear();
     return true;
 }
 
@@ -225,6 +240,8 @@ void draw(App& a, float w, float h) {
     if (ImGui::Button("Reset")) a.m->reset();
     ImGui::SameLine();
     if (ImGui::Button("Clear paper")) a.paper.clear();
+    ImGui::SameLine();
+    ImGui::Checkbox("Lock", &a.lock);
     for (int d = 0; d < 4; ++d) {
         ImGui::SameLine();
         ImGui::TextDisabled("  %d: %s", d, a.names[size_t(d)].empty() ? "-" : a.names[size_t(d)].c_str());
@@ -236,7 +253,8 @@ void draw(App& a, float w, float h) {
         }
     }
     ImGui::TextDisabled("Return boots at PORTAL..  PC-1211: Tab MODE, Esc CL, arrows, "
-                        "Ctrl+C BREAK, & SHFT, ` EXP, [ pi, ] sqrt.  Drop a disk image: drive 0.");
+                        "Ctrl+C BREAK, & SHFT, ` EXP, [ pi, ] sqrt.  Drop a 160 KB .img: drive 0.");
+    if (!a.note.empty()) ImGui::TextColored(ImVec4(1.f, .45f, .35f, 1.f), "%s", a.note.c_str());
     ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(236, 232, 220, 255));
     ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(40, 40, 60, 255));
     ImGui::BeginChild("paper", ImVec2(0, 0), ImGuiChildFlags_Borders);
@@ -299,7 +317,7 @@ SDL_AppResult SDL_AppInit(void** state, int argc, char** argv) {
     if (argc <= 1) insert_pc1211(*a, 0);
     for (int i = 1; i < argc && i <= 4; ++i) {
         if (!load(*a, i - 1, argv[i])) {
-            SDL_Log("cannot read %s", argv[i]);
+            SDL_Log("%s", a->note.c_str());
             return SDL_APP_FAILURE;
         }
     }
@@ -324,11 +342,15 @@ SDL_AppResult SDL_AppEvent(void* state, SDL_Event* e) {
         break;
     case SDL_EVENT_TEXT_INPUT:
         if (SDL_GetModState() & SDL_KMOD_CTRL) break;
-        for (const char* s = e->text.text; *s; ++s)
-            if (uint8_t(*s) < 0x80) a.m->key(uint8_t(*s));
+        for (const char* s = e->text.text; *s; ++s) {
+            uint8_t c = uint8_t(*s);
+            if (c >= 0x80) continue;
+            if (a.lock && c >= 'a' && c <= 'z') c = uint8_t(c - 'a' + 'A');
+            a.m->key(c);
+        }
         break;
     case SDL_EVENT_DROP_FILE:
-        if (e->drop.data && !load(a, 0, e->drop.data)) SDL_Log("cannot read %s", e->drop.data);
+        if (e->drop.data) load(a, 0, e->drop.data);
         break;
     default:
         break;

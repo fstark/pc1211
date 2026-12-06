@@ -133,7 +133,9 @@ built in.
 
 The machine runs at 3 MHz in real time. Return, Esc, Tab, Backspace give
 their ASCII codes, Delete 7FH, Insert ^V, the arrows ^E ^X ^S ^D (what
-pc1211.asm takes for ↑ ↓ ◀ ▶), Ctrl+letter the control codes. A file
+pc1211.asm takes for ↑ ↓ ◀ ▶), Ctrl+letter the control codes. Lock
+(on at start) types letters as capitals, as the keyboard's lock does:
+the ROM takes only `B` and `G`. Each drive has an Eject button; a file
 dropped on the window goes in drive 0. PORTAL_KEYS (typed at start, `|`
 for Return) and PORTAL_SHOT (a BMP of the window after four seconds) are
 for checking the drawing. The SDL and ImGui sources can come from
@@ -147,5 +149,8 @@ machine/sdl's build instead of the network:
    the UART (IM6402) and the 2652; ports 00H and 01H (section 4).
 2. Port 11H's output bits (the motor?), port 10H's bits 6 and 7.
 3. The CPU clock.
-4. Does the ROM mirror elsewhere while SOD is low; do writes reach the
+4. The keyboard (seen, keyboard.bin): AZERTY, tables for Shift (40H),
+   Ctrl (80H, a guess) and the lock (200H: capitals, digits
+   unshifted). Is the lock on after a reset?
+5. Does the ROM mirror elsewhere while SOD is low; do writes reach the
    RAM under it?
