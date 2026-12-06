@@ -243,7 +243,9 @@ terminal's control codes (1B 15 08 1A 0A 18 19 09 03) **seen**
 (disassembly). After it, the prompt goes to port 00H and keys come from
 it: a terminal replaces the keyboard and display ("TEST V24 PORTAL
 MODENS", disk 0025's label). LAAUTO-S on 0005 runs it after VERIF and
-STATUS.
+STATUS. Another build survives whole in STATUS-O's unused granule on
+ten disks (leftovers/recovered/0003-MODENS-O): after the character 8CH,
+not CAN (18H), it waits a count of 1, not 5.
 
 ### 3.11 MEM: VERIF's memory test (0005 0015 0019)
 
@@ -434,8 +436,10 @@ MACZ80, MEM, MM, MODIMP, PATCH, STATUS (a program's slack often holds
 its own source), of Prologue's file system (the NGF), of line drivers
 (BSC, asynchronous, "TM"), of another machine's screen driver; and BAL
 programs, among them a version 2 of the transmission test. Six deleted
-files are still whole, TR 3.6-1 and the older VERIF-S among them
-(leftovers/recovered/).
+files are still whole, TR 3.6-1 and the older VERIF-S among them, and
+another build of MODENS (leftovers/recovered/). Object code of programs
+not on the disks survives in pieces (leftovers/binary/): up to three Prologue
+builds, a CP 1.9 build, MACZ80, the "TM" program, a telecom module.
 
 The asynchronous driver's source documents port 01H's bits: in, bit 0
 character received, 1 error, 2 DSR, 3 carrier detect, 4 CTS, 7 ready

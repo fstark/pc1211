@@ -6,9 +6,11 @@ Most of it is source code: R2E's Z80 assembler sources (MACZ80 syntax; the Porta
 
 "At" is where the text starts on the disk, as track and sector (sectors 1-16); "also" lists the other places holding it.
 
+Object code too: Prologue's object records (software.md section 1) are recognised wherever they are, cut or not, and compared with the programs on the disks. What is not one of them is kept in [binary/](#binary-pieces), as the records found; a whole one in recovered/. Old code survives mostly as ends: a granule reused is overwritten from its start, so in a file's slack only the end of what was there before is left, never its header.
+
 ## Recovered files
 
-Deleted files whose granules were not reused, still whole (the object file up to its end record, the text up to its ^Z).
+Files still whole: deleted ones whose granules were not reused, and one in a file's unused granule (the object file from its header to its end record, the text up to its ^Z).
 
 | File | Disk | Entry | Granules | Bytes | What |
 |---|---|---|---|---|---|
@@ -18,6 +20,7 @@ Deleted files whose granules were not reused, still whole (the object file up to
 | [0014-COM-S.txt](recovered/0014-COM-S.txt) | 0014 | `?OM-S` | 28 | 336 | an older TSMG command file, with 0008's line |
 | [0005-1-S.txt](recovered/0005-1-S.txt) | 0005 | `?1-S` | 22 | 23 | command file: EX,DUPLIC then ASG,CI,T1 (also on 0019) |
 | [0007-OI-S.txt](recovered/0007-OI-S.txt) | 0007 | `?OI-S` | 34 | 58 | command file: EX,DUPLIC with spaces, ASG,CI,TEST |
+| [0003-MODENS-O](recovered/0003-MODENS-O) | 0003 | (none) | 25, STATUS-O's second | 166 | MODENS, another build: after the character 8CH (not 18H) it waits 1 (not 5): whole (in STATUS-O's second granule on 0003, 0004, 0006, 0007, 0012, 0014, 0017, 0018, 0022, 0025) |
 
 ## Sources of the programs on the disks
 
@@ -346,3 +349,21 @@ The rest: BAL's keyword tables (TR, EX), the system's character table, printer t
 | [0008-free-g16-20-2.txt](misc/0008-free-g16-20-2.txt) | 0008 | free g16-20 | T20 S1 | 98 | 0009 free g16-20 |
 | [0008-free-g16-20-3.txt](misc/0008-free-g16-20-3.txt) | 0008 | free g16-20 | T20 S7 | 66 | 0009 free g16-20 |
 | [0021-free-g27.txt](misc/0021-free-g27.txt) | 0021 | free g27 | T27 S5 | 277 | 0001 FM-O slack, 0005 FM-O slack, 0008 free g16-20, 0009 free g16-20, 0011 FM-O slack, 0015 FM-O slack, 0019 FM-O slack, 0020 FM-O slack, 0021 FM-O slack, 0023 FM-O slack |
+
+## Binary pieces
+
+Object records of programs not on the disks, cut (from the header or not, to the end record or not), in [binary/](binary/). "Code" is the addresses the C2 records load (relocatable ones from the program's start). What each is, from the code it shares with the programs on the disks (runs of 16 bytes) and its strings.
+
+| File | Disk | Where | At | Bytes | Records | Code | Start, end | What | Also |
+|---|---|---|---|---|---|---|---|---|---|
+| [0001-ASG-O-slack.bin](binary/0001-ASG-O-slack.bin) | 0001 | ASG-O slack | T15 S6 | 1014 | 6 | 03EC-06FE relocatable | cut, end record | unknown: relocatable code that shares nothing with the programs on the disks | 0005 ASG-O slack, 0011 ASG-O slack, 0019 ASG-O slack, 0020 ASG-O slack, 0021 ASG-O slack, 0023 ASG-O slack |
+| [0001-FM-O-slack.bin](binary/0001-FM-O-slack.bin) | 0001 | FM-O slack | T17 S3 | 3769 | 17 | 01F6-0D13 relocatable | cut, end record | relocatable code sharing routines and the character table with the telecom systems: a telecom module? **guess** | 0008 free g16-20, 0009 free g16-20, 0011 FM-O slack, 0020 FM-O slack, 0021 FM-O slack, 0023 FM-O slack |
+| [0001-IMP-O-slack.bin](binary/0001-IMP-O-slack.bin) | 0001 | IMP-O slack | T16 S5 | 2458 | 14 | 0099-3A8B absolute | cut, end record | Prologue, a build not on the disks: absolute, with the character table of the telecom systems (B, G), closest to B | 0010 IMP-O slack, 0011 IMP-O slack, 0020 IMP-O slack, 0021 IMP-O slack, 0023 IMP-O slack |
+| [0001-PORTAL-O-slack.bin](binary/0001-PORTAL-O-slack.bin) | 0001 | PORTAL-O slack | T10 S6 | 1921 | 14 | 0099-2375 both | cut, end record | Prologue 1.9, a build not on the disks: A's boot command (`ASG,CI,LAAUTO`) with the R.E.E. banner (A has it blanked); absolute and relocatable records | 0020 PORTAL-O slack, 0021 PORTAL-O slack |
+| [0005-FM-O-slack.bin](binary/0005-FM-O-slack.bin) | 0005 | FM-O slack | T24 S3 | 3325 | 13 | 01F6-0BC1 relocatable | cut, cut | the same family as 0001's FM-O slack, another build | 0015 FM-O slack, 0019 FM-O slack |
+| [0005-PATCH-O-slack.bin](binary/0005-PATCH-O-slack.bin) | 0005 | PATCH-O slack | T21 S11 | 1279 | 5 | 07D7-0BC2 relocatable | cut, cut | code sharing a fifth of its runs with MACZ80: another build of it, or of a module it shares | 0014 PATCH-O slack, 0015 PATCH-O slack, 0019 PATCH-O slack |
+| [0006-TESTV-S-slack.bin](binary/0006-TESTV-S-slack.bin) | 0006 | TESTV-S slack | T32 S3 | 1343 | 8 | 0256-064B relocatable | cut, end record | the "TM" program: its messages ("Attention la machine dispose maintenant d'une nouvelle ressource : 'TM'"); see tm/ among the texts | 0012 TESTV-S slack |
+| [0008-COM-S-slack.bin](binary/0008-COM-S-slack.bin) | 0008 | COM-S slack | T24 S2 | 3584 | 14 | 00FB-0BC4 relocatable | cut, cut | CP 1.9, another build: the first half (its messages), probably the same as free g25-34's | 0009 COM-S slack |
+| [0008-free-g16-20.bin](binary/0008-free-g16-20.bin) | 0008 | free g16-20 | T20 S3 | 1248 | 9 | 0099-528D absolute | cut, end record | Prologue 1.9, a build not on the disks: absolute, the R.E.E. banner, closest to G (TELECOM-O) | 0009 free g16-20 |
+| [0008-free-g25-34.bin](binary/0008-free-g25-34.bin) | 0008 | free g25-34 | T25 S1 | 3816 | 19 | 0CBF-18FA relocatable | cut, end record | CP 1.9, another build: the second half (volume overflow messages) | 0009 free g25-34 |
+| [0013-MAC-O-slack.bin](binary/0013-MAC-O-slack.bin) | 0013 | MAC-O slack | T19 S13 | 1842 | 10 | 26F8-2D59 relocatable | cut, end record | MACZ80, another build: the macro expansion and the Z80 operand tables ("TROP D'EXPANSIONS DE MACRO EMBOITES") |  |
