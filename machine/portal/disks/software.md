@@ -424,3 +424,19 @@ P A I E", "etab. sec. s-sec.") on 0002 and 0016, and runs of `e` and
 records like `DV9999AC91 … R9999  AC- 81` on 0003, 0004, 0017, 0018;
 RETOUR is binary; LABEL has records like `0055000 … 00228527 ASSURANCE
 R7125`. Test data, as the portal repo's README says.
+
+## 7. Leftovers
+
+The free granules and the ends of the files hold about 180 KB of text
+besides the files: [leftovers/](leftovers/README.md) has it, by what
+it is. Mostly R2E's own sources: of `/`, ASG, CPS, ED, EX, FM, LOEXT,
+MACZ80, MEM, MM, MODIMP, PATCH, STATUS (a program's slack often holds
+its own source), of Prologue's file system (the NGF), of line drivers
+(BSC, asynchronous, "TM"), of another machine's screen driver; and BAL
+programs, among them a version 2 of the transmission test. Six deleted
+files are still whole, TR 3.6-1 and the older VERIF-S among them
+(leftovers/recovered/).
+
+The asynchronous driver's source documents port 01H's bits: in, bit 0
+character received, 1 error, 2 DSR, 3 carrier detect, 4 CTS, 7 ready
+to send; out, bit 2 DTR, bit 3 the baud rate's selection, "no use".

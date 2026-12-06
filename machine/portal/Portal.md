@@ -43,7 +43,7 @@ through an acknowledge callback (the 8259 answers with a CALL), RST 5.5,
 | 11H in | the key (7 bits), which reading takes **known** |
 | 11H out | logged: 00 at reset, 30 before booting, 08 and 38 under Prologue. TRANSP-S (disk 0010) calls 11H the serial line's port and sets its low nibble to 0DH for 300 baud; LOEXT-O ORs 0DH into it **seen** |
 | 00H out | the serial line's data: kept in `serial` (machine.serial, portal_serial). IMP-O, MODIMP-O, MODENS-O and TELECOM-O send to it **seen** |
-| 01H | the serial line's command and status: reads FFH (ready). TRANSP-S: out 04H DTR, 06H DTR and RTS; in bit 0 a character received, 2 DSR, 4 CTS, 7 sent. IMP-S waits for bit 7 and bits 3 and 5 (`AND 40`, "CTS") **seen** |
+| 01H | the serial line's command and status: reads FFH (ready). TRANSP-S: out 04H DTR, 06H DTR and RTS; in bit 0 a character received, 2 DSR, 4 CTS, 7 sent; a driver's source in the disks' leftovers adds 1 error, 3 carrier detect, and out bit 3 the baud rate's selection, "no use". IMP-S waits for bit 7 and bits 3 and 5 (`AND 40`, "CTS") **seen** |
 | 40H-48H | the 8257 DMA: channel 0 for the floppy **known**; autoload, TC stop |
 | 50H, 51H | the µPD765: status, data **known**; DMA mode only; four drives |
 | 60H, 61H | the 8259, single, 8085 mode **known**; IR6 the floppy **known** |

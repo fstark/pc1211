@@ -32,6 +32,8 @@ Each disk has a page, NNNN.md: its label, the dump's state, its
 volume, what it boots to, its files, what is left in its free space.
 [software.md](software.md) says what the programs and files are, from
 running them in the emulator.
+[leftovers/](leftovers/README.md) holds the text recovered from their
+free space and from the ends of their files, mostly R2E's sources.
 
 | Disk | Volume | Boots to | Holds | Same as |
 |---|---|---|---|---|
