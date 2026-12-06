@@ -441,7 +441,11 @@ void draw_body(const Draw& g) {
 }
 
 const char* kAnnun[8] = {"SHFT", "DEG", "RAD", "GRAD", "DEF", "RUN", "PRO", "RESERVE"};
-const int kAnnunCol[8] = {0, 5, 7, 9, 13, 15, 17, 19};
+// The centre of each, in character cells from the left edge of the first
+// (cell i spans i .. i + 1, its gap column included), measured on photos
+// of the user's PC-1211 against a full line of digits
+// (reference/PC-1211-IND*.jpg); RAD and GRAD are two separate words.
+const float kAnnunAt[8] = {2.73f, 6.63f, 8.49f, 10.58f, 14.50f, 16.35f, 18.20f, 20.67f};
 
 void draw_display(const Draw& g, App& a) {
     // the LCD in its chamfered silver frame, the glass's corners round
@@ -468,12 +472,13 @@ void draw_display(const Draw& g, App& a) {
     // every element of the LCD shows faintly when unlit: the annunciators
     // and the battery dot as the character dots do
     const ImU32 lit = rgb(30, 32, 12, 230), unlit = rgb(0, 0, 0, 16);
-    for (int i = 0; i < 8; ++i) {
-        Draw::Ink in = g.ink(a.bold, kAnnun[i], 26);
-        g.legend(x0 + kAnnunCol[i] * cell + (in.x1 - in.x0) / 2, gy + 29, kAnnun[i], 19,
+    // the words centred 3 dot rows above the characters' top, the battery
+    // dot over the middle of the last cell, a little higher (photos)
+    for (int i = 0; i < 8; ++i)
+        g.legend(x0 + kAnnunAt[i] * cell, gy + 29, kAnnun[i], 19,
                  a.power && (a.annun >> i & 1) ? lit : unlit);
-    }
-    g.rect(gx + gw - 46, gy + 24, 10, 10, a.power ? rgb(64, 66, 34, 200) : unlit, 5);   // battery
+    const float bat = 13, bx = x0 + 23.40f * cell, by = y0 - 3.3f * pitch;
+    g.rect(bx - bat / 2, by - bat / 2, bat, bat, a.power ? rgb(64, 66, 34, 200) : unlit, bat / 2);
     for (int c = 0; c < 24; ++c) {
         uint8_t code = a.power ? a.cells[size_t(c)] : 0x11;
         if (a.power && c == a.cur_col && blink)
