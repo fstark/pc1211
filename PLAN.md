@@ -120,8 +120,10 @@ push.
      the display, the cursor, the annunciators, the files). Until step 2
      it has no default: run alone it says so and fails; the root
      `make check` names the 8085 one.
-   * `check.py` already takes any implementation (`test_basic.py` runs
-     its programs on the 8085); unchanged.
+   * `check.py` and the replay do not take an implementation yet: they
+     build the reference themselves, and `test_basic.py` swaps the
+     module's class to run them on the 8085. Step 2.2 gives them a
+     parameter (c/Design.md section 7).
    * The display table `test_machine.py` borrows from `test_basic.py`
      (`SHOWN`: the reference's `CHARS` with EXPM shown as E) moves into
      `reference.py`.
