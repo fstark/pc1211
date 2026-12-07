@@ -1109,13 +1109,15 @@ def typed_after(lines, k):
     return keys
 
 
-def replay(path, programs=True, verbose=False):
+def replay(path, programs=True, verbose=False, Basic=None):
     """Replay one corpus on a machine kept across its entries (later
     entries reuse earlier memories, as on the real machine). An entry that
-    types program lines starts with NEW. Returns (match, differ, todo)."""
+    types program lines starts with NEW. Basic: the implementation's class
+    (basic/impl.py), the reference's by default. Returns (match, differ,
+    todo)."""
     with open(path, encoding='utf-8') as f:
         text = f.read()
-    m = Basic()
+    m = (Basic or globals()['Basic'])()
     ok = bad = todo = 0
     name = os.path.basename(path)
     for tid, lines in M.entries(text):

@@ -2,6 +2,7 @@
 """Check programs against the basic reference.
 
     python3 basic/programs/check.py [file.bas ...]     (default: all)
+    PC1211_IMPL=c python3 basic/programs/check.py      on another implementation
 
 book/ holds the programs of 119 Practical Programs for the TRS-80 Pocket
 Computer (J. C. Craig, Tab Books 1982), aldweb/ one program by Laurent
@@ -109,13 +110,15 @@ def same_values(a, b):
         for x, y in zip(na, nb))
 
 
-def check(path):
+def check(path, Basic=None):
     """(problems, formats): what is wrong, and the displays that differ
-    only in number formatting."""
+    only in number formatting. Basic: the implementation's class
+    (basic/impl.py), the reference's by default."""
+    Basic = Basic or B.Basic
     problems, formats = [], []
     here = os.path.dirname(os.path.abspath(path))
     lines, meta = parse(path)
-    own = B.Basic()                 # the book counts the subroutines
+    own = Basic()                   # the book counts the subroutines
     for f in meta['uses']:          # a program needs, with it
         for ln in parse(os.path.join(here, f))[0]:
             own.enter(ln)
@@ -127,7 +130,7 @@ def check(path):
     elif meta['steps'] is not None and own.plen != meta['steps']:
         problems.append('%d steps, the book says %d' % (own.plen,
                                                        meta['steps']))
-    m = B.Basic()
+    m = Basic()
     m.mode = meta['mode']
     m.budget = BUDGET
     first = ['driver.bas'] if meta['driver'] else []
@@ -166,11 +169,17 @@ if __name__ == '__main__':
     files = args or sorted(
         f for f in glob.glob(os.path.join(HERE, '*', '*.bas'))
         if os.path.basename(f) != 'driver.bas')
+    # the implementation: PC1211_IMPL (basic/impl.py), the reference here
+    sys.path.insert(0, os.path.join(HERE, '..'))
+    import impl
+    chosen = impl.load() if os.environ.get('PC1211_IMPL') else None
     bad = fmt = 0
     for f in files:
         try:
-            p, q = check(f)
-        except B.Err as ex:
+            p, q = check(f, chosen.Basic if chosen else None)
+        except Exception as ex:             # a PC-1211 error, whoever raised it
+            if not isinstance(getattr(ex, 'code', None), int):
+                raise
             p, q = ['error %d while loading' % ex.code], []
         bad += bool(p)
         fmt += bool(q) and not p
