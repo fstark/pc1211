@@ -77,6 +77,12 @@ Sources are marked:
   the PC-1211 lays out a number in those 8 bytes is unknown: our layout
   (math/Core.md) is our own, and a data tape would show the real one.
 
+On the Portal the cassette is the floppy (machine/Machine.md section 10,
+machine/portal/Portal.md section 5): a program's file keeps the bytes
+the tape carries between its name and its end mark, without the
+checksums (`tape.program_of` gives a .bas file's); a data file, the
+memories as they are in memory.
+
 ## tape.py
 
 * `read file.wav` shows the identifier and name, checks every checksum,

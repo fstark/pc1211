@@ -100,6 +100,8 @@ class Emu:
         self.out_of_time = False
         self.out = []
         self.cycles = 0
+        self.tape = None                # as reference.Basic.tape
+        self._tape_result = 0xFF
         self._call('BINIT')
 
     def _call(self, name, what=''):
@@ -138,8 +140,20 @@ class Emu:
         if port == 0xF0:
             raw = self.cpu.read(self.cpu.hl, 24)
             self.out.append(''.join(SHOWN.get(b, '?') for b in raw))
+        elif port == 0xF3:              # TAPE: K_NI unless self.tape
+            self._tape_result = 0xFF
+            if self.tape:
+                name = B.decode(bytes(self.cpu.read(self.cpu.de, 7))
+                                .rstrip(b'\0'))
+                try:
+                    self.tape(a, name, self.cpu.hl)
+                    self._tape_result = 0
+                except B.Err as ex:
+                    self._tape_result = ex.code
 
     def _in(self, port):
+        if port == 0xF3:
+            return self._tape_result
         if port == 0xF1:
             if not self.keys:
                 return 2
@@ -233,6 +247,7 @@ def side_by_side_corpus(path):
     with open(path, encoding='utf-8') as f:
         text = f.read()
     ref, emu = B.Basic(), Emu()
+    ref.budget = emu.budget = 20000     # an endless loop typed (UC03)
     n = bad = 0
     for tid, lines in M.entries(text):
         if any(re.match(r'^\d+ ?\S', ln) for ln in lines):
@@ -287,6 +302,53 @@ def side_by_side_programs():
             bad += 1
             print('%s: %s' % (os.path.relpath(path, HERE), d))
     print('%d programs side by side, %d differ' % (len(files), bad))
+    return bad
+
+
+def side_by_side_tape():
+    """The tape statements parsed alike: both machines get a tape that
+    records its calls (and fails on the name ERR, error 5), and the
+    calls, displays and RAM are compared."""
+    cases = [
+        (['10 A=1'], 'CSAVE "PROG-1"'), ([], 'CSAVE "ABCDEFGHI"'),
+        ([], 'CSAVE 5'), ([], 'CSAVE'), ([], 'CLOAD "X"'),
+        ([], 'CLOAD? "X"'), ([], 'CLOAD "X":A=2'), ([], 'CLOAD "X" 3'),
+        ([], 'A$="NAME":CSAVE A$'), ([], 'CSAVE "ERR"'),
+        ([], 'PRINT #"D"'), ([], 'PRINT# "D";A(5)'), ([], 'INPUT#"D";Z'),
+        ([], 'INPUT #"D";B$'), ([], 'PRINT #"D";A(300)'),
+        ([], 'PRINT #"D";5'), ([], 'INPUT #"ERR"'),
+        (['10 A=1:CHAIN "P"', '20 PRINT 2'], 'RUN'),
+        (['10 CHAIN "P",20', '20 PRINT 2'], 'RUN'),
+        (['10 "L" PRINT 1:END', '20 CHAIN "P","L"'], 'RUN 20'),
+        (['10 B$="L":CHAIN "P",B$', '20 "L" PRINT 3'], 'RUN'),
+        (['10 CHAIN "P",99'], 'RUN'), (['10 CSAVE "X"'], 'RUN'),
+        (['10 CLOAD? "X"'], 'RUN'), (['10 PRINT #"D";C:PRINT 1'], 'RUN'),
+        (['10 INPUT #"ERR"'], 'RUN'), (['10 PRINT 1'], 'CHAIN "P"'),
+        (['10 PRINT 1', '20 PRINT 2'], 'CHAIN "P",20'),
+    ]
+    bad = 0
+    for lines, cmd in cases:
+        ref, emu = B.Basic(), Emu()
+        calls = {}
+        for m in (ref, emu):
+            log = calls[id(m)] = []
+
+            def tape(op, name, cell, log=log):
+                log.append((op, name, cell))
+                if name == 'ERR':
+                    raise B.Err(5)
+            m.tape = tape
+            m.budget = 2000
+        d = None
+        for ln in lines:
+            d = d or step(ref, emu, 'enter', ln)
+        d = d or step(ref, emu, 'command', cmd)
+        if not d and calls[id(ref)] != calls[id(emu)]:
+            d = 'calls: ref %r, 8085 %r' % (calls[id(ref)], calls[id(emu)])
+        if d:
+            bad += 1
+            print('tape %r: %s' % (cmd, d))
+    print('%d tape statements side by side, %d differ' % (len(cases), bad))
     return bad
 
 
@@ -463,6 +525,7 @@ if __name__ == '__main__':
     for c in corpora + [os.path.join(ROOT, 'math', 'Oracle_Math.md')]:
         bad += side_by_side_corpus(c)
     bad += side_by_side_programs()
+    bad += side_by_side_tape()
     bad += random_run(1211)
     bad += random_edits(1211)
     sys.exit(1 if bad else 0)

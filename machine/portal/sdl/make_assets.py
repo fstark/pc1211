@@ -63,7 +63,7 @@ def main(rom_path, out):
     table = []
     for i, (name, image, sheet) in enumerate(DISKS):
         if image is None:
-            data = mkdisk.disk(mkdisk.assemble_pc1211())
+            data = mkdisk.pc1211_disk()
         else:
             with open(os.path.join(HERE, '..', 'disks', image), 'rb') as f:
                 data = f.read()

@@ -120,6 +120,9 @@ _CODES = {
 }
 TOK = {w: b for b, w in _CODES.items()}
 assert sorted(TOK) == sorted(KEYWORDS)
+# The tape statements (manual pp.77-83) as the operations basic hands to
+# the machine layer, which saves and loads (machine/Machine.md section 10).
+CSAVE, CLOAD, CLOAD_V, CHAIN, PRINT_H, INPUT_H = 1, 2, 3, 4, 5, 6
 RELATIONS = {'>=': 0x82, '<=': 0x83, '<>': 0x84}     # one step each
 TOK.update(RELATIONS)
 TOK['√'] = SQR
@@ -292,6 +295,8 @@ class Basic:
         self.budget = None               # statements per RUN, for tools
         self.out_of_time = False
         self.debug = False               # DEBUG: stop leaving a line
+        self.tape = None                 # the machine layer's tape: a
+        # function (operation, name, cell) raising Err; None: not written
 
     # ------------------------------------------------------------ cells
     def cell(self, n):
@@ -580,6 +585,11 @@ class Basic:
         b = r[p]
         if b == TOK['LET']:
             return self.let(p + 1)
+        op, q = self.tape_op(p)
+        if op in (CSAVE, CLOAD, CLOAD_V):
+            raise Err(1)                 # typed only (manual pp.77-79)
+        if op:
+            return self.tape_(op, q)
         if b == TOK['REM']:
             return r.index(EOL, p)
         if b in (TOK['PRINT'], TOK['PAUSE']):
@@ -631,6 +641,53 @@ class Basic:
         if b >= 0x80:
             raise NotImplementedError(NAME[b])
         return self.let(p)
+
+    def tape_op(self, p):
+        """The tape statement whose keyword is at p: (operation, p after
+        it and its `?` or `#`), or (None, p)."""
+        r = self.ram
+        b = r[p]
+        if b == TOK['CSAVE']:
+            return CSAVE, p + 1
+        if b == TOK['CHAIN']:
+            return CHAIN, p + 1
+        if b == TOK['CLOAD']:
+            if r[p + 1] == CODE['?']:
+                return CLOAD_V, p + 2
+            return CLOAD, p + 1
+        if b in (TOK['PRINT'], TOK['INPUT']) and r[p + 1] == CODE['#']:
+            return (PRINT_H if b == TOK['PRINT'] else INPUT_H), p + 2
+        return None, p
+
+    def tape_(self, op, p):
+        """CSAVE, CLOAD, CLOAD? "name"; CHAIN "name" [, line or label];
+        PRINT#, INPUT# "name" [; v]. The name is a string, its first 7
+        characters kept; v names the first memory (A or A$ by default,
+        error 4 past the memories). The machine layer does the rest
+        (self.tape). CHAIN runs the program loaded from its start or the
+        line named, the stacks emptied as RUN does. Returns where to go on,
+        as statement does."""
+        r = self.ram
+        v, p = self.expr(p)
+        if not isinstance(v, str):
+            raise Err(1)
+        cell, target = 1, None
+        if op == CHAIN and r[p] == CODE[',']:
+            target, p = self.expr(p + 1)
+        elif op in (PRINT_H, INPUT_H) and r[p] == CODE[';']:
+            cell, _, p = self.target(p + 1)
+            self.cell(cell)
+        if r[p] not in (CODE[':'], EOL):
+            raise Err(1)
+        if self.tape is None:
+            raise NotImplementedError('tape')
+        self.tape(op, v[:7], cell)
+        if op != CHAIN:
+            return p
+        self.gosubs = self.fors = 0
+        if target is not None:
+            return self.find(target)
+        return PROG + 2 if self.plen else None
 
     def let(self, p):
         """Assignments, several separated by commas (manual p.53)."""
@@ -876,6 +933,11 @@ class Basic:
                              TOK['GRAD']: 'GRAD'}[b]
             elif b == TOK['CONT']:
                 pass        # goes on after a break; the replay never breaks
+            elif self.tape_op(INBUF)[0]:
+                op, q = self.tape_op(INBUF)
+                start = self.tape_(op, q)
+                if op == CHAIN and start is not None:
+                    self.run_from(start, out)
             else:
                 if self.is_assignment(INBUF):
                     v, p = self.assign(INBUF)

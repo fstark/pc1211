@@ -128,7 +128,8 @@ Priorities, highest first (**manual** p.27):
 ## 4. Statements
 
 All the statements of the manual except AREAD, CONT, DEBUG and the
-cassette and printer ones, which belong to the machine layer.
+printer's, which belong to the machine layer; the cassette's are parsed
+here and done by the machine layer (machine/Machine.md section 10).
 
 * Assignment, with or without LET, several separated by commas. A number
   into a string variable or a string into a number variable is error 1; a
@@ -187,6 +188,16 @@ cassette and printer ones, which belong to the machine layer.
   machine/Machine.md); CONT with nothing broken does nothing. END ends
   the run. BEEP evaluates its count; the sound is the machine's.
   **manual** pp.69, 72
+* The cassette: CSAVE, CLOAD, CLOAD? `"name"`; CHAIN `"name"` [, line
+  or label]; PRINT#, INPUT# `"name"` [; v]. The name is a string (a
+  literal or a string memory), its first 7 characters kept; anything
+  else is error 1. v is a letter or A(n), $ or not, the first memory,
+  error 4 past the memories (A by default). After the statement, `:` or
+  the end of the line, else error 1. CSAVE, CLOAD and CLOAD? in a
+  program are error 1: the manual says they are typed only. CHAIN
+  evaluates its line or label before the program is loaded, then runs
+  the new one from there, the stacks emptied as RUN does. **manual**
+  pp.77-83; the rest is **choice**
 * The GOSUB stack holds 4 return addresses of 2 bytes, the FOR stack 4
   entries of 6 bytes (where to loop back, the cell, the limit and the step
   as two 12-bit numbers): the 32 bytes of the service manual's map.
@@ -195,7 +206,8 @@ cassette and printer ones, which belong to the machine layer.
 ## 5. RUN mode
 
 A line typed after `>` goes to the 80-step input buffer and is a command
-(RUN [n], NEW, CLEAR, MEM, LIST [n], DEGREE, RADIAN, GRAD) or an
+(RUN [n], NEW, CLEAR, MEM, LIST [n], DEGREE, RADIAN, GRAD, the
+cassette's statements) or an
 expression or assignment, whose value is displayed. RUN keeps the
 variables and empties the GOSUB and FOR stacks.
 

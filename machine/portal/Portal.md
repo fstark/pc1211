@@ -14,9 +14,12 @@ known; picked so that the software works, to check on the real machine).
     python3 machine/portal/test_portal.py           the tests
     machine/portal/disks/convert.sh                 the disk images, by hxcfe
     python3 machine/portal/mkdisk.py machine/portal/disks/pc1211.img
+                                                    the PC-1211 and its demo programs
     machine/portal/disks/write.sh                   a real disk, by Greaseweazle (disks/README.md)
     python3 machine/portal/mkdisk.py OUT.img machine/portal/probe.asm
                                                     a probe of the real machine (below)
+    python3 machine/portal/mkdisk.py OUT.img machine/portal/fdtest.asm
+                                                    a test of the floppy's writing (section 5)
 
 ## 1. Files
 
@@ -27,7 +30,9 @@ known; picked so that the software works, to check on the real machine).
 | portal.py | the Python wrapper (`Portal`); builds libportal with the Makefile |
 | test_portal.py | the tests |
 | pc1211.asm | the PC-1211 (core, basic, machine layer) over the Portal's hardware |
-| mkdisk.py | a disk the boot ROM loads pc1211.asm from |
+| fdc.asm | the floppy, polled: read and write a sector, the motor (section 5) |
+| fdtest.asm | a disk testing fdc.asm on the real machine (section 5) |
+| mkdisk.py | a disk the boot ROM loads pc1211.asm from, with the demo programs |
 | disks/ | the images of the original disks, made by hxcfe (README.md) |
 | sdl/ | the front end: the display drawn, the keyboard typed (section 6) |
 
@@ -44,7 +49,7 @@ through an acknowledge callback (the 8259 answers with a CALL), RST 5.5,
 | 10H in | 42H at rest **seen** (probe.asm, on the real machine). Bit 0 a key is ready **known**; bit 1 clear while a key is down **seen**; bit 6 the printer ready, bit 7 the printer took the character strobed: Prologue (0010) waits for 6 before a character, for 7 after its strobe **seen**; the emulator sets 7 at the strobe until it is read once **guess** |
 | 10H out | the printer: a character, bit 7 its strobe; it is taken on the strobe's fall **seen** (disk 0010's printer routine) |
 | 11H in | the key (7 bits), which reading takes **known** |
-| 11H out | logged: 00 at reset, 30 before booting, 08 and 38 under Prologue. TRANSP-S (disk 0010) calls 11H the serial line's port and sets its low nibble to 0DH for 300 baud; LOEXT-O ORs 0DH into it **seen** |
+| 11H out | logged: 00 at reset, 30 before booting, 08 and 38 under Prologue. TRANSP-S (disk 0010) calls 11H the serial line's port and sets its low nibble to 0DH for 300 baud; LOEXT-O ORs 0DH into it **seen**. Bits 4-5 the floppy's motor: the ROM writes 30H, then waits 0.6 s (at 3 MHz) before its first read (F895H-F8A2H in its RAM copy); Prologue writes 38H before reading the catalog **guess** |
 | 00H out | the serial line's data: kept in `serial` (machine.serial, portal_serial). IMP-O, MODIMP-O, MODENS-O and TELECOM-O send to it **seen** |
 | 01H | the serial line's command and status: reads FFH (ready). TRANSP-S: out 04H DTR, 06H DTR and RTS; in bit 0 a character received, 2 DSR, 4 CTS, 7 sent; a driver's source in the disks' leftovers adds 1 error, 3 carrier detect, and out bit 3 the baud rate's selection, "no use". IMP-S waits for bit 7 and bits 3 and 5 (`AND 40`, "CTS") **seen** |
 | 40H-48H | the 8257 DMA: channel 0 for the floppy **known**; autoload, TC stop |
@@ -155,6 +160,82 @@ records (C2H) at absolute addresses, then an execute record (C6H) at
 ENTRY; the rest E5. `10 FOR I=1 TO 100:NEXT I` takes 0.6 s, against
 24 s on the PC-1211.
 
+### The tape on the floppy
+
+The cassette's statements (machine/Machine.md section 10) keep their
+files on the disk in drive 0, the disk the PC-1211 booted from or any
+other put there after: HLOAD, HSAVE and HDEL in pc1211.asm, over
+fdc.asm. **choice**, agreed with the user: the Portal has one drive.
+
+* One file a track, tracks 0-39: sector 1 its header, its data from
+  sector 2 (3840 bytes at most; a program is 1424 at most, data 1632).
+  The header: `PC-1211` and 01H, the file's kind (80H program, 81H
+  reserve programs, 8FH data) and name (7 PC-1211 codes, 0-padded), its
+  length (a word), zeros.
+* A track whose sector 1 is all E5H, as formatted, is free; one whose
+  sector 1 starts with that magic holds a file; any other (the boot
+  records from sector 128, a Prologue disk's catalog, a track that does
+  not read) is never written. So the boot image (tracks 8-12 now)
+  needs no list of its own, and a Prologue disk is left alone.
+* Saving writes the data first and the header last, on the first free
+  track; then the file it replaces loses its header (all E5H again). A
+  disk with no free track takes the file over the one it replaces, or
+  says error 5. Deleting writes the header E5H.
+* Loading and deleting read the tracks' sector 1 in turn until the
+  file; saving reads all 40 (the one it replaces, the first free). Two
+  tracks in a row that do not read end the search: no disk, or the end
+  of a 35-track one.
+* Ctrl+L (0CH, unused by the keys) lists the files, one a line, the
+  cells kept as Ctrl+H keeps them: `PRO TUNNELS 1349 STEPS`, `RSV KEYS
+  48 STEPS`, `DAT SCORES 204 MEMORIES`; a key the next, Esc or Ctrl+L
+  back; at the end `2 FILES, 33 TRACKS FREE`. A track that does not
+  read shows too, with the 765's ST0 ST1 ST2: `TRACK 35 NOT READ: 40 04
+  00` (no data). **choice**
+
+fdc.asm does what the ROM does (its code, ../micral-p2's disassembly
+and the bytes left in its RAM after a boot), but polls the 765's status
+instead of waiting for its interrupt (IR6 stays masked):
+
+* Specify 03 53 30 (step rate 5, head unload 3, head load 18H, DMA).
+* Read and write data: 46H and 45H (MFM), head 0, N = 1 (256 bytes),
+  GPL 20H, DTL 00, as the ROM reads; EOT the sector itself, so a 765
+  whose TC would not come stops there anyway (then ST0 40H with ST1 80H,
+  end of cylinder, counts as done). The ROM has EOT 16. **guess** for
+  writing: the ROM never writes.
+* The 8257's channel 0: the address, the count 0FFH with 40H (the DMA
+  writes memory: a read) or 80H (a write), the mode E5H (the ROM's:
+  channel 0 and 2, autoload, TC stop, extended write); E4H first, which
+  resets its byte flip-flop.
+* A command byte when the 765 is not busy and asks for one (RQM, DIO
+  0); the result bytes until it is no longer busy. A seek or
+  recalibrate ends with Sense Interrupt Status's ST0 having seek end
+  (20H): 80H (nothing yet) and C0H-C3H (a drive's ready line changed)
+  are passed over; it is good when its bits 7-6 are 0, all the ROM
+  looks at. Then 20 ms for the head to settle. Every wait gives up
+  after a few seconds: no disk, no index.
+* Before the first command, after Specify, Sense Interrupt Status until
+  80H: what the 765 still had to say (after the ROM, ready changes).
+* Three tries 0.3 s apart, recalibrating before each again (the ROM
+  tries for ever). The motor: 30H on port 11H and the ROM's 0.6 s wait
+  when it was off; off (00H) 3 s after the last sector, from the tick.
+* On the real Portal (2026-12-06), the first version found the file on
+  track 1 but not the one on track 0, the first track read: its three
+  quick tries failed. A stale status answered as the seek's (it took
+  any first answer but 80H), or the drive not ready yet after the
+  spin-up: either fits, and the above is for both. To check.
+
+The PC-1211's disk (mkdisk.py's default, and the front end's built-in
+one) carries the demo programs: basic/programs' files tagged `# demo
+NAME`, now CANNON (Sharp's Cannon Shot Game) and TUNNELS (Tunnels &
+Traps). `CLOAD "TUNNELS"` then RUN.
+
+fdtest.asm (mkdisk.py OUT.img fdtest.asm) tests fdc.asm on the real
+machine with the disk it boots from: it reads track 0, keeps track 39,
+writes it with a pattern, reads it back, writes it back as it was, and
+shows `FLOPPY OK: READ WRITE CHECK`, or the step that failed with the
+track, the sector and the 765's ST0 ST1 ST2 in hex (`WRITE 27 01 40 02
+00`: track 39 write protected).
+
 ## 6. The front end
 
 sdl/ draws the 32 cells as red 16-segment characters (the DL1416T's 64,
@@ -200,10 +281,17 @@ machine/sdl's build instead of the network:
 
 1. The 8253's clock and wiring, the interrupt lines of the keyboard,
    the UART (IM6402) and the 2652; ports 00H and 01H (section 4).
-2. Port 11H's output bits (the motor?), port 10H's bits 6 and 7.
+2. Port 11H's output bits: 4-5 the motor (section 2), the others;
+   port 10H's bits 6 and 7.
 3. The CPU clock.
 4. The keyboard (seen, keyboard.bin): AZERTY, tables for Shift (40H),
    Ctrl (80H, a guess) and the lock (200H: capitals, digits
    unshifted). Is the lock on after a reset?
 5. Does the ROM mirror elsewhere while SOD is low; do writes reach the
    RAM under it?
+6. Writing on the real drive: fdtest.asm, then CSAVE.
+7. ../portal/roms/portal_variant.bin, "from another machine", is not
+   another ROM: its 173 bytes that differ from portal.bin all lose bits
+   (mostly 7 and 6: the JMP F800H at 0014H reads 43H 00H F8H), all in
+   the 432H bytes used. A bad read of the same ROM, it seems; it does
+   not boot here.

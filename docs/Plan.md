@@ -156,6 +156,13 @@ kept hard: a file belongs to one of the three.
      Prologue 1.5 boots from disk 0010 and lists it, and the PC-1211
      boots from a disk mkdisk.py makes, over a Portal hardware layer
      (pc1211.asm). Next: a front end (SDL), checks on the real Portal.
+  5. The cassette on the Portal's floppy (2026-12-06): basic parses
+     CSAVE, CLOAD, CLOAD?, CHAIN, PRINT#, INPUT# and calls the machine
+     layer's TAPE (Machine.md section 10), which keeps files through
+     three new hardware routines; the Portal keeps them one a track on
+     its disk (fdc.asm, a polled driver after the boot ROM's), lists
+     them on Ctrl+L, and boots a disk carrying two demo games. The
+     floppy's writing is still to check on the real Portal (fdtest.asm).
   The real PC-1211 is about 30 times slower than the 8085 version (UB07):
   matching its speed would be a choice, not a constraint.
 

@@ -147,9 +147,11 @@ RUN
 ### UC02 Which held keys repeat. Held 2 s, a key repeats or does nothing more (◀ ▶ repeat while editing)
 In PRO, with 10 A=1, 20 A=2 and 30 A=3 stored: hold ↓, then ↑.
 In RUN, type 12345 and ◀ back to the 1: hold DEL, then INS, then a digit, then SPC.
-= (for each: repeats or not)
+#For each: repeats or not.
+=
 
 ### UC03 The display while a program runs. The typed RUN stays, or the cells go blank (the RUN annunciator on or off)
 10 GOTO 10
 RUN
-= (the 24 columns between | | and the annunciators lit, then ON to stop)
+#The 24 columns between | | and the annunciators lit, then ON to stop.
+=

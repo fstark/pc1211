@@ -1,7 +1,8 @@
 // The PC-1211 front end (docs/Plan.md, step 3): the machine binary in the
 // 8085 emulator at 2 MHz, its hardware layer (machine/Machine.md section 1)
 // answered here as the Python tests answer it: HKEY E0H, HHELD E1H, HSHOW
-// E2H, HTIME E3H/E4H, HBEEP E5H. The PC-1211 is drawn: the keys can be
+// E2H, HTIME E3H/E4H, HBEEP E5H, the files HLOAD HSAVE HDEL E6H (kept for
+// the session, lost at the end). The PC-1211 is drawn: the keys can be
 // clicked, or typed on the computer's keyboard (see kHelp).
 #define SDL_MAIN_USE_CALLBACKS 1
 #include <SDL3/SDL.h>
@@ -14,6 +15,7 @@
 #include <cstdint>
 #include <cstring>
 #include <deque>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -182,7 +184,32 @@ struct App {
     const char* shot = nullptr;       // PC1211_SHOT: save a frame, quit
     int frames = 0;
     float scale = 1, ox = 0, oy = 0;  // drawing units to pixels
+    std::map<std::array<uint8_t, 8>, std::vector<uint8_t>> files;  // by header
+    uint8_t file_result = 0xFF;
 };
+
+// HLOAD (1), HSAVE (2), HDEL (3) on a.files: the result, 0 done, 1 none,
+// 2 too long (Machine.md section 1).
+uint8_t file_op(App& a, uint8_t op) {
+    i8085& c = a.cpu;
+    auto at = [&](uint8_t h, uint8_t l) { return uint16_t(h << 8 | l); };
+    std::array<uint8_t, 8> key{};
+    for (size_t i = 0; i < key.size(); ++i) key[i] = c.mem[uint16_t(at(c.h, c.l) + i)];
+    uint16_t de = at(c.d, c.e), bc = at(c.b, c.c);
+    if (op == 1) {
+        auto it = a.files.find(key);
+        if (it == a.files.end()) return 1;
+        if (it->second.size() > bc) return 2;
+        for (size_t i = 0; i < it->second.size(); ++i) c.mem[uint16_t(de + i)] = it->second[i];
+        c.b = uint8_t(it->second.size() >> 8);
+        c.c = uint8_t(it->second.size());
+    } else if (op == 2) {
+        a.files[key].assign(&c.mem[de], &c.mem[de] + bc);
+    } else {
+        a.files.erase(key);
+    }
+    return 0;
+}
 
 void beep(App& a) {
     if (!a.audio) return;
@@ -213,12 +240,14 @@ uint8_t port_in(void* ctx, uint8_t port) {
         return uint8_t(a.ms_latch);
     case 0xE4:
         return uint8_t(a.ms_latch >> 8);
+    case 0xE6:                                                  // the files
+        return a.file_result;
     default:
         return 0xFF;
     }
 }
 
-void port_out(void* ctx, uint8_t port, uint8_t) {
+void port_out(void* ctx, uint8_t port, uint8_t v) {
     App& a = *static_cast<App*>(ctx);
     i8085& c = a.cpu;
     if (port == 0xE2) {                                         // HSHOW
@@ -229,6 +258,8 @@ void port_out(void* ctx, uint8_t port, uint8_t) {
         a.cur_kind = c.c;
     } else if (port == 0xE5) {
         beep(a);
+    } else if (port == 0xE6) {
+        a.file_result = file_op(a, v);
     }
 }
 

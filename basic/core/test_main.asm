@@ -18,3 +18,9 @@ BRKCHK: in      0F2h                    ; bit 0: stop the run
         rrc
         ret
 BEEPN:  ret                             ; the sound is the machine's
+TAPE:   out     0F3h                    ; A operation, DE name, HL memory
+        in      0F3h                    ; 0 done, else the error code
+        ora     a
+        rz
+        stc
+        ret

@@ -6,6 +6,7 @@ CORE_RAM        equ     0E000h          ; the core's scratch, one page
 BAS_RAM         equ     0A000h          ; basic's scratch, 1024 bytes
 MRAM            equ     0B000h          ; the machine's scratch, 1024 bytes
 IMG             equ     0C000h          ; the PC-1211 RAM image, 1792 bytes
+TBUF            equ     9800h           ; a file loaded, 2048 bytes
         org     1000h
         include "core.asm"
         include "basic.asm"
@@ -24,6 +25,17 @@ HBEEP:  out     0E5h
         ret
 HHELD:  in      0E1h                    ; bit 0: the key is held
         rrc
+        ret
+HLOAD:  mvi     a,1                     ; the files, kept by the tests:
+        jmp     hfile                   ; HL header, DE data, BC length
+HSAVE:  mvi     a,2
+        jmp     hfile
+HDEL:   mvi     a,3
+hfile:  out     0E6h
+        in      0E6h                    ; 0 done (BC set for HLOAD), else
+        ora     a                       ; the error
+        rz
+        stc
         ret
 ENTRY:  lxi     sp,0F000h
         jmp     MSTART

@@ -16,6 +16,7 @@ only tests a number's sign or whether it is zero.
 | DISP | show the 24 codes at HL. A gives the kind: 0 a result, an error or MEM; 1 PRINT; 2 PAUSE; 3 a LIST line; 4 BREAK AT |
 | GETLN | read a line typed at INPUT into TEXT (codes, 0-terminated). DE points to the prompt's characters (0 if none), C is its length. Returns A = 0 for a line, 1 for ENTER alone, 2 to stop the run |
 | BRKCHK | called before each statement of a run; CY set stops it |
+| TAPE | a cassette statement, parsed: A = the operation (1 CSAVE, 2 CLOAD, 3 CLOAD?, 4 CHAIN, 5 PRINT#, 6 INPUT#), DE = the name (7 codes, 0-padded), HL = the first memory for PRINT# and INPUT#. CY set with A = an error code shows it; K_NI (FFH): not written, as BSTAT 1 below. After CHAIN, basic runs the program loaded (machine/Machine.md section 10) |
 
 Since IMG is page-aligned, every memory is 8-byte aligned, so no value
 crosses a page, as the core requires.
@@ -27,7 +28,7 @@ crosses a page, as the core requires.
 | BINIT | power on: the image cleared, DEG, no USING |
 | BNEW | NEW |
 | BENTER | TEXT holds a line typed in PRO mode: insert, replace or delete it. Returns CY set with A = the error code if the line is refused |
-| BCMD | TEXT holds a line typed in RUN mode: run it, showing everything through DISP. Afterwards BSTAT is 0; 1 if a statement of the machine layer was reached (CONT, DEBUG, CSAVE, CLOAD, CHAIN, AREAD); 2 if BRKCHK stopped the run |
+| BCMD | TEXT holds a line typed in RUN mode: run it, showing everything through DISP. Afterwards BSTAT is 0; 1 if a statement not written yet was reached (a cassette statement whose TAPE answers K_NI); 2 if BRKCHK stopped the run |
 
 TEXT holds key codes, not text. The machine layer sends the PC-1211's
 codes: letters one by one (keywords are recognised by the tokenizer),

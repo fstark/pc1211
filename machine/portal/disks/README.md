@@ -73,8 +73,9 @@ a venv at the repo root (`venv/`, not kept):
     venv/bin/pip install git+https://github.com/keirf/greaseweazle@latest
     venv/bin/gw info                  the board, its firmware
 
-To write the PC-1211 disk (mkdisk.py run afresh), or any 35 or 40 track
-image, then read it back and compare:
+To write the PC-1211 disk (mkdisk.py run afresh: the PC-1211 and its
+demo programs), or any 35 or 40 track image, such as the floppy test
+(`mkdisk.py OUT.img fdtest.asm`), then read it back and compare:
 
     machine/portal/disks/write.sh [IMAGE]
 

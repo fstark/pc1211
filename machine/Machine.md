@@ -13,8 +13,8 @@ known; picked here, to check). Open questions are in the last section.
 
 The same machine binary runs on every host: the Python tests, the SDL
 front end and the Portal (machine/portal/pc1211.asm, Portal.md section 5).
-A host provides five routines; nothing else in the machine layer touches
-hardware.
+A host provides these routines, and a 2 KB buffer TBUF; nothing else in
+the machine layer touches hardware.
 
 | Routine | Does |
 |---|---|
@@ -23,8 +23,13 @@ hardware.
 | HSHOW | show the display: 24 cells at HL (PC-1211 codes), the annunciators in D (section 3), the cursor column in E (FFH none) and its kind in C (0 underscore, 1 block, 2 insertion frame); the host blinks it (below) |
 | HTIME | HL = a free-running count of milliseconds |
 | HBEEP | one beep |
+| HLOAD | the file whose header is at HL (a kind, then 7 name codes, 0-padded) into DE, BC bytes at most: CY clear, BC = its length; CY set, A = 1 no such file (nothing written), 2 failed, FFH no files kept |
+| HSAVE | BC bytes at DE as the file with header HL, replacing one with that header: CY set, A = 2 failed (full, the disk), FFH |
+| HDEL | the file with header HL gone (none: done): CY set, A = 2 failed, FFH |
 
-Tape and printer routines come later. Blinking is the host's: the
+The files stand for the cassette (section 10): the Python tests keep them
+in a dictionary, the SDL front end in memory for the session, the Portal
+on its floppy (Portal.md section 5). The printer's routines come later. Blinking is the host's: the
 DL1416T cells of the Portal cannot blink by themselves, and a window
 can draw a blinking cursor however it likes. **choice** The three
 cursors (**manual** p.11, pp.23-24, the user):
@@ -218,7 +223,50 @@ its console and errors to that server, whose log shows them. PC1211_KEYS and
 PC1211_SHOT (a BMP of the screen after the keys) are for checking the
 drawing.
 
-## 10. Open questions
+## 10. The tape
+
+The cassette's statements (**manual** pp.77-83) save to and load from
+the host's files (section 1); basic parses them (basic/Language.md
+section 4) and calls TAPE with the operation, the name and the first
+memory.
+
+* A file is a kind and a name. Kinds: 80H a program, 8FH data (the
+  tape's identifiers, Tape.md), 81H the reserve programs. **choice**: on
+  a tape the PC-1211 cannot tell a program from reserve programs
+  (**manual** p.79), so CLOAD in the wrong mode loads one as the other;
+  here they are kept apart.
+* The name: the first 7 characters of a string, a literal or a string
+  memory. **manual** p.77
+* CSAVE: the program (PLEN steps); in RESERVE the 48 reserve steps.
+  **manual** p.77
+* **choice**, the user's: CSAVE with nothing to save (no program; in
+  RESERVE, no reserve program) deletes the file of that name. The
+  PC-1211 only shows the prompt. A disk keeps one file a name: saving
+  again replaces it.
+* CLOAD: the file into the program memory (or the reserve memory), the
+  steps past it cleared; CONT no longer possible. A file not there is
+  error 5. **choice**: the PC-1211 searches the tape on until ON
+  (**manual** p.79); a disk has no tape to wind on, the user's choice.
+* The file loads into TBUF first, so a failed load changes nothing.
+  **choice**: on the PC-1211 an error during the transfer leaves the
+  program memory invalid (**manual** p.79).
+* CLOAD?: error 5 unless the file equals the memory, byte for byte;
+  with nothing in the memory, the prompt at once. **manual** pp.79-80
+* CHAIN: CLOAD of a program, then RUN from its start, the line or the
+  label given (evaluated before the load); the memories are kept, the
+  stacks emptied as RUN empties them. In a program or typed. **manual**
+  pp.80-81
+* PRINT#: the memories from the one named (A by default) to the last
+  one the program leaves free, 26 + (1424 - steps) / 8, as 8-byte cells
+  as they are in memory: the PC-1211's own layout on tape is unknown
+  (Tape.md). INPUT#: the file's cells into the memories from the one
+  named, until either ends. **manual** pp.81-82
+* CSAVE, CLOAD and CLOAD? in a program: error 1. **choice**: the manual
+  says they are typed only (pp.77-79).
+* A host with no files (FFH): the statement does nothing, as before
+  this was written.
+
+## 11. Open questions
 
 1. The cursor on a keyword step: which columns blink?
 2. The reserve memory's layout (a reserve tape).

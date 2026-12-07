@@ -97,6 +97,8 @@ class Machine:
         self.beeps = 0
         self.frames = []
         self.cells, self.cursor, self.annun = ' ' * 24, None, set()
+        self.files = {}                 # HLOAD HSAVE HDEL: (kind, name)
+        self.file_result = 0xFF         # to bytes; None: no files kept
         self.idle_ret = self.sym['GKLOOP'] + 3     # after its CALL HKEY
         self.cpu.sp = 0xF000
         self.cpu.pc = self.sym['ENTRY']
@@ -138,7 +140,30 @@ class Machine:
             return self.ms & 0xFF
         if port == 0xE4:
             return self.ms >> 8 & 0xFF
+        if port == 0xE6:
+            return self.file_result
         return 0xFF
+
+    def _file(self, op):
+        """HLOAD (1), HSAVE (2), HDEL (3): the result, 0 done."""
+        c = self.cpu
+        if self.files is None:
+            return 0xFF
+        raw = bytes(c.read(c.hl, 8))
+        key = (raw[0], B.decode(raw[1:].rstrip(b'\0')))
+        if op == 1:
+            if key not in self.files:
+                return 1
+            data = self.files[key]
+            if len(data) > c.bc:
+                return 2
+            c.load(c.de, data)
+            c.bc = len(data)
+        elif op == 2:
+            self.files[key] = bytes(c.read(c.de, c.bc))
+        else:
+            self.files.pop(key, None)
+        return 0
 
     def _out(self, port, a):
         c = self.cpu
@@ -151,6 +176,8 @@ class Machine:
             self.frames.append((self.cells, self.cursor, set(self.annun)))
         elif port == 0xE5:
             self.beeps += 1
+        elif port == 0xE6:
+            self.file_result = self._file(a)
 
     def _run(self, budget=5 * 10**9):
         self.idle = False
@@ -481,6 +508,121 @@ class Stage2(unittest.TestCase):
         self.prog(['10BEEP 3', '20END'])
         m.press('RUN\n')
         self.assertEqual(m.beeps, 3)
+
+
+class Tape(unittest.TestCase):
+    """CSAVE, CLOAD, CLOAD?, CHAIN, PRINT#, INPUT# (manual pp.77-83) on
+    the host's files (Machine.md section 10)."""
+
+    def setUp(self):
+        self.m = Machine()
+
+    def prog(self, lines):
+        m = self.m
+        m.press('{MODE}NEW\n' + ''.join(l + '\n' for l in lines))
+        m.press('{MODE}{MODE}{MODE}')                       # to RUN
+
+    def test_save_load(self):
+        """CSAVE, NEW, CLOAD: the program back; CLOAD? agrees, then not."""
+        m = self.m
+        self.prog(['10 A=6*7', '20 PRINT A'])
+        self.assertEqual(m.press('CSAVE "ANSWER"\n').rstrip(), '>')
+        self.assertIn((0x80, 'ANSWER'), m.files)
+        m.press('NEW\n')
+        self.assertEqual(m.press('MEM\n').strip(), '1424STEPS 178MEMORIES')
+        self.assertEqual(m.press('CLOAD "ANSWER"\n').rstrip(), '>')
+        self.assertEqual(m.press('RUN\n').strip(), '42.')
+        self.assertEqual(m.press('\nCLOAD? "ANSWER"\n').rstrip(), '>')
+        self.prog(['10 A=6*8', '20 PRINT A'])
+        self.assertEqual(m.press('CLOAD? "ANSWER"\n'),
+                         '       5................')
+
+    def test_long_name_shorter_program(self):
+        """7 characters of a name; a shorter program leaves no tail."""
+        m = self.m
+        self.prog(['10 A=1'])
+        m.press('CSAVE "SEVENCHARS"\n')
+        self.assertIn((0x80, 'SEVENCH'), m.files)
+        self.prog(['10 B=2:C=3:D=4:E=5', '20 F=6'])
+        m.press('CLOAD "SEVENCH"\n')
+        self.assertEqual(m.press('MEM\n').strip(), '1418STEPS 177MEMORIES')
+        ram = m.cpu.read(m.sym['IMG'] + 48, 40)
+        self.assertEqual(bytes(ram[6:]), bytes(34))
+
+    def test_not_there(self):
+        """A name not kept: error 5 (the PC-1211 searches on, Machine.md
+        section 10); a data file is not a program."""
+        m = self.m
+        self.assertEqual(m.press('CLOAD "NONE"\n'),
+                         '       5................')
+        m.press('{CL}A=1:PRINT #"DATA"\n')
+        self.assertEqual(m.press('{CL}CLOAD "DATA"\n'),
+                         '       5................')
+        self.assertEqual(m.press('{CL}INPUT #"NONE"\n'),
+                         '       5................')
+
+    def test_empty_csave_deletes(self):
+        """CSAVE with no program: the file goes."""
+        m = self.m
+        self.prog(['10 A=1'])
+        m.press('CSAVE "P"\n')
+        self.assertIn((0x80, 'P'), m.files)
+        m.press('NEW\nCSAVE "P"\n')
+        self.assertEqual(m.files, {})
+        self.assertEqual(m.text, '>')
+
+    def test_reserve(self):
+        """In RESERVE, CSAVE and CLOAD take the reserve programs."""
+        m = self.m
+        m.press('{MODE}{MODE}NEW\n{SHIFT}ACOS\n{CL}')
+        m.press('CSAVE "KEYS"\n')
+        self.assertIn((0x81, 'KEYS'), m.files)
+        m.press('NEW\n')
+        self.assertEqual(m.press('{SHIFT}A').rstrip(), 'A:')
+        m.press('{CL}CLOAD "KEYS"\n')
+        self.assertEqual(m.press('{SHIFT}A').rstrip(), 'A:COS')
+
+    def test_data(self):
+        """PRINT# from A to the last memory free; INPUT# from A, then from
+        A(5); fewer memories than data, the rest is left."""
+        m = self.m
+        m.press('A=1.5\nB$="HELLO"\nZ=-2\n')
+        m.press('PRINT #"D"\n')
+        self.assertEqual(len(m.files[(0x8F, 'D')]), 204 * 8)
+        m.press('CLEAR\nINPUT #"D"\n')
+        self.assertEqual(m.press('A\n').strip(), '1.5')
+        self.assertEqual(m.press('B$\n').strip(), 'HELLO')
+        self.assertEqual(m.press('Z\n').strip(), '-2.')
+        m.press('CLEAR\nINPUT #"D";A(5)\n')
+        self.assertEqual(m.press('E\n').strip(), '1.5')
+        self.assertEqual(m.press('F$\n').strip(), 'HELLO')
+        self.prog(['10 PRINT #"S";X:END'])
+        m.press('X=7\nY=8\nRUN\n')
+        last = 26 + (1424 - 12) // 8                     # 12 steps: A(202)
+        self.assertEqual(len(m.files[(0x8F, 'S')]), (last - 24 + 1) * 8)
+        m.press('CLEAR\nINPUT #"S";Y\n')
+        self.assertEqual(m.press('Y\n').strip(), '7.')
+
+    def test_chain(self):
+        """CHAIN in a program: the next one runs, variables kept; CHAIN
+        n starts at line n."""
+        m = self.m
+        self.prog(['10 PRINT B*2', '20 PRINT B*3'])
+        m.press('CSAVE "TWO"\n')
+        self.prog(['10 B=21:CHAIN "TWO"'])
+        self.assertEqual(m.press('RUN\n').strip(), '42.')
+        self.assertEqual(m.press('\n').strip(), '63.')
+        m.press('\n')
+        self.prog(['10 B=5:CHAIN "TWO",20'])
+        self.assertEqual(m.press('RUN\n').strip(), '15.')
+
+    def test_no_files(self):
+        """A host that keeps no files: nothing happens."""
+        m = self.m
+        m.files = None
+        self.prog(['10 A=1'])
+        self.assertEqual(m.press('CSAVE "P"\n').rstrip(), '>')
+        self.assertEqual(m.press('CLOAD "P"\n').rstrip(), '>')
 
 
 if __name__ == '__main__':

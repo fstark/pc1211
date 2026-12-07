@@ -9,7 +9,13 @@
 ;   HTIME   HL = milliseconds, free running
 ;   HBEEP   one beep
 ;   HHELD   CY set while the key HKEY returned last is still held
-; and MRAM: page-aligned, 1024 bytes of scratch.
+;   HLOAD   the file whose header (a kind, 7 name codes) is at HL into DE,
+;           BC bytes at most: CY clear, BC = its length; CY set, A = 1 no
+;           such file (nothing written), 2 failed, FFH no files kept
+;   HSAVE   BC bytes at DE as the file with header HL, replacing one of
+;           that header: CY set, A = 2 failed (full, the disk), FFH
+;   HDEL    the file with header HL gone (none: done): CY set, A = 2, FFH
+; and MRAM: page-aligned, 1024 bytes of scratch; TBUF: 2048 bytes.
 ; Entry: MSTART, with SP set; it never returns.
 
 ; ---------------------------------------------------------------- keys
@@ -78,6 +84,14 @@ NOCUR   equ     MRAM + 79h              ; render without the cursor
 RESK    equ     MRAM + 7Ah              ; RESERVE: the label being edited
 RPFX    equ     MRAM + 7Ch              ; RESERVE: "A:", 2
 VIEWA   equ     MRAM + 7Eh              ; word: the address ↑ shows
+FHDR    equ     MRAM + 80h              ; a file's header: kind, 7 codes
+MOP     equ     MRAM + 88h              ; the tape operation (TP_...)
+MCELL   equ     MRAM + 8Ah              ; word: its first memory
+MLEN    equ     MRAM + 8Ch              ; word: a file's length
+FK_PROG equ     80h                     ; file kinds: the tape's program
+FK_RES  equ     81h                     ; and data identifiers (Tape.md);
+FK_DATA equ     8Fh                     ; reserve programs, ours
+E_TAPE  equ     5                       ; cassette control error
 RESMEM  equ     IMG                     ; the 48 reserve steps (RAM map)
 RESEND  equ     IMG + 48
 DS_RESVIEW equ  6                       ; RESERVE: a key's steps shown
@@ -1723,6 +1737,265 @@ BRKCHK: call    HKEY
         cpi     K_ON
         stc
         rz
+        ora     a
+        ret
+
+; ================================================================ tape
+
+; basic's TAPE: A = the operation, DE = the name, HL = the first memory.
+; The host keeps the files (HLOAD, HSAVE, HDEL) by kind and name. A file
+; loads into TBUF first, so a failed load changes nothing. CY set with A
+; = 5 for a file not there or a host failing, K_NI for a host keeping no
+; files (Machine.md section 10).
+TAPE:   sta     MOP
+        shld    MCELL
+        lxi     h,FHDR + 1
+        mvi     b,7
+tp_nm:  ldax    d
+        mov     m,a
+        inx     d
+        inx     h
+        dcr     b
+        jnz     tp_nm
+        lda     MOP
+        cpi     TP_PRINT
+        jnc     tp_data
+        cpi     TP_CHAIN
+        jz      tp_prog
+        lda     MMODE                   ; RESERVE: the reserve programs
+        cpi     M_RES
+        jnz     tp_prog
+        mvi     a,FK_RES
+        sta     FHDR
+        lxi     h,RESMEM                ; HL = the area, BC = its length,
+        lxi     b,48                    ; 0 if empty
+        lda     RESMEM
+        ora     a
+        jnz     tp_area
+        lxi     b,0
+        jmp     tp_area
+tp_prog:
+        mvi     a,FK_PROG
+        sta     FHDR
+        lxi     h,PROG
+        lda     PLEN
+        mov     c,a
+        lda     PLEN + 1
+        mov     b,a
+tp_area:
+        lda     MOP
+        cpi     TP_CSAVE
+        jz      tp_save
+        cpi     TP_VERIFY
+        jz      tp_vfy
+        push    h                       ; CLOAD, CHAIN
+        call    tp_load                 ; BC = the length loaded
+        pop     d                       ; DE = the area
+        rc
+        lda     FHDR
+        cpi     FK_RES
+        jz      tp_lres
+        lxi     h,AREA                  ; a program: it must fit
+        call    cmphd2                  ; (CY: HL < BC)
+        jc      tp_bad
+        lhld    PLEN                    ; the old one's tail cleared
+        push    b
+        mov     a,l
+        sub     c
+        mov     l,a
+        mov     a,h
+        sbb     b
+        mov     h,a
+        jc      tp_l1                   ; shorter
+        push    h
+        lxi     h,PROG
+        dad     b
+        pop     b
+        call    zfill
+tp_l1:  pop     b
+        mov     h,b
+        mov     l,c
+        shld    PLEN
+        xra     a
+        sta     CONTOK
+        lxi     h,PROG
+        jmp     tp_copy
+tp_lres:
+        lxi     h,48                    ; the reserve: 48 steps
+        call    cmphd2
+        jc      tp_bad
+        lxi     h,RESMEM
+        push    b
+        lxi     b,48
+        call    zfill
+        pop     b
+        lxi     h,RESMEM
+tp_copy:                                ; TBUF into HL, BC bytes
+        lxi     d,TBUF
+tp_c1:  mov     a,b
+        ora     c
+        rz                              ; (CY clear)
+        ldax    d
+        mov     m,a
+        inx     d
+        inx     h
+        dcx     b
+        jmp     tp_c1
+
+; CSAVE: an empty area deletes the file of that name (our own: the
+; PC-1211 just shows the prompt; Machine.md section 10).
+tp_save:
+        xchg                            ; DE = the area
+        mov     a,b
+        ora     c
+        lxi     h,FHDR
+        jz      tp_del
+        call    HSAVE
+        jmp     tp_host
+tp_del: call    HDEL
+tp_host:
+        rnc
+tp_err: cpi     K_NI
+        stc
+        rz
+tp_bad: mvi     a,E_TAPE
+        stc
+        ret
+
+; CLOAD?: the file equal to the area, else error 5; an empty area shows
+; the prompt at once (manual p.79).
+tp_vfy:
+        mov     a,b
+        ora     c
+        rz
+        push    h
+        push    b
+        call    tp_load
+        pop     d                       ; DE = the area's length
+        pop     h
+        rc
+        mov     a,b                     ; the same length
+        cmp     d
+        jnz     tp_bad
+        mov     a,c
+        cmp     e
+        jnz     tp_bad
+        lxi     d,TBUF
+tp_v1:  mov     a,b
+        ora     c
+        rz
+        ldax    d
+        cmp     m
+        jnz     tp_bad
+        inx     d
+        inx     h
+        dcx     b
+        jmp     tp_v1
+
+; The file FHDR into TBUF: BC = its length; CY set with A = the error.
+tp_load:
+        lxi     h,FHDR
+        lxi     d,TBUF
+        lxi     b,2048
+        call    HLOAD
+        rnc
+        jmp     tp_err
+
+; PRINT# and INPUT#: memories n (MCELL) to the last one free of the
+; program (manual pp.81-82), 8 bytes each, as the memories hold them.
+tp_data:
+        mvi     a,FK_DATA
+        sta     FHDR
+        lhld    PLEN                    ; the last: 26 + (AREA - PLEN) / 8
+        xchg
+        lxi     h,AREA
+        call    subde
+        mvi     b,3
+tp_d1:  mov     a,h
+        ora     a
+        rar
+        mov     h,a
+        mov     a,l
+        rar
+        mov     l,a
+        dcr     b
+        jnz     tp_d1
+        lxi     d,26
+        dad     d
+        shld    MLEN                    ; (the last memory, for now)
+        lda     MOP
+        cpi     TP_INPUT
+        jz      tp_inp
+        lxi     d,TBUF                  ; PRINT#: gather them
+        lhld    MCELL
+tp_d2:  push    h
+        push    d
+        call    celladdr
+        pop     d
+        mvi     b,8
+tp_d3:  mov     a,m
+        stax    d
+        inx     h
+        inx     d
+        dcr     b
+        jnz     tp_d3
+        pop     h
+        push    d
+        xchg
+        lhld    MLEN
+        call    cmphd                   ; the last one done?
+        xchg
+        pop     d
+        inx     h
+        jnz     tp_d2
+        lxi     h,(-TBUF) & 0FFFFh      ; BC = the bytes
+        dad     d
+        mov     b,h
+        mov     c,l
+        lxi     d,TBUF
+        lxi     h,FHDR
+        call    HSAVE
+        jmp     tp_host
+tp_inp:
+        call    tp_load                 ; INPUT#: spread them
+        rc
+        lxi     d,TBUF
+        lhld    MCELL
+tp_i1:  mov     a,b                     ; 8 bytes more in the file?
+        ora     a
+        jnz     tp_i2
+        mov     a,c
+        cpi     8
+        jnc     tp_i2
+        ora     a                       ; no: done
+        ret
+tp_i2:  push    b
+        push    h
+        push    d
+        call    celladdr
+        pop     d
+        mvi     b,8
+tp_i3:  ldax    d
+        mov     m,a
+        inx     h
+        inx     d
+        dcr     b
+        jnz     tp_i3
+        pop     h
+        pop     b
+        mov     a,c                     ; 8 bytes fewer
+        sui     8
+        mov     c,a
+        jnc     tp_i4
+        dcr     b
+tp_i4:  push    d
+        xchg
+        lhld    MLEN
+        call    cmphd                   ; the last memory filled?
+        xchg
+        pop     d
+        inx     h
+        jnz     tp_i1
         ora     a
         ret
 

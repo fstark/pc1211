@@ -21,6 +21,11 @@
 ;            alone, 2 break (CONT asks again)
 ;   BRKCHK   called before each statement of a run: CY set breaks it
 ;   BEEPN    BEEP: sound HL times
+;   TAPE     a tape statement, parsed: A = the operation (TP_CSAVE ...
+;            TP_INPUT), DE = the name (7 codes, 0-padded), HL = the first
+;            memory for PRINT# and INPUT# (1: A). CY set with A = an error
+;            code to show it (K_NI: not written). After CHAIN, the program
+;            loaded runs (machine/Machine.md section 10).
 ; A DEF key sets ARDOK and ARDTXT (what the display showed) for AREAD.
 ;
 ; Entry points (all registers changed):
@@ -193,6 +198,11 @@ ARDOK   equ     BAS_RAM + 304h          ; AREAD takes ARDTXT (DEF key)
 LASTP   equ     BAS_RAM + 306h          ; word: after the statement last run
 VIEWP   equ     BAS_RAM + 308h          ; word: what ↑ shows after a break
 ARDTXT  equ     BAS_RAM + 310h          ; what was shown, codes, 0-ended
+TPOP    equ     BAS_RAM + 360h          ; a tape statement: the operation,
+TCHN    equ     BAS_RAM + 361h          ; CHAIN's line or label given,
+TCELL   equ     BAS_RAM + 362h          ; word: PRINT#'s first memory,
+TNAME   equ     BAS_RAM + 368h          ; the name, 7 codes and a 0,
+TVAL    equ     BAS_RAM + 370h          ; CHAIN's line or label, 8 bytes
 TEXT    equ     BAS_RAM + 380h          ; the typed line, 128
 
 ; Priorities (reference.py P_*), and the operator kinds that are not a
@@ -216,6 +226,17 @@ K_BRK   equ     0FEh                    ; not an error: the run is broken
 T_CONT  equ     0B4h
 T_DEBUG equ     0B5h
 T_AREAD equ     0DCh
+T_CSAVE equ     0B6h
+T_CLOAD equ     0B7h
+T_CHAIN equ     0D9h
+C_QM    equ     13h                     ; ? (CLOAD?)
+C_HASH  equ     15h                     ; # (PRINT#, INPUT#)
+TP_CSAVE equ    1                       ; the tape operations (TAPE)
+TP_CLOAD equ    2
+TP_VERIFY equ   3                       ; CLOAD?
+TP_CHAIN equ    4
+TP_PRINT equ    5                       ; PRINT#
+TP_INPUT equ    6                       ; INPUT#
 
 ; ================================================================ entries
 
@@ -2104,6 +2125,10 @@ st1:    mov     a,m
         xra     a                       ; AREAD only as the first statement
         sta     ARDOK                   ; of a DEF key's program
         pop     psw
+        call    tapeop
+        inr     b
+        dcr     b
+        jnz     st_tape
         cpi     T_LET
         jz      let_
         cpi     T_REM
@@ -2155,6 +2180,152 @@ st1:    mov     a,m
 
 st_stop:
         lxi     h,0
+        ret
+
+; A tape statement in a program: CSAVE, CLOAD and CLOAD? are typed only
+; (manual pp.77-79).
+st_tape:
+        mov     a,b
+        cpi     TP_CHAIN
+        jc      err1
+        jmp     tape_
+
+; The tape statement whose keyword A was read, HL after it: B = its
+; operation (TP_...) and HL past its ? or #, or B = 0. A is kept
+; (reference.tape_op).
+tapeop: mov     c,a
+        mvi     b,TP_CSAVE
+        cpi     T_CSAVE
+        rz
+        mvi     b,TP_CHAIN
+        cpi     T_CHAIN
+        rz
+        cpi     T_CLOAD
+        jnz     tk1x
+        mvi     b,TP_CLOAD
+        mov     a,m
+        cpi     C_QM
+        mov     a,c
+        rnz
+        inx     h
+        mvi     b,TP_VERIFY
+        ret
+tk1x:    mvi     b,TP_PRINT
+        cpi     T_PRINT
+        jz      tk2x
+        mvi     b,TP_INPUT
+        cpi     T_INPUT
+        jz      tk2x
+tk0x:    mvi     b,0
+        ret
+tk2x:    mov     a,m
+        cpi     C_HASH
+        mov     a,c
+        jnz     tk0x
+        inx     h
+        ret
+
+; Tape statement B, HL after its keyword: the name, then CHAIN's line or
+; label, or PRINT#'s and INPUT#'s first memory; TAPE does it. Returns HL
+; as statement does: after the statement, or for CHAIN the body to run
+; (0: none), the stacks emptied as RUN does (reference.tape_).
+tape_:  mov     a,b
+        sta     TPOP
+        call    EXPR                    ; the name: a string
+        lda     VSTK
+        ani     7Fh
+        jz      err1
+        push    h
+        lxi     h,VSTK
+        call    sget7
+        lxi     h,TNAME
+        call    put7
+        lxi     h,1                     ; from A
+        shld    TCELL
+        xra     a
+        sta     TCHN
+        pop     h
+        lda     TPOP
+        cpi     TP_CHAIN
+        jnz     tq1
+        mov     a,m
+        cpi     C_COM
+        jnz     tq_end
+        inx     h
+        call    EXPR                    ; kept: the program goes
+        push    h
+        lda     VSTK
+        cpi     STR_LIT
+        jz      tq_lit
+        lxi     h,TVAL
+        lxi     d,VSTK
+        call    cp8
+        jmp     tq0
+tq_lit: lxi     h,VSTK                  ; a literal: as a memory keeps it
+        call    sget7
+        lxi     h,TVAL
+        mvi     m,STR_MARK
+        inx     h
+        call    put7
+tq0:    mvi     a,1
+        sta     TCHN
+        pop     h
+        jmp     tq_end
+tq1:    cpi     TP_PRINT
+        jc      tq_end
+        mov     a,m
+        cpi     C_SEMI
+        jnz     tq_end
+        inx     h
+        call    target
+        push    h
+        lhld    TN
+        shld    TCELL
+        call    celladdr                ; error 4 past the memories
+        pop     h
+tq_end: mov     a,m
+        cpi     C_COL
+        jz      tq2
+        ora     a
+        jnz     err1
+tq2:    push    h
+        lhld    TCELL
+        lxi     d,TNAME
+        lda     TPOP
+        call    TAPE
+        jc      THROW
+        pop     h
+        lda     TPOP
+        cpi     TP_CHAIN
+        rnz
+        xra     a
+        sta     NGOS
+        sta     NFOR
+        lda     TCHN
+        ora     a
+        lxi     h,TVAL
+        jnz     find
+        lhld    PLEN
+        mov     a,h
+        ora     l
+        rz
+        lxi     h,PROG + 2
+        ret
+
+; The C codes at DE (7 at most) into 7 bytes at HL, 0 after them.
+put7:   mvi     b,7
+pt71:    mov     a,c
+        ora     a
+        jz      pt72
+        ldax    d
+        inx     d
+        dcr     c
+        jmp     pt73
+pt72:    xra     a
+pt73:    mov     m,a
+        inx     h
+        dcr     b
+        jnz     pt71
         ret
 
 ; BEEP n: the machine sounds n beeps (none for n below 1).
@@ -3152,6 +3323,10 @@ command:
         cpi     T_GRAD
         mvi     b,2
         jz      st_mode
+        call    tapeop
+        inr     b
+        dcr     b
+        jnz     cm_tape
         lxi     h,INBUF
         call    is_assign
         jnc     cm_expr
@@ -3329,6 +3504,17 @@ cm_cont:
         inx     h
         jmp     run_from
 cc_col: inx     h
+        jmp     run_from
+
+; A tape statement typed; CHAIN runs the program it loaded.
+cm_tape:
+        mov     a,b
+        cpi     TP_CHAIN
+        jnz     tape_
+        call    tape_
+        mov     a,h
+        ora     l
+        rz
         jmp     run_from
 
 ; DEBUG [n]: RUN, stopping between lines (manual pp.37, 72).
