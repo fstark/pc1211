@@ -28,10 +28,12 @@ pc1211/
                      card, wav2bin.c, pc-1500/ (with PC1500_Interpreter.md)
   math/              Numbers.md, Functions.md, Cells.md (a value's 8
                      bytes in memory), Oracle_Math.md, reference.py
-  basic/             Language.md, Oracle_Basic.md, reference.py, run.py
+  basic/             Language.md, Oracle_Basic.md, reference.py, run.py,
+                     impl.py (which implementation: PC1211_IMPL)
     programs/        book/, aldweb/, troypress/, sharp/, misc/, tape/
   machine/           Machine.md, Oracle_Machine.md, test_machine.py,
-                     Tape.md, tape.py
+                     keys.py (key scripts, the display's text), Tape.md,
+                     tape.py
   c/                 the C PC-1211 (numbers, basic, machine: one library)
                      and its Python binding
   sdl/               the PC-1211 on screen, native and web, running c/
@@ -99,6 +101,8 @@ Portal.
 ```
 pc1211-portal/
   README.md, Plan.md the 8085 project's plan and history
+  paths.py, paths.sh where pc1211 and portal are (ext/)
+  impl8085.py        this version as an implementation for pc1211's tests
   math/              core.asm, number.inc, Core.md, test_core.py
   basic/             basic.asm, Core.md, test_basic.py, repl.py (typing at
                      the 8085 build, through its hooks)

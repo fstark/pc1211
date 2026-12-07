@@ -77,6 +77,25 @@ The tree takes the shape of FUTURE.md. When this step ends:
 fingerprints are unchanged, and the online pages still work after a
 push.
 
+**Done 2026-12-07**, as below but for these:
+
+* The paths went into their one place as each part was created by the
+  moves, not before (`portal/` and `pc1211-portal/` did not exist yet):
+  `pc1211-portal/paths.py` and `paths.sh` (PC1211_ROOT and PORTAL_ROOT
+  override them); portal needs none, finding everything from its own
+  root.
+* `repl.py` moved to `pc1211-portal/basic/` (1.2).
+* `tape.load` uses `load_program`, a method both implementations got.
+* portal's defaults (the ROM, convert.sh's dumps) are its own
+  repository's when it has them, staged the portal repository's next
+  to it: step 3 drops the second.
+* `portal/IMPORT.md` lists what step 3 does with portal/ beyond copying.
+* `check-split` found a bug: asl keeps its include path in about 255
+  characters, which deep folders overflowed. asm.py now passes short
+  links.
+* `portal/venv` is a local link to the Greaseweazle venv at pc1211's
+  root (ignored), until step 3 recreates it in the portal repository.
+
 1. **One place for the paths** (edit). Today scripts find each other
    with relative paths (`os.path.join(HERE, '..', 'emu')`, `../emu` in
    Makefiles, `${ROOT}/math/core/...` in CMake, `../../../portal` for the

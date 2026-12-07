@@ -5,6 +5,8 @@
 #   make check-tests   the same without the native builds (the CI runs it)
 #   make check-web     the web builds of both front ends (Emscripten, from
 #                      $EMSDK or ~/emsdk): slower, at the end of each step
+#   make check-split   each staged part alone, in a temporary layout like
+#                      PLAN.md's step 3: at the end of each step
 #
 # Each stops at the first failure. The Portal's boot ROM is required (from
 # ../portal, or PORTAL_ROM): without it the Portal tests would be skipped
@@ -21,7 +23,7 @@ PORTAL_SDL = portal/emulator/sdl
 # The 8085 version, for the pc1211 tests that take an implementation.
 IMPL8085 = pc1211-portal/impl8085.py
 
-.PHONY: check check-tests check-native check-web asl portal-assets
+.PHONY: check check-tests check-native check-web check-split asl portal-assets
 
 check: check-tests check-native
 
@@ -38,6 +40,7 @@ check-tests: asl portal-assets
 	$(PY) pc1211-portal/portal/test_portal.py
 	$(PY) tools/fingerprint.py
 	$(PY) tools/links.py
+	$(PY) tools/deps.py
 
 check-native: asl portal-assets
 	cd sdl && cmake --preset native >/dev/null && cmake --build --preset native
@@ -48,6 +51,11 @@ check-web: asl portal-assets
 	    cmake --preset web >/dev/null && cmake --build --preset web
 	. $(EMSDK)/emsdk_env.sh >/dev/null 2>&1 && cd portal/emulator/sdl && \
 	    cmake --preset web $(ROM_FLAG) >/dev/null && cmake --build --preset web
+
+# Each staged part alone, as step 3 sets them apart: slower, at the end of
+# each step (PLAN.md, step 1.7).
+check-split: check-native
+	$(PY) tools/check_split.py
 
 asl:
 	@test -x $(ASL) || portal/tools/build-asl.sh
