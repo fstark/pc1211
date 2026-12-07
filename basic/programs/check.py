@@ -31,7 +31,7 @@ A program file is a PC-1211 program plus `#` lines:
     # port: ...         a line changed so that it runs on a PC-1211, for a
                         listing written for another BASIC
     # demo NAME         on the Portal's PC-1211 disk as the file NAME
-                        (pc1211-portal/portal/mkdisk.py)
+                        (pc1211-portal's portal/mkdisk.py)
 
 Each program is loaded with the driver.bas of its folder and run from the
 driver, the typed lines in order, as the book's examples show them. Its

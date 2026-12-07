@@ -6,7 +6,7 @@
     python3 machine/tape.py run   file.wav [typed ...] load and RUN
 
 run uses the implementation PC1211_IMPL names (basic/impl.py): the
-reference by default, the 8085 with pc1211-portal/impl8085.py.
+reference by default, the 8085 with pc1211-portal's impl8085.py.
 
 A program on tape is the program area as basic/reference.py stores it
 (line number, body, 00H per line), so loading is a copy. Pure Python;

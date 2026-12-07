@@ -78,7 +78,7 @@ Sources are marked:
   (math/Cells.md) is our own, and a data tape would show the real one.
 
 On the Portal the cassette is the floppy (machine/Machine.md section 10,
-pc1211-portal/portal/Portal.md section 3): a program's file keeps the bytes
+pc1211-portal's portal/Portal.md section 3): a program's file keeps the bytes
 the tape carries between its name and its end mark, without the
 checksums (`tape.program_of` gives a .bas file's); a data file, the
 memories as they are in memory.

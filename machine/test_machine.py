@@ -5,7 +5,7 @@
     PC1211_IMPL=... python3 machine/test_machine.py -v       with names
 
 PC1211_IMPL names the implementation (basic/impl.py): until the C
-version, only the 8085's has a machine layer (pc1211-portal/impl8085.py),
+version, only the 8085's has a machine layer (pc1211-portal's impl8085.py),
 and with none the tests do not run. Most tests are examples of the
 instruction manual, its key operations and displays (machine/Machine.md).
 
