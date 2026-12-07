@@ -10,7 +10,7 @@ a real PC-1211.
 * [pc1211-portal/Plan.md](pc1211-portal/Plan.md): the plan and the decisions behind it.
 * [math/](math/): number representation, operations, functions, USING;
   the numeric core in 8085 assembly ([core/](pc1211-portal/math/),
-  [Core.md](math/Core.md)).
+  [Core.md](pc1211-portal/math/Core.md)).
   [Oracle_Math.md](math/Oracle_Math.md) is the corpus measured on the real
   PC-1211, [Numbers.md](math/Numbers.md) the rules for numbers,
   arithmetic, display and conversions, [Functions.md](math/Functions.md) the
