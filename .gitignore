@@ -12,5 +12,6 @@ basic/programs/tape/**/*.wav
 sdl/build/
 portal/emulator/sdl/build/
 portal/emulator/sdl/disks/
+portal/emulator/sdl/sheets/pc1211.txt
 venv/
 tmp/

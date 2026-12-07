@@ -48,13 +48,15 @@ check-web: asl portal-assets
 asl:
 	@test -x $(ASL) || portal/tools/build-asl.sh
 
-# The PC-1211's disk, which pc1211-portal makes, put where the Portal
-# front end reads its built-in disks (until step 3 commits a copy there).
-# Rewritten only when it changes, so the front end is not rebuilt for
-# nothing.
+# The PC-1211's disk, which pc1211-portal makes, and its cheat sheet, put
+# where the Portal front end reads its built-in disks and sheets (until
+# step 3 commits copies there). Rewritten only when they change, so the
+# front end is not rebuilt for nothing.
 portal-assets: asl
 	@mkdir -p $(PORTAL_SDL)/disks
 	@$(PY) pc1211-portal/portal/mkdisk.py $(PORTAL_SDL)/disks/pc1211.img.new >/dev/null
 	@cmp -s $(PORTAL_SDL)/disks/pc1211.img.new $(PORTAL_SDL)/disks/pc1211.img && \
 	    rm $(PORTAL_SDL)/disks/pc1211.img.new || \
 	    mv $(PORTAL_SDL)/disks/pc1211.img.new $(PORTAL_SDL)/disks/pc1211.img
+	@cmp -s pc1211-portal/portal/pc1211.txt $(PORTAL_SDL)/sheets/pc1211.txt || \
+	    cp pc1211-portal/portal/pc1211.txt $(PORTAL_SDL)/sheets/pc1211.txt
