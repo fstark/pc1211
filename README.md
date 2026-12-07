@@ -42,7 +42,7 @@ a real PC-1211.
   [test_machine.py](machine/test_machine.py); [sdl/](sdl/) the
   PC-1211 on screen (SDL3), running that binary. [Tape.md](machine/Tape.md) the cassette
   format, [tape.py](machine/tape.py) WAV to program and back.
-  [portal/](portal/emulator/): the Portal emulator ([Portal.md](pc1211-portal/portal/Portal.md))
+  [portal/](portal/emulator/): the Portal emulator ([README.md](portal/emulator/README.md))
   and its disks; a real PC-1211 boot disk is written by Greaseweazle
   ([disks/README.md](portal/disks/README.md#real-disks)).
 * [docs/PC-1211_Manual_Reference.md](docs/PC-1211_Manual_Reference.md):

@@ -21,7 +21,7 @@
 ; --  cells 3-4 port 10H (the keyboard status, read without stop), 8-31
 ;     the codes of the last 8 keys, the newest on the right ("--" none)
 ;
-; Found with this probe before (Portal.md): the keys give the codes of
+; Found with this probe before (docs/ports.md): the keys give the codes of
 ; the keyboard ROM's dump; port 10H reads 42H at rest, 40H while a key
 ; is down; CU, the DL1416T's cursor input, is not on A5, A6 or D7.
 

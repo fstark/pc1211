@@ -9,7 +9,7 @@ with the demo programs: those of pc1211's basic/programs tagged
 `# demo NAME`.
 
 The bootable disk is portal's (tools/mkboot.py). Files go on free tracks
-as pc1211.asm writes them (Portal.md section 5): sector 1 the header
+as pc1211.asm writes them (Portal.md section 3): sector 1 the header
 (MAGIC, a kind, the name in the PC-1211's codes, the length), the data
 from sector 2.
 """

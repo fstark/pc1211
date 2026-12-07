@@ -2,7 +2,7 @@
 // banked by SOD, 64 KB of RAM, the 8259 interrupt controller, the 8257 DMA
 // controller, the µPD765 floppy controller and its drives, the KR3600
 // keyboard and the 32-character DL1416T display. What is known of the
-// hardware is in Portal.md; ports nobody answers are logged.
+// hardware is in ../docs/ports.md; ports nobody answers are logged.
 #pragma once
 
 #include <array>
@@ -19,7 +19,7 @@ extern "C" {
 
 namespace portal {
 
-inline constexpr uint64_t kCpuHz = 3'000'000;  // a choice: Portal.md
+inline constexpr uint64_t kCpuHz = 3'000'000;  // a choice: ../docs/ports.md
 inline constexpr uint64_t kPitHz = 1'000'000;  // the 8253's clock: a guess
 
 // The 8259A, single, in 8085 mode: it answers INTA with a CALL.
@@ -44,7 +44,7 @@ private:
 
 // The 8253: three counters, as rates. Counter 0 counts a clock of
 // kPitHz, counter 1 counts counter 0's output, and counter 1's output
-// interrupts on IR7 (Portal.md: a guess). Counter 2 is not wired.
+// interrupts on IR7 (../docs/ports.md: a guess). Counter 2 is not wired.
 class Pit {
 public:
     void write(int reg, uint8_t v);

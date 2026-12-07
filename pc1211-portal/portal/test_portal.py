@@ -84,7 +84,7 @@ ERROR5 = '       5................ RUN DEG'
 @unittest.skipUnless(HAVE_ROM, 'no Portal ROM (PORTAL_ROM, ../portal)')
 class PC1211Files(unittest.TestCase):
     """The tape's statements on the floppy: one file a track (Portal.md
-    section 5), the demo disk, Ctrl+L."""
+    section 3), the demo disk, Ctrl+L."""
 
     @classmethod
     def setUpClass(cls):

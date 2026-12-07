@@ -30,7 +30,7 @@ machine/Host.md), the C version as functions (c/).
 
 The files stand for the cassette (section 10): the tests keep them in a
 dictionary, the SDL front end in memory for the session, the Portal on
-its floppy (pc1211-portal's portal/Portal.md section 5). The printer's
+its floppy (pc1211-portal's portal/Portal.md section 3). The printer's
 come later. Blinking is the host's: the DL1416T cells of the Portal
 cannot blink by themselves, and a window can draw a blinking cursor
 however it likes. **choice** The three cursors (**manual** p.11,

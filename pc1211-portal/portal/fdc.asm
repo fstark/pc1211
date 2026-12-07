@@ -1,6 +1,6 @@
 ; The Portal's floppy drive 0, polled: the µPD765 at 50H (status) and
 ; 51H (data), its data through the 8257's channel 0, the motor on port
-; 11H. The boot ROM's way, read from its code (Portal.md section 5):
+; 11H. The boot ROM's way, read from its code (Portal.md section 3):
 ; Specify 03 53 30, 256-byte MFM sectors, the DMA's mode E5H, the motor's
 ; 30H and its spin-up delay. The ROM waits for the 765's interrupt (IR6);
 ; this polls the status register instead, so IR6 stays masked.

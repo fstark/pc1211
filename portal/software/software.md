@@ -4,7 +4,7 @@ What the programs and files of the 25 disks are, from running them in
 the emulator (portal/emulator), their strings, their
 disassembly, and the R2E Prologue manual of December 1979
 (../portal/docs/r2e_prologue.pdf). Each disk has its own page,
-NNNN.md, which points here. Sources are marked as in Portal.md: **seen**
+NNNN.md, which points here. Sources are marked as in ../emulator/README.md: **seen**
 (run in the emulator, or read on the disk), **guess**.
 
 Two families of software are on the disks:
@@ -215,7 +215,7 @@ Return) **seen**.
 ### 3.9 IMP, MODIMP, LOEXT: the serial printer
 
 The Epson printer is on the serial line: data on port 00H, status on
-01H (Portal.md section 2).
+01H (../docs/ports.md).
 
 * **IMP-O** (0001 0010 0011 0020 0021 0023; 80 bytes): patches the
   printer service (the JMP at the address in 150H) to its own routine,
@@ -394,8 +394,8 @@ B0 A C0: CODING DU PROG".
   PAD, MARS 1981", 11471 bytes, no object on the disks. It drives the
   serial line itself: port 11H "port E/S voie asynchrone" (low nibble
   0DH: 300 baud), 01H command and status (04H DTR, 06H DTR and RTS; in:
-  04H DSR, 10H CTS, 80H sent, 01H received), 00H data. Portal.md section
-  2 has these.
+  04H DSR, 10H CTS, 80H sent, 01H received), 00H data. ../docs/ports.md
+  has these.
 
 ## 5. Command files (S)
 

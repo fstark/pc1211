@@ -1,4 +1,4 @@
-// The Portal machine: see portal.hpp and Portal.md.
+// The Portal machine: see portal.hpp and README.md.
 #include "portal.hpp"
 
 #include <algorithm>

@@ -4,7 +4,7 @@ pc1211's machine/Machine.md section 1 says what the machine layer needs
 from its host; this is how the 8085 version (machine.asm) asks for it.
 The same machine binary runs on every 8085 host: the tests
 (machine8085.py), pc1211's SDL front end (until the C version) and the
-Portal (portal/pc1211.asm, Portal.md section 5). A host provides these
+Portal (portal/pc1211.asm, portal/Portal.md section 2). A host provides these
 routines, and a 2 KB buffer TBUF, where a file is loaded before it is
 copied (a failed load changes nothing):
 

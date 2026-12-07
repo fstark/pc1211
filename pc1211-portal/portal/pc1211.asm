@@ -295,7 +295,7 @@ pt_cl1:    out     P_DISP                  ; the port is set above
 ; The blink, when waiting for a key: about half a second on, half off,
 ; from the last HSHOW on. On, the phase's bit 0 is the tick's parity: the
 ; block and the insertion cursors flip between two characters every
-; tick (10 ms), which the eye sees as one (Portal.md section 5).
+; tick (10 ms), which the eye sees as one (Portal.md section 2).
 pt_blink:  push    psw
         push    d
         lhld    pt_BASE
@@ -485,7 +485,7 @@ pt_HLINES: db      "HELP. ANY KEY: NEXT. ESC: QUIT",0
 
 ; ---------------------------------------------------------------- files
 ; The machine's files (HLOAD, HSAVE, HDEL: machine/Host.md) on the
-; floppy, one a track (Portal.md section 5): sector 1 the header, the
+; floppy, one a track (Portal.md section 3): sector 1 the header, the
 ; data from sector 2, 3840 bytes at most. A track whose sector 1 is all
 ; E5H (formatted, never written) is free; one starting with SL_MAGIC
 ; holds a file; any other (the boot records, a track not read) is never

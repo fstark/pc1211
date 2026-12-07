@@ -1,6 +1,6 @@
 // The Portal front end: the emulator of portal/emulator, its 32 DL1416T
 // cells drawn as 16-segment characters, the computer's keyboard typed as
-// the Portal's, the printer's paper below (Portal.md).
+// the Portal's, the printer's paper below (../README.md).
 //
 //     portal [DISK0 [DISK1 [DISK2 [DISK3]]]]      raw images (disks/README.md)
 //
@@ -47,7 +47,7 @@ enum : uint16_t {
 
 // The DL1416T's 64 characters, 20H to 5FH (drawn after common 16-segment
 // fonts: the datasheet's are close; [ ] O * ^ _ as the datasheet draws
-// them, which the cursors rely on: Portal.md section 5).
+// them, which the PC-1211's cursors rely on: pc1211-portal's Portal.md).
 constexpr std::array<uint16_t, 64> kSegments = {
     0,                          // space
     B | C,                      // !
@@ -459,7 +459,7 @@ SDL_AppResult SDL_AppIterate(void* state) {
     a.last_ns = now;
     // The machine in steps of a millisecond, the cells looked at after
     // each: a segment glows as long as it was lit, as the eye sees the
-    // DL1416T (the cursors flip characters every 10 ms: Portal.md).
+    // DL1416T (cursors flip characters every 10 ms: the PC-1211's do).
     const uint64_t step = portal::kCpuHz / 1000, end = a.m->cycles() + uint64_t(dt * double(portal::kCpuHz));
     std::array<Glow, 32> glow{};
     int looks = 0;
@@ -474,7 +474,7 @@ SDL_AppResult SDL_AppIterate(void* state) {
     a.glow = glow;
     // The paper shows what prints: line feeds, and characters from space
     // on; NUL, CR and the other control codes show nothing (a guess:
-    // Portal.md).
+    // ../README.md section 6).
     for (char c : a.m->printed)
         if (c == '\n' || uint8_t(c) >= 0x20) a.paper += c;
     a.m->printed.clear();

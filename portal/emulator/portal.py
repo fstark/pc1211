@@ -18,7 +18,7 @@ LIB = os.path.join(HERE, 'libportal.dylib' if sys.platform == 'darwin' else 'lib
 PORTAL_REPO = os.environ.get('PORTAL_REPO', os.path.join(HERE, '..', '..', '..', 'portal'))
 ROM = os.environ.get('PORTAL_ROM', os.path.join(PORTAL_REPO, 'roms', 'portal.bin'))
 
-CLOCK_HZ = 3_000_000                        # a choice: see Portal.md
+CLOCK_HZ = 3_000_000                        # a choice: see ../docs/ports.md
 
 
 def _load():
