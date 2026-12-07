@@ -182,6 +182,11 @@ class Emu:
     def new(self):
         self._call('BNEW')
 
+    def load_program(self, body):
+        self.new()
+        self.cpu.load(self.sym['IMG'] + B.PROG, bytes(body))
+        self.cpu.write16(self.sym['PLEN'], len(body))
+
     def enter(self, text):
         self._text(text)
         self._call('BENTER', text)

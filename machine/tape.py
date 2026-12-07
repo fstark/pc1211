@@ -396,22 +396,13 @@ def program_of(path):
 
 
 def load(m, body):
-    """CLOAD into a machine with reference.Basic's interface (the
-    reference or pc1211-portal/basic/test_basic.Emu). A last line with no 00H (the end
-    mark straight after it, as on one real tape) gets one: a choice."""
-    B = _basic()
+    """CLOAD into an implementation with reference.Basic's interface
+    (its load_program). A last line with no 00H (the end mark straight
+    after it, as on one real tape) gets one: a choice."""
     body = bytes(body)
     if body and not body.endswith(b'\0'):
         body += b'\0'
-    if hasattr(m, 'cpu'):
-        base = m.sym['IMG']
-        m.new()
-        m.cpu.load(base + B.PROG, bytes(body))
-        m.cpu.write16(m.sym['PLEN'], len(body))
-    else:
-        m.new()
-        m.ram[B.PROG:B.PROG + len(body)] = bytes(body)
-        m.plen = len(body)
+    m.load_program(body)
 
 
 # ------------------------------------------------------------ command line

@@ -355,6 +355,13 @@ class Basic:
         self.ram[PROG:STACKS] = bytes(STACKS - PROG)
         self.ram[AV:MEM_SIZE] = bytes(MEM_SIZE - AV)
 
+    def load_program(self, body):
+        """NEW, then the program memory holds body, a program's bytes
+        with its end mark, as CLOAD leaves it (machine/tape.py)."""
+        self.new()
+        self.ram[PROG:PROG + len(body)] = bytes(body)
+        self.plen = len(body)
+
     # ------------------------------------------------------------ program
     def lines(self):
         """(number, offset of the body, offset of the EOL) of each line."""
