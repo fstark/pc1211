@@ -24,7 +24,7 @@ from cpu import CPU, STOP_PC                # noqa: E402
 import test_basic                           # noqa: E402
 
 B = test_basic.B
-SHOWN = dict(test_basic.SHOWN)
+SHOWN = dict(B.SHOWN)
 SHOWN.update({0x4D: '▯'})                   # the insertion frame
 
 KEYS = {'ENTER': 0xF0, 'CL': 0xF1, 'MODE': 0xF2, 'SHIFT': 0xF3, 'UP': 0xF4,

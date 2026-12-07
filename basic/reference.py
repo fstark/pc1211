@@ -60,6 +60,9 @@ CHARS.update({0x40 + i: str(i) for i in range(10)})
 CHARS.update({0x51 + i: chr(65 + i) for i in range(26)})
 CODE = {c: b for b, c in CHARS.items()}
 PI, SQR, EXPM = 0x19, 0x1A, 0x4B          # π, √, the exponent marker
+# A display's codes as text: the characters, the exponent marker as E.
+SHOWN = dict(CHARS)
+SHOWN[EXPM] = 'E'
 # In text, an E right after digits is the exponent marker; the EXP key
 # pressed with no mantissa before it is written ᴇ: `ᴇ-9` is 1E-9.
 EXP_KEY = 'ᴇ'

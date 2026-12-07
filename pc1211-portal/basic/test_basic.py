@@ -35,8 +35,7 @@ _spec.loader.exec_module(B)
 M = B.M
 STACK = 0xF000
 MODES = ['DEG', 'RAD', 'GRAD']
-SHOWN = dict(B.CHARS)
-SHOWN[B.EXPM] = 'E'
+SHOWN = B.SHOWN
 
 
 def keys(text):
