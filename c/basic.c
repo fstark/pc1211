@@ -6,6 +6,9 @@
 
 #define TRY(x) do { int e_ = (x); if (e_) return e_; } while (0)
 
+/* Inside: a run broken (basic.asm's K_BRK), CONT's state set. */
+#define BREAK_RUN (-4)
+
 enum {
     PROG = BASIC_PROG, TOP = BASIC_TOP, WZ = BASIC_WZ, STACKS = BASIC_STACKS,
     INBUF = BASIC_INBUF, INBUF_SIZE = BASIC_INBUF_SIZE, AV = BASIC_AV,
@@ -143,10 +146,9 @@ static void pad_to(line *l, int cols)       /* ljust */
         put(l, C_SPC);
 }
 
-static void emit(basic *b, const line *l)
+static int emit(basic *b, int kind, const line *l)
 {
-    if (b->out)
-        b->out(b->ctx, l->c, l->n);
+    return b->out ? b->out(b->ctx, kind, l->c, l->n) : BASIC_GO;
 }
 
 /* show_string: s[:24].ljust(24) */
@@ -158,15 +160,15 @@ static void emit_string(basic *b, const uint8_t *s, int n)
     for (i = 0; i < n && i < COLS; i++)
         put(&l, s[i]);
     pad_to(&l, COLS);
-    emit(b, &l);
+    emit(b, BASIC_RESULT, &l);
 }
 
-static void emit_line(basic *b, line *l)    /* show_string of a line */
+static int emit_line(basic *b, int kind, line *l)  /* show_string */
 {
     if (l->n > COLS)
         l->n = COLS;
     pad_to(l, COLS);
-    emit(b, l);
+    return emit(b, kind, l);
 }
 
 /* show_error: code in column 8, 16 dots; in a program `nn:` first. */
@@ -185,7 +187,7 @@ static void emit_error(basic *b, int code, int lineno)
         put(&l, C_DOT);
     if (l.n > COLS)
         l.n = COLS;
-    emit(b, &l);
+    emit(b, BASIC_ERROR, &l);
 }
 
 /* ------------------------------------------------------------- values */
@@ -324,6 +326,7 @@ static void clear(basic *b)
 void basic_new(basic *b)
 {
     int i;
+    b->contok = false;
     b->plen = 0;
     for (i = PROG; i < STACKS; i++)
         b->ram[i] = 0;
@@ -693,20 +696,27 @@ static int index_memory(basic *b, evaluator *E, bool s)
 }
 
 /* operand: a number, string, π or variable at p; A( and A$( push their
-   marker, *got false: the index is an expression. */
+   marker, *got false: the index is an expression. The error pointer
+   moves as basic.asm's: a number, π or string is checked for room on the
+   value stack first, at its start; a variable after its name. */
 static int operand(basic *b, evaluator *E, int p, val *v, bool *got, int *q)
 {
     const uint8_t *r = b->ram;
     uint8_t c = r[p];
     *got = true;
+    if ((c == C_PI || c == C_QUOTE || is_digit(c) || c == C_DOT ||
+         c == C_EXPM) && E->nv >= DATA_STAGES)
+        return STACK_ERR;
     if (c == C_PI) {
         set_num(v, NUM_PI);
         *q = p + 1;
+        b->ep = (uint16_t)*q;
         return 0;
     }
     if (c == C_QUOTE) {
         int len;
         *q = string_at(b, p, &len);
+        b->ep = (uint16_t)*q;
         set_str(v, r + p + 1, len);
         return 0;
     }
@@ -724,6 +734,7 @@ static int operand(basic *b, evaluator *E, int p, val *v, bool *got, int *q)
             i++;
         }
         *q = i;
+        b->ep = (uint16_t)i;
         v->str = false;
         return num_literal(&v->n, txt, n);
     }
@@ -733,9 +744,13 @@ static int operand(basic *b, evaluator *E, int p, val *v, bool *got, int *q)
         if (c == C_A && r[at] == C_LP) {
             *got = false;
             *q = at + 1;
+            b->ep = (uint16_t)*q;
             return push_op(E, K_AIDX, P_NONE, s);
         }
         *q = at;
+        b->ep = (uint16_t)at;
+        if (E->nv >= DATA_STAGES)       /* no room: not read */
+            return STACK_ERR;
         return load(b, c - 0x50, s, v);
     }
     return 1;
@@ -758,6 +773,7 @@ static int expr(basic *b, int p, bool condition, val *out, int *pend)
     for (;;) {
         uint8_t c = r[p];
         int o;
+        b->ep = (uint16_t)p;            /* the token looked at */
         if (expect) {
             if (c == C_MINUS || c == C_PLUS) {
                 if (c == C_MINUS)
@@ -789,6 +805,7 @@ static int expr(basic *b, int p, bool condition, val *out, int *pend)
                 break;
             top = E.ops[--E.no];
             p++;
+            b->ep = (uint16_t)p;
             if (top.kind == K_AIDX)
                 TRY(index_memory(b, &E, top.arg));
             continue;
@@ -821,6 +838,7 @@ static int expr(basic *b, int p, bool condition, val *out, int *pend)
             break;
         return 1;                       /* a number, ( or a function */
     }
+    b->ep = (uint16_t)p;
     if (expect)
         return 1;
     while (E.no) {                      /* the end closes what is open */
@@ -977,8 +995,32 @@ static void half(const val *v, line *t, line *out)
         put(out, t->c[i]);
 }
 
+/* brk_at: the run breaks, CONT goes on at p; ↑ shows the statement. */
+static int brk_at(basic *b, int p)
+{
+    b->contp = (uint16_t)p;
+    b->viewp = b->here;
+    b->contok = true;
+    return BREAK_RUN;
+}
+
+/* A PRINT or PAUSE shown: the hook goes on, waits (the machine's PRINT
+   and PAUSE) or breaks (ON, or DEBUG). */
+static int shown(basic *b, int kind, line *l, bool cut, int p, int *next)
+{
+    int how = cut ? emit_line(b, kind, l) : emit(b, kind, l);
+    *next = p;
+    if (how == BASIC_WAIT) {
+        b->show_p = (uint16_t)p;
+        return BASIC_WAIT_SHOW;
+    }
+    if (how == BASIC_STOP)
+        return brk_at(b, p);
+    return 0;
+}
+
 /* PRINT and PAUSE: one display (manual pp.56-58; BC01, BC02). */
-static int print_(basic *b, int p, int *next)
+static int print_(basic *b, int kind, int p, int *next)
 {
     const uint8_t *r = b->ram;
     val items[INBUF_SIZE / 2];
@@ -990,9 +1032,7 @@ static int print_(basic *b, int p, int *next)
         p = using_(b, p + 1);
     if (r[p] == C_COLON || r[p] == EOL) {
         pad_to(&l, COLS);
-        emit(b, &l);
-        *next = p;
-        return 0;
+        return shown(b, kind, &l, false, p, next);
     }
     for (;;) {
         bool comma = false;
@@ -1027,26 +1067,23 @@ static int print_(basic *b, int p, int *next)
             for (i = 0; i < t.n; i++)
                 put(&l, t.c[i]);
         }
-        emit(b, &l);
+        return shown(b, kind, &l, false, p, next);
     } else if (ns == 1 && seps[0] == ',') {
         line t;
         for (i = 0; i < 2; i++) {
             TRY(text(b, &items[i], &t));
             half(&items[i], &t, &l);
         }
-        emit(b, &l);
-    } else {
-        for (i = 0; i < ni; i++) {
-            line t;
-            int k;
-            TRY(text(b, &items[i], &t));
-            for (k = 0; k < t.n; k++)
-                put(&l, t.c[k]);
-        }
-        emit_line(b, &l);
+        return shown(b, kind, &l, false, p, next);
     }
-    *next = p;
-    return 0;
+    for (i = 0; i < ni; i++) {
+        line t;
+        int k;
+        TRY(text(b, &items[i], &t));
+        for (k = 0; k < t.n; k++)
+            put(&l, t.c[k]);
+    }
+    return shown(b, kind, &l, true, p, next);
 }
 
 /* The tape statement whose keyword is at p: its operation (0: none), p
@@ -1230,11 +1267,16 @@ static int input_(basic *b, int p, const uint8_t *typed, int ntyped,
         int group = p, n;
         bool s;
         val v;
+        b->prompt_p = 0;                /* the message, for the machine */
+        b->prompt_len = 0;
+        b->prompt_sep = 0;
         if (r[p] == C_QUOTE) {
             int len;
+            b->prompt_p = (uint16_t)(p + 1);
             p = string_at(b, p, &len);
+            b->prompt_len = (uint8_t)len;
             if (r[p] == C_COMMA || r[p] == C_SEMI)
-                p++;
+                b->prompt_sep = r[p++];
         }
         TRY(target(b, p, &n, &s, &p));
         if (!given) {
@@ -1253,6 +1295,7 @@ static int input_(basic *b, int p, const uint8_t *typed, int ntyped,
             if (!err && v.str != s)
                 err = 1;
             if (err) {
+                b->errp = b->ep;
                 emit_error(b, err, 0);      /* no line (BC10) */
                 b->input_p = (uint16_t)group;
                 return BASIC_WAIT_INPUT;
@@ -1265,6 +1308,31 @@ static int input_(basic *b, int p, const uint8_t *typed, int ntyped,
         }
         p++;
     }
+}
+
+/* AREAD v: in a program a DEF key started, as its first statement, v
+   takes what the display showed (ardtxt): a number or expression, or for
+   a string the text (manual p.70). Anywhere else it does nothing. */
+static int aread(basic *b, int p, int *next)
+{
+    int n, q, k;
+    bool s;
+    val v;
+    uint8_t body[INBUF_SIZE * 2];
+    TRY(target(b, p, &n, &s, next));
+    if (!b->ardok)
+        return 0;
+    b->ardok = false;
+    if (s) {
+        set_str(&v, b->ardtxt, b->ardlen < 7 ? b->ardlen : 7);
+        return store(b, n, &v);
+    }
+    TRY(tokenize(b->ardtxt, b->ardlen, body, sizeof body, &k));
+    TRY(to_buffer(b, body, k));
+    TRY(expr(b, INBUF, false, &v, &q));
+    if (b->ram[q] != EOL || v.str)
+        return 1;
+    return store(b, n, &v);
 }
 
 /* statement: one statement at p; *next where to go on (the `:` or EOL
@@ -1285,6 +1353,8 @@ static int statement(basic *b, int p, int *next)
             }
         }
         c = r[p];
+        if (c != T_AREAD)               /* AREAD only as the first statement */
+            b->ardok = false;           /* of a DEF key's program */
         if (c == T_LET)
             return let(b, p + 1, next);
         op = tape_op(b, p, &q);
@@ -1297,19 +1367,23 @@ static int statement(basic *b, int p, int *next)
             *next = index_eol(b, p);
             return 0;
         case T_PRINT: case T_PAUSE:
-            return print_(b, p + 1, next);
+            return print_(b, c == T_PAUSE ? BASIC_PAUSE : BASIC_PRINT, p + 1,
+                          next);
         case T_USING:
             *next = using_(b, p + 1);
             return 0;
         case T_END:
             *next = -1;
             return 0;
-        case T_STOP: {                  /* manual p.70 */
+        case T_STOP: {                  /* manual p.70: CONT goes on after it */
             line l;
+            b->contp = (uint16_t)(p + 1);
+            b->contok = true;
+            b->viewp = b->here;
             l.n = 0;
             put_ascii(&l, "BREAK AT ", false);
             put_int(&l, line_of(b, p));
-            emit_line(b, &l);
+            emit_line(b, BASIC_BREAK, &l);
             *next = -1;
             return 0;
         }
@@ -1361,13 +1435,18 @@ static int statement(basic *b, int p, int *next)
             clear(b);
             *next = p + 1;
             return 0;
-        case T_AREAD: {                 /* the machine layer's value */
-            int n;
-            bool s;
-            return target(b, p + 1, &n, &s, next);
-        }
+        case T_AREAD:
+            return aread(b, p + 1, next);
         case T_BEEP:                    /* the sound is the machine's */
-            return expr(b, p + 1, false, &v, next);
+            TRY(expr(b, p + 1, false, &v, next));
+            if (b->beep) {
+                int32_t k;
+                TRY(numv(&v));
+                TRY(num_to_int(&k, v.n));
+                if (k > 0)
+                    b->beep(b->ctx, k);
+            }
+            return 0;
         }
         if (c >= 0x80)
             return BASIC_NOT_YET;
@@ -1383,17 +1462,25 @@ static int statement(basic *b, int p, int *next)
 static int after(basic *b, int err, int next, int here)
 {
     const uint8_t *r = b->ram;
-    if (err == BASIC_WAIT_INPUT)
-        return BASIC_WAIT_INPUT;
+    if (err == BASIC_WAIT_INPUT || err == BASIC_WAIT_SHOW)
+        return err;
     b->running = false;
     if (err == BASIC_NOT_YET)
         return BASIC_NOT_YET;
+    if (err == BREAK_RUN) {
+        b->errp = b->ep;
+        b->bstat = 2;
+        return BASIC_DONE;
+    }
     if (err) {
+        b->errp = b->ep;
         emit_error(b, err, line_of(b, here));
         return BASIC_DONE;
     }
     if (next < 0)
         return BASIC_DONE;
+    /* ↑ after DEBUG: after the statement, or the statement jumping */
+    b->lastp = (uint16_t)(r[next] == C_COLON || r[next] == EOL ? next : here);
     if (r[next] == C_COLON) {
         next++;
     } else if (r[next] == EOL) {
@@ -1412,29 +1499,43 @@ static int run(basic *b)
 {
     for (;;) {
         int p = b->run_p, next = -1, err, st;
+        b->here = (uint16_t)p;
         b->count++;
         if (b->budget && b->count > b->budget) {
             b->out_of_time = true;
             b->running = false;
             return BASIC_DONE;
         }
-        if (b->debug) {                 /* leaving a line: its number */
+        if (b->brk) {                   /* ON (BRKCHK): CONT runs this one */
+            b->brk = false;
+            b->contp = b->viewp = (uint16_t)p;
+            b->contok = true;
+            b->bstat = 2;
+            b->running = false;
+            return BASIC_DONE;
+        }
+        if (b->dbg) {                   /* leaving a line: its number */
             int l = line_of(b, p);
-            if (b->last_line && l != b->last_line) {
+            if (b->dbgl && l != b->dbgl) {
                 line out;
                 out.n = 0;
-                put_int(&out, b->last_line);
+                put_int(&out, b->dbgl);
                 put(&out, C_COLON);
-                emit_line(b, &out);
+                emit_line(b, BASIC_BREAK, &out);
+                b->dbgl = 0;
+                b->viewp = b->lastp;    /* ↑ shows where it stopped */
+                b->contp = (uint16_t)p;
+                b->contok = true;
+                b->bstat = 2;
                 b->running = false;
                 return BASIC_DONE;
             }
-            b->last_line = (int16_t)l;
+            b->dbgl = (int16_t)l;
         }
         b->input_p = 0;
         err = statement(b, p, &next);
         st = after(b, err, next, p);
-        if (st == BASIC_WAIT_INPUT)
+        if (st == BASIC_WAIT_INPUT || st == BASIC_WAIT_SHOW)
             b->run_p = (uint16_t)p;     /* the statement's start: its line */
         if (st != 1)
             return st;
@@ -1446,8 +1547,41 @@ static int run_from(basic *b, int p)
     b->running = true;
     b->run_p = (uint16_t)p;
     b->count = 0;
-    b->last_line = 0;
+    b->contok = false;
     return run(b);
+}
+
+/* After a PRINT or PAUSE the hook made wait: go on, break (CONT goes on
+   after it), or jump to the line labelled with the key `how` (DEF mode:
+   a reservable key's code). */
+int basic_resume(basic *b, int how)
+{
+    int st, next = b->show_p;
+    if (!b->running)
+        return BASIC_DONE;
+    b->here = b->run_p;
+    if (how == BASIC_STOP) {
+        st = after(b, brk_at(b, next), next, b->here);
+    } else if (how != BASIC_GO) {
+        val label;
+        uint8_t c = (uint8_t)how;
+        set_str(&label, &c, 1);
+        st = after(b, find(b, &label, &next), next, b->here);
+    } else {
+        st = after(b, 0, next, b->here);
+    }
+    if (st != 1)
+        return st;
+    return run(b);
+}
+
+/* ON while INPUT waits: the run breaks, and CONT asks again. */
+int basic_input_break(basic *b)
+{
+    if (!b->running || !b->input_p)
+        return BASIC_DONE;
+    b->here = b->run_p;
+    return after(b, brk_at(b, b->here), -1, b->here);
 }
 
 int basic_input(basic *b, const uint8_t *codes, int n)
@@ -1455,6 +1589,7 @@ int basic_input(basic *b, const uint8_t *codes, int n)
     int next = -1, err, st, here = b->run_p;
     if (!b->running || !b->input_p)
         return BASIC_DONE;
+    b->here = (uint16_t)here;
     err = input_(b, b->input_p, codes, n, true, &next);
     st = after(b, err, next, here);
     if (st == BASIC_WAIT_INPUT)
@@ -1513,6 +1648,8 @@ int basic_enter(basic *b, const uint8_t *codes, int n)
         b->ram[at + 2 + k] = EOL;
     }
     b->plen = (uint16_t)(b->plen + len - old);
+    b->entered_at = (uint16_t)at;
+    b->entered_len = (uint8_t)len;
     return 0;
 }
 
@@ -1557,6 +1694,20 @@ static void detokenize(const basic *b, int from, int to, line *l)
     }
 }
 
+/* list_line: the LIST form of the line starting at lp, `10:` then the
+   body (kind LIST); the hook's answer. */
+static int list_line(basic *b, int lp)
+{
+    int bd, e, n = line_at(b, lp, &bd, &e);
+    line l;
+    b->lline = (uint16_t)lp;
+    l.n = 0;
+    put_int(&l, n);
+    put(&l, C_COLON);
+    detokenize(b, bd, e, &l);
+    return emit_line(b, BASIC_LIST, &l);
+}
+
 static void show(basic *b, const val *v, int *err)
 {
     line l;
@@ -1574,7 +1725,7 @@ static void show(basic *b, const val *v, int *err)
             put(&l, C_SPC);
         for (i = 0; i < n; i++)
             put(&l, code_of(t[i], true));
-        emit(b, &l);
+        emit(b, BASIC_RESULT, &l);
     }
 }
 
@@ -1598,7 +1749,7 @@ static int command(basic *b, const uint8_t *body, int k)
         put_ascii(&l, "STEPS ", false);
         put_int(&l, steps / 8);
         put_ascii(&l, "MEMORIES", false);
-        emit_line(b, &l);
+        emit_line(b, BASIC_RESULT, &l);
     } else if (c == T_LIST) {
         int bd, e, s = -1, lp;
         if (r[p] != EOL) {
@@ -1606,20 +1757,15 @@ static int command(basic *b, const uint8_t *body, int k)
             TRY(find(b, &v, &s));
         }
         for (lp = PROG; lp < PROG + b->plen; lp = e + 1) {
-            int n = line_at(b, lp, &bd, &e);
-            if (s < 0 || bd >= s) {
-                line l;
-                l.n = 0;
-                put_int(&l, n);
-                put(&l, C_COLON);
-                detokenize(b, bd, e, &l);
-                emit_line(b, &l);
-            }
+            line_at(b, lp, &bd, &e);
+            if ((s < 0 || bd >= s) && list_line(b, lp) == BASIC_STOP)
+                break;                  /* the hook stops the listing */
         }
     } else if (c == T_RUN || c == T_DEBUG) {
         /* RUN keeps the variables and USING (BC33), resets the stacks;
            DEBUG stops leaving the first line. */
-        b->debug = c == T_DEBUG;
+        b->dbg = c == T_DEBUG;
+        b->dbgl = 0;                    /* a new run: no line run yet */
         b->gosubs = b->fors = 0;
         if (r[p] != EOL) {
             TRY(expr(b, p, false, &v, &q));
@@ -1632,7 +1778,20 @@ static int command(basic *b, const uint8_t *body, int k)
     } else if (c == T_DEGREE || c == T_RADIAN || c == T_GRAD) {
         b->mode = c == T_DEGREE ? NUM_DEG : c == T_RADIAN ? NUM_RAD : NUM_GRAD;
     } else if (c == T_CONT) {
-        /* goes on after a break: the machine layer's */
+        /* on from a break (STOP, BREAK, a PRINT or INPUT broken), the
+           stacks as they were; nothing to continue: nothing (p.72) */
+        b->dbg = b->dbgnext;            /* ↓ asks for one more line */
+        b->dbgnext = false;
+        if (b->contok) {
+            int at = b->contp;          /* after STOP or a PRINT: past */
+            if (r[at] == C_COLON)       /* its : or to the next line */
+                return run_from(b, at + 1);
+            if (r[at] != EOL)
+                return run_from(b, at);
+            if (at + 1 >= PROG + b->plen)
+                return BASIC_DONE;      /* that was the last line */
+            return run_from(b, at + 3);
+        }
     } else if ((op = tape_op(b, INBUF, &q)) != 0) {
         TRY(tape_(b, op, q, &start));
         if (op == BASIC_CHAIN && start >= 0)
@@ -1659,14 +1818,82 @@ int basic_command(basic *b, const uint8_t *codes, int n)
     int k, st;
     b->running = false;
     b->input_p = 0;
+    b->bstat = 0;
     if (tokenize(codes, n, body, sizeof body, &k))
         k = sizeof body;                /* too long: error 1 below */
     if (!k)
         return BASIC_DONE;
     st = command(b, body, k);
     if (st > 0) {
+        b->errp = b->ep;
         emit_error(b, st, 0);
         return BASIC_DONE;
     }
     return st;
+}
+
+/* ------------------------------------------------- for the machine layer */
+
+int basic_tokenize(const uint8_t *s, int n, uint8_t *out, int max, int *outn)
+{
+    return tokenize(s, n, out, max, outn);
+}
+
+int basic_line_number(const basic *b, int lp)
+{
+    int bd, e;
+    return line_at(b, lp, &bd, &e);
+}
+
+int basic_line_of(const basic *b, int at)
+{
+    return line_of(b, at);
+}
+
+int basic_next_line(const basic *b, int lp)
+{
+    return index_eol(b, lp + 2) + 1;
+}
+
+void basic_list_line(basic *b, int lp)
+{
+    list_line(b, lp);
+}
+
+void basic_show_error(basic *b, int code, int lineno)
+{
+    emit_error(b, code, lineno);
+}
+
+const char *basic_keyword(uint8_t token)
+{
+    return name_of(token);
+}
+
+/* ------------------------------------- for bindings that cannot see it */
+
+uint8_t *basic_ram(basic *b) { return b->ram; }
+int basic_get(const basic *b, int what)
+{
+    switch (what) {
+    case 0: return b->mode;
+    case 1: return b->plen;
+    case 2: return b->out_of_time;
+    }
+    return 0;
+}
+void basic_set(basic *b, int what, int32_t v)
+{
+    switch (what) {
+    case 0: b->mode = (uint8_t)v; break;
+    case 1: b->budget = (uint32_t)v; break;
+    }
+}
+void basic_hooks(basic *b, basic_out_fn *out, basic_tape_fn *tape,
+                 basic_beep_fn *beep, void *ctx)
+{
+    b->out = out;
+    b->tape = tape;
+    b->beep = beep;
+    b->ctx = ctx;
 }

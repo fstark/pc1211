@@ -41,23 +41,11 @@ class Num(ctypes.Structure):
 
 
 MEM_SIZE = 1536 + 80 + 22 * 8
-OUT_FN = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint8),
-                          ctypes.c_int)
+OUT_FN = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_int,
+                          ctypes.POINTER(ctypes.c_uint8), ctypes.c_int)
 TAPE_FN = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_int,
                            ctypes.POINTER(ctypes.c_uint8), ctypes.c_int)
-
-
-class BasicStruct(ctypes.Structure):
-    """basic.h's struct basic, field for field."""
-    _fields_ = [('ram', ctypes.c_uint8 * MEM_SIZE), ('mode', ctypes.c_uint8),
-                ('plen', ctypes.c_uint16), ('mask', ctypes.c_uint8 * 80),
-                ('masklen', ctypes.c_int8), ('gosubs', ctypes.c_uint8),
-                ('fors', ctypes.c_uint8), ('debug', ctypes.c_bool),
-                ('budget', ctypes.c_uint32), ('out_of_time', ctypes.c_bool),
-                ('running', ctypes.c_bool), ('run_p', ctypes.c_uint16),
-                ('input_p', ctypes.c_uint16), ('last_line', ctypes.c_int16),
-                ('count', ctypes.c_uint32), ('out', OUT_FN),
-                ('tape', TAPE_FN), ('ctx', ctypes.c_void_p)]
+BEEP_FN = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_int32)
 
 
 def _load():
@@ -94,7 +82,7 @@ def _load():
         'num_rotate': (None, [ctypes.POINTER(u64), ctypes.POINTER(u64), u64,
                               i]),
     }
-    B = ctypes.POINTER(BasicStruct)
+    B = ctypes.c_void_p                 # basic.h's struct, opaque here
     u8p = ctypes.POINTER(ctypes.c_uint8)
     sig.update({
         'basic_size': (ctypes.c_uint, []),
@@ -102,12 +90,13 @@ def _load():
         'basic_enter': (i, [B, u8p, i]), 'basic_command': (i, [B, u8p, i]),
         'basic_input': (i, [B, u8p, i]),
         'basic_load_program': (None, [B, u8p, ctypes.c_uint16]),
+        'basic_ram': (u8p, [B]), 'basic_get': (i, [B, i]),
+        'basic_set': (None, [B, i, ctypes.c_int32]),
+        'basic_hooks': (None, [B, OUT_FN, TAPE_FN, BEEP_FN, ctypes.c_void_p]),
     })
     for fn, (res, args) in sig.items():
         f = getattr(lib, fn)
         f.restype, f.argtypes = res, args
-    if lib.basic_size() != ctypes.sizeof(BasicStruct):
-        raise RuntimeError('pc1211_c.BasicStruct is not basic.h\'s struct basic')
     return lib
 
 
@@ -239,46 +228,54 @@ def _codes(text):
 
 
 class Basic:
-    """basic.c behind reference.Basic's interface."""
+    """basic.c behind reference.Basic's interface. Its display hook never
+    waits nor breaks: a run is the reference's."""
 
     def __init__(self):
-        self._b = BasicStruct()
-        _lib.basic_init(ctypes.byref(self._b))
+        self._mem = ctypes.create_string_buffer(_lib.basic_size())
+        self._b = ctypes.cast(self._mem, ctypes.c_void_p)
+        _lib.basic_init(self._b)
         self.keys = []
         self.out = []
         self._out_fn = OUT_FN(self._show)
-        self._b.out = self._out_fn
         self._tape = None
         self._tape_fn = TAPE_FN(self._tape_call)
+        self._hooks()
+
+    def _hooks(self):
+        _lib.basic_hooks(self._b, self._out_fn,
+                         self._tape_fn if self._tape else TAPE_FN(),
+                         BEEP_FN(), None)
 
     # -- the struct's fields
     @property
     def mode(self):
-        return MODES_OF[self._b.mode]
+        return MODES_OF[_lib.basic_get(self._b, 0)]
 
     @mode.setter
     def mode(self, m):
-        self._b.mode = MODES[m]
+        _lib.basic_set(self._b, 0, MODES[m])
 
     @property
     def plen(self):
-        return self._b.plen
+        return _lib.basic_get(self._b, 1)
 
     @property
     def ram(self):
-        return bytearray(self._b.ram)
+        return bytearray(ctypes.string_at(_lib.basic_ram(self._b), MEM_SIZE))
 
     @property
     def budget(self):
-        return self._b.budget or None
+        return self._budget if hasattr(self, '_budget') else None
 
     @budget.setter
     def budget(self, n):
-        self._b.budget = n or 0
+        self._budget = n
+        _lib.basic_set(self._b, 1, n or 0)
 
     @property
     def out_of_time(self):
-        return self._b.out_of_time
+        return bool(_lib.basic_get(self._b, 2))
 
     @property
     def tape(self):
@@ -289,11 +286,12 @@ class Basic:
         """The machine layer's tape: fn(operation, name, cell), raising an
         error with its code; None: not written (NotImplementedError)."""
         self._tape = fn
-        self._b.tape = self._tape_fn if fn else TAPE_FN()
+        self._hooks()
 
     # -- the callbacks
-    def _show(self, ctx, codes, n):
+    def _show(self, ctx, kind, codes, n):
         self.out.append(''.join(B.SHOWN.get(codes[i], '?') for i in range(n)))
+        return 0
 
     def _tape_call(self, ctx, op, name, cell):
         raw = bytes(name[i] for i in range(7)).rstrip(b'\0')
@@ -307,17 +305,17 @@ class Basic:
 
     # -- reference.Basic's interface
     def new(self):
-        _lib.basic_new(ctypes.byref(self._b))
+        _lib.basic_new(self._b)
 
     def load_program(self, body):
         body = bytes(body)
-        _lib.basic_load_program(ctypes.byref(self._b),
+        _lib.basic_load_program(self._b,
                                 (ctypes.c_uint8 * max(1, len(body)))(*body),
                                 len(body))
 
     def enter(self, text):
         codes, n = _codes(text)
-        st = _lib.basic_enter(ctypes.byref(self._b), codes, n)
+        st = _lib.basic_enter(self._b, codes, n)
         if st == NOT_YET:
             raise NotImplementedError(text)
         if st:
@@ -329,14 +327,14 @@ class Basic:
         as the reference's does."""
         self.out = []
         codes, n = _codes(text)
-        st = _lib.basic_command(ctypes.byref(self._b), codes, n)
+        st = _lib.basic_command(self._b, codes, n)
         while st == WAIT_INPUT and self.keys:
             typed = self.keys.pop(0)
             if typed is None:
-                st = _lib.basic_input(ctypes.byref(self._b), None, -1)
+                st = _lib.basic_input(self._b, None, -1)
             else:
                 codes, n = _codes(typed)
-                st = _lib.basic_input(ctypes.byref(self._b), codes, n)
+                st = _lib.basic_input(self._b, codes, n)
         if st == NOT_YET:
             raise NotImplementedError(text)
         return self.out
