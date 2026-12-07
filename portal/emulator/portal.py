@@ -1,7 +1,7 @@
 """The Portal machine (portal.hpp) from Python, through libportal (portal_c.h).
 
     from portal import Portal
-    p = Portal()                    # the boot ROM of ../portal (PORTAL_ROM)
+    p = Portal()                    # the boot ROM, ../roms/portal.bin (PORTAL_ROM)
     p.run_ms(100); print(p.display())
 """
 import ctypes
@@ -14,9 +14,12 @@ sys.path.insert(0, os.path.join(HERE, '..', 'emu'))
 from cpu import _I8085                      # noqa: E402
 
 LIB = os.path.join(HERE, 'libportal.dylib' if sys.platform == 'darwin' else 'libportal.so')
-# The ROM and disks: the user's ../portal repository (github.com/fstark/portal).
-PORTAL_REPO = os.environ.get('PORTAL_REPO', os.path.join(HERE, '..', '..', '..', 'portal'))
-ROM = os.environ.get('PORTAL_ROM', os.path.join(PORTAL_REPO, 'roms', 'portal.bin'))
+# The boot ROM: this repository's roms/, or PORTAL_ROM. Staged in pc1211
+# (PLAN.md), with no roms/ of its own, the portal repository's next to it.
+_ROM = os.path.join(HERE, '..', 'roms', 'portal.bin')
+if not os.path.exists(_ROM):
+    _ROM = os.path.join(HERE, '..', '..', '..', 'portal', 'roms', 'portal.bin')
+ROM = os.environ.get('PORTAL_ROM', os.path.normpath(_ROM))
 
 CLOCK_HZ = 3_000_000                        # a choice: see ../docs/ports.md
 

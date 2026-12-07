@@ -1,7 +1,8 @@
 # The Portal front end: portal/emulator's emulator, its 32 DL1416T cells
-# drawn and its keyboard typed, with SDL3 and Dear ImGui (as sdl/).
-# The boot ROM (PORTAL_ROM, from ../portal) and the built-in disks (the
-# PC-1211 and images of ../disks: make_assets.py) are embedded; disk
+# drawn and its keyboard typed, with SDL3 and Dear ImGui.
+# The boot ROM (PORTAL_ROM, from ../../roms) and the built-in disks (the
+# PC-1211's, from disks/, and images of ../../disks: make_assets.py) are
+# embedded; disk
 # images given on the command line go in drives 0-3. Native, or the
 # browser through Emscripten (the `web` preset).
 cmake_minimum_required(VERSION 3.28)
@@ -12,8 +13,15 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
-set(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
-set(PORTAL_ROM ${ROOT}/../portal/roms/portal.bin CACHE FILEPATH "The Portal's boot ROM")
+# The repository's root. The ROM is its roms/'s; staged in pc1211
+# (PLAN.md), with no roms/ of its own, the portal repository's next to it.
+set(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../..)
+if(EXISTS ${ROOT}/roms/portal.bin)
+  set(rom ${ROOT}/roms/portal.bin)
+else()
+  set(rom ${ROOT}/../../portal/roms/portal.bin)
+endif()
+set(PORTAL_ROM ${rom} CACHE FILEPATH "The Portal's boot ROM")
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
 include(FetchContent)
@@ -50,14 +58,14 @@ add_custom_command(
           ${PORTAL_ROM} ${CMAKE_CURRENT_BINARY_DIR}
   DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/make_assets.py ${PORTAL_ROM}
           ${CMAKE_CURRENT_SOURCE_DIR}/disks/pc1211.img
-          ${ROOT}/portal/disks/images/0010.img ${ROOT}/portal/disks/images/0022.img
+          ${ROOT}/disks/images/0010.img ${ROOT}/disks/images/0022.img
           ${CMAKE_CURRENT_SOURCE_DIR}/sheets/pc1211.txt ${CMAKE_CURRENT_SOURCE_DIR}/sheets/prologue.txt
   COMMENT "Embedding the Portal ROM and the built-in disks"
 )
 
-add_executable(portal main.cpp ${ROOT}/portal/emulator/portal.cpp ${ROOT}/portal/emu/i8085.c
+add_executable(portal main.cpp ${ROOT}/emulator/portal.cpp ${ROOT}/emu/i8085.c
                ${CMAKE_CURRENT_BINARY_DIR}/assets.cpp ${CMAKE_CURRENT_BINARY_DIR}/font.cpp)
-target_include_directories(portal PRIVATE ${ROOT}/portal/emu ${ROOT}/portal/emulator
+target_include_directories(portal PRIVATE ${ROOT}/emu ${ROOT}/emulator
                            ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(portal PRIVATE portal_imgui)
 target_compile_options(portal PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -Wpedantic>)

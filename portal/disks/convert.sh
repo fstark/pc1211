@@ -5,12 +5,19 @@
 #   portal/disks/convert.sh
 #
 # HXC: the folder of hxcfe and its libraries (default
-# ~/Development/HxCFloppyEmulator/build); PORTAL_REPO: the portal repo
-# (default: next to this one).
+# ~/Development/HxCFloppyEmulator/build); PORTAL_REPO: the repository
+# whose disks/dumps/ are converted (default: this one; staged in pc1211,
+# PLAN.md, the portal repository next to it).
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
 HXC=${HXC:-$HOME/Development/HxCFloppyEmulator/build}
-PORTAL_REPO=${PORTAL_REPO:-$here/../../../portal}
+if [ -z "$PORTAL_REPO" ]; then
+    if [ -d "$here/dumps" ]; then
+        PORTAL_REPO=$here/..
+    else
+        PORTAL_REPO=$here/../../../portal
+    fi
+fi
 for dump in "$PORTAL_REPO"/disks/dumps/*.afi; do
     name=$(basename "$dump" .afi)
     DYLD_LIBRARY_PATH=$HXC LD_LIBRARY_PATH=$HXC "$HXC/hxcfe" \

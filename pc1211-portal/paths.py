@@ -5,7 +5,7 @@
 The one file naming places outside this repository (PLAN.md): staged in
 pc1211, the dependencies are the repository around this folder and its
 portal/ folder; once copied out (PLAN.md, step 3), ext/pc1211 and
-ext/portal.
+ext/portal. PC1211_ROOT and PORTAL_ROOT, if set, say otherwise.
 """
 import os
 import sys
@@ -13,8 +13,10 @@ import sys
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
 # The dependencies.
-PC1211 = os.path.normpath(os.path.join(ROOT, '..'))
-PORTAL = os.path.normpath(os.path.join(ROOT, '..', 'portal'))
+PC1211 = os.environ.get('PC1211_ROOT') or os.path.normpath(
+    os.path.join(ROOT, '..'))
+PORTAL = os.environ.get('PORTAL_ROOT') or os.path.normpath(
+    os.path.join(ROOT, '..', 'portal'))
 
 # This repository's parts.
 MATH = os.path.join(ROOT, 'math')               # the numeric core
