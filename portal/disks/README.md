@@ -66,17 +66,18 @@ free space and from the ends of their files, mostly R2E's sources.
 
 A [Greaseweazle](https://github.com/keirf/greaseweazle) (V4.1) reads
 and writes real disks, on a 40-track 5.25" drive. `gw`, its tool, is in
-a venv at the repo root (`venv/`, not kept):
+a venv at the repository's root (`venv/`, not kept):
 
     python3 -m venv venv
     venv/bin/pip install git+https://github.com/keirf/greaseweazle@latest
     venv/bin/gw info                  the board, its firmware
 
-To write the PC-1211 disk (mkdisk.py run afresh: the PC-1211 and its
-demo programs), or any 35 or 40 track image, such as the floppy test
-(`mkdisk.py OUT.img fdtest.asm`), then read it back and compare:
+To write any 35 or 40 track image, then read it back and compare:
 
-    portal/disks/write.sh [IMAGE]
+    disks/write.sh IMAGE
+
+(pc1211-portal's `portal/write.sh` writes the PC-1211's disk, built
+afresh, through it.)
 
 [portal.cfg](portal.cfg) is the format for gw (`--diskdefs portal.cfg
 --format ss40` or `ss35`): side 0 only, 250 kbps MFM, 16 sectors of 256

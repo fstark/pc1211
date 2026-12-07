@@ -15,7 +15,7 @@ known; picked so that the software works, to check on the real machine).
     portal/disks/convert.sh                         the disk images, by hxcfe
     python3 pc1211-portal/portal/mkdisk.py pc1211.img
                                                     the PC-1211 and its demo programs
-    portal/disks/write.sh                           a real disk, by Greaseweazle (disks/README.md)
+    pc1211-portal/portal/write.sh                   the PC-1211 disk on a real floppy, by Greaseweazle
     python3 portal/tools/mkboot.py OUT.img portal/debug/probe.asm
                                                     a probe of the real machine (below)
     python3 pc1211-portal/portal/mkdisk.py OUT.img pc1211-portal/portal/fdtest.asm
