@@ -170,12 +170,18 @@ use (section 7):
 ```c
 #include "basic.h"
 
+void basic_init(basic *b);                                /* all cleared, DEG */
 void basic_new(basic *b);
 int  basic_enter(basic *b, const uint8_t *codes, int n);  /* PRO: a line */
-int  basic_command(basic *b, const uint8_t *codes, int n, uint32_t statements);
+int  basic_command(basic *b, const uint8_t *codes, int n);
 int  basic_input(basic *b, const uint8_t *codes, int n);  /* n < 0: ENTER alone */
 void basic_load_program(basic *b, const uint8_t *body, uint16_t n);
 ```
+
+basic_command and basic_input return BASIC_DONE (the run is over),
+BASIC_WAIT_INPUT, or BASIC_NOT_YET (a statement of the machine layer:
+the binding raises NotImplementedError, as the reference does);
+basic_enter returns 0, an error code or BASIC_NOT_YET.
 
 * Text comes in as the PC-1211's codes, as the editor gives them (the
   exponent marker, a recalled line's keyword steps), not as text: the
@@ -183,13 +189,16 @@ void basic_load_program(basic *b, const uint8_t *body, uint16_t n);
   text into codes, as pc1211-portal's test_basic.py does today
   (`keys()`, which moves to pc1211).
 * `basic_command` runs until the run ends, waits for an INPUT line
-  (`basic_input` goes on), or has run `statements` statements (the
-  reference's `budget`, which the replay tools use to stop programs that
-  never end: a count of statements, not of units).
+  (`basic_input` goes on), or has run the struct's `budget` statements
+  (the reference's `budget`, which the replay tools use to stop programs
+  that never end: a count of statements, not of units).
 * Displays (results, PRINT, PAUSE, errors, BREAK AT) go to an output
-  callback; the tape statements to a tape callback `(op, name, cell)`
-  that may return an error, as the reference's `tape` hook does. The
-  mode, PLEN and the RAM image are read from the struct.
+  callback, as codes of any length (a long USING text is longer than
+  24); the tape statements to a tape callback `(op, name, cell)` that
+  may return an error, as the reference's `tape` hook does. The mode,
+  PLEN, the budget and the RAM image are the struct's fields.
+* Errors are codes returned up the calls: a freestanding build has no
+  setjmp.
 
 ## 5. Files
 
@@ -301,6 +310,9 @@ Agreed with the user, 2026-12-07:
   change then: a file not found is error 5 because a disk has no tape to
   wind on (Machine.md section 10); a tape is searched until ON, so load
   needs a third answer, "not yet", on which the machine waits.
+
+Step 2.1 (numbers) and step 2.2 (language) done 2026-12-07: no
+difference from the reference on any test.
 
 Reviewed 2026-12-07 by a subagent against the code; its findings are in
 (64-bit limits, freestanding division, the language interface, the

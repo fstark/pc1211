@@ -826,12 +826,15 @@ int num_using(char *out, int *len, num x, const char *mask, int masklen)
        digits and zeros, or m shifted once, which is the same text. */
     num v;
     int err, k = 0, i, nip = 0, nfp = 0, nd, t, ns;
-    bool point = false, floating = masklen > 0 && mask[masklen - 1] == '^';
-    bool kzero = true;
+    bool point = false, floating, kzero = true;
+    int end = masklen;
     char s[NUM_USING_MAX], d[12];
     if ((err = num_round10(&v, x)))
         return err;
-    for (i = 0; i < masklen - (floating ? 1 : 0); i++) {
+    while (end > 0 && mask[end - 1] == '^')
+        end--;                          /* mask.rstrip('^') */
+    floating = end < masklen;
+    for (i = 0; i < end; i++) {
         if (mask[i] == '.' && !point)
             point = true;
         else if (point)
