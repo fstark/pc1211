@@ -4,25 +4,26 @@
     python3 portal/emulator/sdl/make_assets.py ROM OUTDIR
 
 Writes OUTDIR/assets.hpp and assets.cpp: kRom, the ROM's bytes, and
-kDisks, the disks the drive menu offers (DISKS): first the PC-1211, the
-disk mkdisk.py makes, then images of portal/disks/images/, each with its cheat sheet
-(sheets/, ASCII text: `# ` starts a heading). Files are rewritten only
-when they change.
+kDisks, the disks the drive menu offers (DISKS), each with its cheat
+sheet (sheets/, ASCII text: `# ` starts a heading). It only reads files:
+the dumps of disks/images/, and disks made elsewhere and put in disks/
+here (the PC-1211's, which pc1211-portal makes). Files are rewritten
+only when they change.
 """
 import json
 import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, '..', '..', '..', 'pc1211-portal', 'portal'))
-import mkdisk                               # noqa: E402
+IMAGES = os.path.join(HERE, '..', '..', 'disks', 'images')   # the dumps
+BUILT = os.path.join(HERE, 'disks')                          # made elsewhere
 
-# The built-in disks: the menu's name, the image in disks/ (None: the
-# PC-1211, assembled), the cheat sheet in sheets/.
+# The built-in disks: the menu's name, the image, the cheat sheet in
+# sheets/.
 DISKS = [
-    ('PC-1211', None, 'pc1211.txt'),
-    ('0010 Prologue 1.5', '0010.img', 'prologue.txt'),
-    ('0022 Prologue Portal', '0022.img', 'prologue.txt'),
+    ('PC-1211', os.path.join(BUILT, 'pc1211.img'), 'pc1211.txt'),
+    ('0010 Prologue 1.5', os.path.join(IMAGES, '0010.img'), 'prologue.txt'),
+    ('0022 Prologue Portal', os.path.join(IMAGES, '0022.img'), 'prologue.txt'),
 ]
 
 
@@ -62,11 +63,8 @@ def main(rom_path, out):
            '#include "assets.hpp"', ''] + array('kRom', rom)
     table = []
     for i, (name, image, sheet) in enumerate(DISKS):
-        if image is None:
-            data = mkdisk.pc1211_disk()
-        else:
-            with open(os.path.join(HERE, '..', '..', 'disks', 'images', image), 'rb') as f:
-                data = f.read()
+        with open(image, 'rb') as f:
+            data = f.read()
         with open(os.path.join(HERE, 'sheets', sheet)) as f:
             text = f.read()
         text.encode('ascii')                # json.dumps gives a C string for ASCII

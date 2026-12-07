@@ -68,12 +68,8 @@ def produced():
     with open(ROM, 'rb') as f:
         yield 'front end ROM', f.read()
     for name, img, sheet in make_assets.DISKS:
-        if img is None:
-            data = mkdisk.pc1211_disk()
-        else:
-            with open(os.path.join(ROOT, 'portal', 'disks', 'images', img), 'rb') as f:
-                data = f.read()
-        yield 'front end disk ' + name, data
+        with open(img, 'rb') as f:
+            yield 'front end disk ' + name, f.read()
         with open(os.path.join(PORTAL_SDL, 'sheets', sheet), 'rb') as f:
             yield 'front end sheet ' + name, f.read()
 

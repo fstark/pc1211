@@ -49,9 +49,7 @@ add_custom_command(
   COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/make_assets.py
           ${PORTAL_ROM} ${CMAKE_CURRENT_BINARY_DIR}
   DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/make_assets.py ${PORTAL_ROM}
-          ${ROOT}/pc1211-portal/portal/mkdisk.py ${ROOT}/pc1211-portal/portal/pc1211.asm
-          ${ROOT}/pc1211-portal/math/core.asm ${ROOT}/pc1211-portal/math/number.inc
-          ${ROOT}/pc1211-portal/basic/basic.asm ${ROOT}/pc1211-portal/machine/machine.asm
+          ${CMAKE_CURRENT_SOURCE_DIR}/disks/pc1211.img
           ${ROOT}/portal/disks/images/0010.img ${ROOT}/portal/disks/images/0022.img
           ${CMAKE_CURRENT_SOURCE_DIR}/sheets/pc1211.txt ${CMAKE_CURRENT_SOURCE_DIR}/sheets/prologue.txt
   COMMENT "Embedding the Portal ROM and the built-in disks"

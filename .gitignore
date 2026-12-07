@@ -11,5 +11,6 @@ docs/basic/*.pdf
 basic/programs/tape/**/*.wav
 sdl/build/
 portal/emulator/sdl/build/
+portal/emulator/sdl/disks/
 venv/
 tmp/

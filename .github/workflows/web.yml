@@ -66,6 +66,8 @@ jobs:
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
           cmake --preset web
           cmake --build --preset web
+      - name: The PC-1211's disk, for the Portal's built-in disks
+        run: make portal-assets
       - name: Build the Portal
         working-directory: portal/emulator/sdl
         run: |

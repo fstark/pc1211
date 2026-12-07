@@ -17,11 +17,13 @@ export PORTAL_REQUIRE_ROM = 1
 # The front end's ROM, when PORTAL_ROM names it (its CMake default is ../portal).
 ROM_FLAG = $(if $(PORTAL_ROM),-DPORTAL_ROM=$(PORTAL_ROM))
 
-.PHONY: check check-tests check-native check-web asl
+PORTAL_SDL = portal/emulator/sdl
+
+.PHONY: check check-tests check-native check-web asl portal-assets
 
 check: check-tests check-native
 
-check-tests: asl
+check-tests: asl portal-assets
 	$(MAKE) -C portal/emu test
 	$(PY) pc1211-portal/math/test_core.py
 	$(PY) basic/reference.py --strict
@@ -33,11 +35,11 @@ check-tests: asl
 	$(PY) tools/fingerprint.py
 	$(PY) tools/links.py
 
-check-native: asl
+check-native: asl portal-assets
 	cd sdl && cmake --preset native >/dev/null && cmake --build --preset native
 	cd portal/emulator/sdl && cmake --preset native $(ROM_FLAG) >/dev/null && cmake --build --preset native
 
-check-web: asl
+check-web: asl portal-assets
 	. $(EMSDK)/emsdk_env.sh >/dev/null 2>&1 && cd sdl && \
 	    cmake --preset web >/dev/null && cmake --build --preset web
 	. $(EMSDK)/emsdk_env.sh >/dev/null 2>&1 && cd portal/emulator/sdl && \
@@ -45,3 +47,14 @@ check-web: asl
 
 asl:
 	@test -x $(ASL) || portal/tools/build-asl.sh
+
+# The PC-1211's disk, which pc1211-portal makes, put where the Portal
+# front end reads its built-in disks (until step 3 commits a copy there).
+# Rewritten only when it changes, so the front end is not rebuilt for
+# nothing.
+portal-assets: asl
+	@mkdir -p $(PORTAL_SDL)/disks
+	@$(PY) pc1211-portal/portal/mkdisk.py $(PORTAL_SDL)/disks/pc1211.img.new >/dev/null
+	@cmp -s $(PORTAL_SDL)/disks/pc1211.img.new $(PORTAL_SDL)/disks/pc1211.img && \
+	    rm $(PORTAL_SDL)/disks/pc1211.img.new || \
+	    mv $(PORTAL_SDL)/disks/pc1211.img.new $(PORTAL_SDL)/disks/pc1211.img
