@@ -52,7 +52,7 @@ add_custom_command(
           ${ROOT}/machine/portal/mkdisk.py ${ROOT}/machine/portal/pc1211.asm
           ${ROOT}/math/core/core.asm ${ROOT}/math/core/number.inc
           ${ROOT}/basic/core/basic.asm ${ROOT}/machine/core/machine.asm
-          ${ROOT}/machine/portal/disks/0010.img ${ROOT}/machine/portal/disks/0022.img
+          ${ROOT}/portal/disks/images/0010.img ${ROOT}/portal/disks/images/0022.img
           ${CMAKE_CURRENT_SOURCE_DIR}/sheets/pc1211.txt ${CMAKE_CURRENT_SOURCE_DIR}/sheets/prologue.txt
   COMMENT "Embedding the Portal ROM and the built-in disks"
 )

@@ -71,7 +71,7 @@ def produced():
         if img is None:
             data = mkdisk.pc1211_disk()
         else:
-            with open(os.path.join(PORTAL, 'disks', img), 'rb') as f:
+            with open(os.path.join(ROOT, 'portal', 'disks', 'images', img), 'rb') as f:
                 data = f.read()
         yield 'front end disk ' + name, data
         with open(os.path.join(PORTAL_SDL, 'sheets', sheet), 'rb') as f:

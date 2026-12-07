@@ -6,31 +6,30 @@ no header, 256-byte sectors, 16 a track, single sided: track 0 sectors
 163840 bytes, one formatted for 35 gives 143360. Any file that is not a
 whole number of sectors, or is over 40 tracks, is refused.
 
-`0001.img` to `0025.img` come from the HxC dumps of the original Portal
+`images/0001.img` to `images/0025.img` come from the HxC dumps of the original Portal
 disks, `disks/dumps/NNNN.afi` in the [portal repo](https://github.com/fstark/portal)
 (its `disks/README.md` says what each disk is). HxC's `hxcfe` converts
 them:
 
     hxcfe -finput:0022.afi -conv:RAW_LOADER -foutput:0022.img
 
-`convert.sh` does it for every dump. It takes hxcfe built from
+`convert.sh` does it for every dump, into `images/`. It takes hxcfe built from
 [HxCFloppyEmulator](https://github.com/jfdelnero/HxCFloppyEmulator)'s
 sources (`cd build && make HxCFloppyEmulator_cmdline`), by default in
 `~/Development/HxCFloppyEmulator/build` (`HXC` to change it), and the
 portal repo next to this one (`PORTAL_REPO`).
 
-[Portal.md](../Portal.md) section 3 says what the images lack, section
+[Portal.md](../../machine/portal/Portal.md) section 3 says what the images lack, section
 4 what each disk boots to.
 
 `pc1211.img` is not kept here: `python3 machine/portal/mkdisk.py
-machine/portal/disks/pc1211.img` makes it, and the SDL front end has
-it built in.
+pc1211.img` makes it, and the SDL front end has it built in.
 
 ## What is on them
 
 Each disk has a page, NNNN.md: its label, the dump's state, its
 volume, what it boots to, its files, what is left in its free space.
-[software.md](software.md) says what the programs and files are, from
+[software.md](../software/software.md) says what the programs and files are, from
 running them in the emulator.
 [leftovers/](leftovers/README.md) holds the text recovered from their
 free space and from the ends of their files, mostly R2E's sources.
@@ -77,7 +76,7 @@ To write the PC-1211 disk (mkdisk.py run afresh: the PC-1211 and its
 demo programs), or any 35 or 40 track image, such as the floppy test
 (`mkdisk.py OUT.img fdtest.asm`), then read it back and compare:
 
-    machine/portal/disks/write.sh [IMAGE]
+    portal/disks/write.sh [IMAGE]
 
 [portal.cfg](portal.cfg) is the format for gw (`--diskdefs portal.cfg
 --format ss40` or `ss35`): side 0 only, 250 kbps MFM, 16 sectors of 256
@@ -85,7 +84,7 @@ bytes numbered 1 to 16 in order, as read from 0022. Side 1 is not
 touched; old disks often have PC data there.
 
 To read a disk, keep the flux first and decode it after (hxcfe, or `gw
-convert --diskdefs machine/portal/disks/portal.cfg --format ss35`):
+convert --diskdefs portal/disks/portal.cfg --format ss35`):
 
     venv/bin/gw read --drive 0 --tracks c=0-39 --revs 3 disk.scp
 

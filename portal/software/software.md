@@ -430,7 +430,7 @@ R7125`. Test data, as the portal repo's README says.
 ## 7. Leftovers
 
 The free granules and the ends of the files hold about 180 KB of text
-besides the files: [leftovers/](leftovers/README.md) has it, by what
+besides the files: [leftovers/](../disks/leftovers/README.md) has it, by what
 it is. Mostly R2E's own sources: of `/`, ASG, CPS, ED, EX, FM, LOEXT,
 MACZ80, MEM, MM, MODIMP, PATCH, STATUS (a program's slack often holds
 its own source), of Prologue's file system (the NGF), of line drivers

@@ -5,7 +5,7 @@
 
 Writes OUTDIR/assets.hpp and assets.cpp: kRom, the ROM's bytes, and
 kDisks, the disks the drive menu offers (DISKS): first the PC-1211, the
-disk mkdisk.py makes, then images of disks/, each with its cheat sheet
+disk mkdisk.py makes, then images of portal/disks/images/, each with its cheat sheet
 (sheets/, ASCII text: `# ` starts a heading). Files are rewritten only
 when they change.
 """
@@ -65,7 +65,7 @@ def main(rom_path, out):
         if image is None:
             data = mkdisk.pc1211_disk()
         else:
-            with open(os.path.join(HERE, '..', '..', '..', 'machine', 'portal', 'disks', image), 'rb') as f:
+            with open(os.path.join(HERE, '..', '..', 'disks', 'images', image), 'rb') as f:
                 data = f.read()
         with open(os.path.join(HERE, 'sheets', sheet)) as f:
             text = f.read()

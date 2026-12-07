@@ -12,10 +12,10 @@ the portal docs), **seen** (what Prologue does with it), **guess** (not
 known; picked so that the software works, to check on the real machine).
 
     python3 portal/emulator/test_portal.py          the tests
-    machine/portal/disks/convert.sh                 the disk images, by hxcfe
-    python3 machine/portal/mkdisk.py machine/portal/disks/pc1211.img
+    portal/disks/convert.sh                         the disk images, by hxcfe
+    python3 machine/portal/mkdisk.py pc1211.img
                                                     the PC-1211 and its demo programs
-    machine/portal/disks/write.sh                   a real disk, by Greaseweazle (disks/README.md)
+    portal/disks/write.sh                           a real disk, by Greaseweazle (disks/README.md)
     python3 machine/portal/mkdisk.py OUT.img portal/debug/probe.asm
                                                     a probe of the real machine (below)
     python3 machine/portal/mkdisk.py OUT.img machine/portal/fdtest.asm
@@ -250,7 +250,7 @@ taking the ROM from the portal repo.
     cd portal/emulator/sdl
     cmake --preset native && cmake --build --preset native
     ./build/native/portal                   drive 0: the PC-1211; Return boots it
-    ./build/native/portal ../disks/0010.img Prologue
+    ./build/native/portal ../../disks/images/0010.img Prologue
 
 The paper shows what the printer receives, but only line feeds and
 the characters from 20H on: NUL, CR and the other control codes print

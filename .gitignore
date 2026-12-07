@@ -10,7 +10,6 @@ portal/tools/asl/
 docs/basic/*.pdf
 basic/programs/tape/**/*.wav
 sdl/build/
-machine/portal/disks/pc1211.img
 portal/emulator/sdl/build/
 venv/
 tmp/

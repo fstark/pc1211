@@ -23,7 +23,7 @@ import mkdisk                               # noqa: E402
 HAVE_ROM = os.path.exists(ROM)
 if not HAVE_ROM and os.environ.get('PORTAL_REQUIRE_ROM'):
     sys.exit(f'no Portal ROM at {ROM} (PORTAL_ROM), and PORTAL_REQUIRE_ROM is set')
-DISK_0010 = os.path.join(HERE, '..', '..', 'machine', 'portal', 'disks', '0010.img')   # Prologue 1.5
+DISK_0010 = os.path.join(HERE, '..', 'disks', 'images', '0010.img')   # Prologue 1.5
 
 
 def program(source):

@@ -2,7 +2,7 @@
 # Writes a real Portal disk with a Greaseweazle, then reads it back and
 # compares it with the image.
 #
-#   machine/portal/disks/write.sh [IMAGE]
+#   portal/disks/write.sh [IMAGE]
 #
 # IMAGE: a 35 or 40 track Portal image (default: the PC-1211's, built
 # afresh by mkdisk.py). GW: the gw tool (default: the venv at the repo
@@ -10,7 +10,7 @@
 # answers on). README.md, "Real disks", says how to set it all up.
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
-root=$(cd "$here/../../.." && pwd)
+root=$(cd "$here/../.." && pwd)
 GW=${GW:-$root/venv/bin/gw}
 DRIVE=${DRIVE:-0}
 tmp=$(mktemp -d)

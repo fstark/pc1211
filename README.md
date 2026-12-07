@@ -43,7 +43,7 @@ a real PC-1211.
   format, [tape.py](machine/tape.py) WAV to program and back.
   [portal/](machine/portal/): the Portal emulator ([Portal.md](machine/portal/Portal.md))
   and its disks; a real PC-1211 boot disk is written by Greaseweazle
-  ([disks/README.md](machine/portal/disks/README.md#real-disks)).
+  ([disks/README.md](portal/disks/README.md#real-disks)).
 * [docs/PC-1211_Manual_Reference.md](docs/PC-1211_Manual_Reference.md):
   extracted reference from the instruction manual.
 * [docs/PC-1211_Service_Manual_Notes.md](docs/PC-1211_Service_Manual_Notes.md):
