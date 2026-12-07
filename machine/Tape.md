@@ -75,7 +75,7 @@ Sources are marked:
 * **Data files.** A PRINT# file has the data identifier, the name, then
   one memory (8 bytes) and a checksum at a time. **service manual** How
   the PC-1211 lays out a number in those 8 bytes is unknown: our layout
-  (math/Core.md) is our own, and a data tape would show the real one.
+  (math/Cells.md) is our own, and a data tape would show the real one.
 
 On the Portal the cassette is the floppy (machine/Machine.md section 10,
 pc1211-portal/portal/Portal.md section 5): a program's file keeps the bytes

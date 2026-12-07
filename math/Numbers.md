@@ -318,7 +318,8 @@ also the reference the 8085 code will be tested against.
 
 * Working format: 6 bytes of packed BCD mantissa (12 digits), 1 byte of
   exponent, 1 byte of sign and flags; this is what the data stack holds.
-  The exact layout and calling convention are in math/Core.md.
+  A memory's layout is in math/Cells.md; the 8085 version's calling
+  convention in pc1211-portal's math/Core.md.
   A memory (8 bytes in the service manual RAM map) stores the value rounded
   to 10 digits (section 2); the conversion on store is the display rounding
   without the formatting.

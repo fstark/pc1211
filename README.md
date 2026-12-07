@@ -14,7 +14,8 @@ a real PC-1211.
   [Oracle_Math.md](math/Oracle_Math.md) is the corpus measured on the real
   PC-1211, [Numbers.md](math/Numbers.md) the rules for numbers,
   arithmetic, display and conversions, [Functions.md](math/Functions.md) the
-  functions, [reference.py](math/reference.py) all of it as code; it
+  functions, [Cells.md](math/Cells.md) a memory's 8 bytes,
+  [reference.py](math/reference.py) all of it as code; it
   replays the corpus and reports mismatches.
 * [basic/](basic/): the language. [Oracle_Basic.md](basic/Oracle_Basic.md):
   precedence, implicit multiplication, statements.

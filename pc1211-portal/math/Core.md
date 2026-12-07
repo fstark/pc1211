@@ -1,31 +1,20 @@
 # The 8085 numeric core
 
-How pc1211-portal/math/ holds numbers and how its routines are called. The rules
-the routines implement are math/Numbers.md and math/Functions.md;
-math/reference.py is the reference they are tested against
-(pc1211-portal/math/test_core.py).
+How the numeric core (core.asm) holds numbers and how its routines are
+called. The rules the routines implement are pc1211's math/Numbers.md
+and math/Functions.md; pc1211's math/reference.py is the reference they
+are tested against (test_core.py).
 
 ## Values, 8 bytes
 
-A value is 8 bytes, typed, and the same layout is used everywhere: in a
-memory, on the data stack, in the core's registers. 8 bytes because the
-RAM map (docs/PC-1211_Service_Manual_Notes.md) gives every memory 8 bytes
-and MEM counts them; the same 8 bytes hold a number or a string.
+A value is 8 bytes in the layout of a memory (pc1211's math/Cells.md),
+and the same layout is used everywhere: in a memory, on the data stack,
+in the core's registers.
 
-| Offset | Number | String |
-|---|---|---|
-| 0 | Type and sign: 00H positive, 80H negative | String type: bits 0-6 not 0 (step 4) |
-| 1 | Exponent + 128 (29..227), 0 for zero | Up to 7 characters (step 4) |
-| 2-7 | 12 digits, packed BCD, most significant first | |
-
-* A value is a number when bits 0-6 of byte 0 are 0. Basic checks this;
-  the math routines assume a number.
-* Normalised: the first digit is not 0, so byte 2 is at least 10H. Zero
-  is all 8 bytes 0, with no sign (Numbers.md section 1); a number is zero
-  exactly when byte 2 is 0. A cleared memory is the number 0.
-* A memory holds a number rounded to 10 digits (Numbers.md section 2):
-  storing is FMOV then FROUND, which leaves digits 11 and 12 at 0.
-  Loading is FMOV. On the data stack all 12 digits are live.
+* Basic checks that a value is a number; the math routines assume one.
+* A memory holds a number rounded to 10 digits: storing is FMOV then
+  FROUND, which leaves digits 11 and 12 at 0. Loading is FMOV. On the
+  data stack all 12 digits are live.
 * Every routine takes and returns this canonical form; the test harness
   rejects anything else (bad BCD nibble, unnormalised mantissa, a signed
   zero, type bits set).

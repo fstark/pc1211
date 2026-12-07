@@ -15,9 +15,9 @@ basic/programs/book: their published step counts and example sessions),
 * Main RAM follows the service manual's map (p.7): 48 bytes of reserve
   program, the 1424-byte shared area, W-Z (4 cells), 32 bytes of GOSUB and
   FOR stacks. A-V are 22 cells in a separate 176-byte block. **manual**
-* A cell is 8 bytes in math/Core.md's layout. A number is stored rounded
-  to 10 digits. A string cell has byte 0 = 01H (**choice**; Core.md asks only
-  for bits 0-6 not 0) and up to 7 characters, padded with 0. **manual**
+* A cell is 8 bytes in math/Cells.md's layout. A number is stored rounded
+  to 10 digits. A string cell has byte 0 = 01H (**choice**; Cells.md asks
+  only for bits 0-6 not 0) and up to 7 characters, padded with 0. **manual**
 * Cell n: 1-22 A-V, 23-26 W-Z, 27-204 flexible, growing down from the top
   of the shared area: A(27) is its last 8 bytes. A flexible cell that would
   reach into the program is error 4. **manual** p.49
