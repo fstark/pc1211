@@ -1,7 +1,6 @@
 *.o
 *.d
 *.dSYM/
-archive/c-interpreter/src/pc1211
 .DS_Store
 __pycache__/
 *.dylib

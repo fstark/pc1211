@@ -173,9 +173,9 @@ kept hard: a file belongs to one of the three.
   display-transcript format once the harness exists. (2026-12-07: samples/
   is gone; fact-orig.bas became basic/programs/misc/factorial.bas, the
   rest was dropped.)
-* The C interpreter, its harness and its design documents live in archive/.
-  It still builds and runs its tests from archive/c-interpreter. Nothing new
-  depends on it.
+* The C interpreter, its harness and its design documents lived in
+  archive/. Nothing new depended on it. (2026-12-07: archive/ and tests/
+  are gone, left in pc1211's history.)
 
 ## Open hardware questions, parked until step 6
 

@@ -51,7 +51,5 @@ version replaces it.
 * [manuals/](manuals/): the PC-1211 instruction, applications and
   service manuals, the CE-122 service manual, the Tandy PC-1 printer
   manual, photos of the keys and the display.
-* [tests/](tests/) and [archive/](archive/): the earlier C interpreter,
-  its tests and design documents (to go: PLAN.md).
 
 `make check` runs every test.
