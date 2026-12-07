@@ -1,4 +1,4 @@
-# The Portal front end: machine/portal's emulator, its 32 DL1416T cells
+# The Portal front end: portal/emulator's emulator, its 32 DL1416T cells
 # drawn and its keyboard typed, with SDL3 and Dear ImGui (as sdl/).
 # The boot ROM (PORTAL_ROM, from ../portal) and the built-in disks (the
 # PC-1211 and images of ../disks: make_assets.py) are embedded; disk
@@ -57,9 +57,9 @@ add_custom_command(
   COMMENT "Embedding the Portal ROM and the built-in disks"
 )
 
-add_executable(portal main.cpp ${ROOT}/machine/portal/portal.cpp ${ROOT}/portal/emu/i8085.c
+add_executable(portal main.cpp ${ROOT}/portal/emulator/portal.cpp ${ROOT}/portal/emu/i8085.c
                ${CMAKE_CURRENT_BINARY_DIR}/assets.cpp ${CMAKE_CURRENT_BINARY_DIR}/font.cpp)
-target_include_directories(portal PRIVATE ${ROOT}/portal/emu ${ROOT}/machine/portal
+target_include_directories(portal PRIVATE ${ROOT}/portal/emu ${ROOT}/portal/emulator
                            ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(portal PRIVATE portal_imgui)
 target_compile_options(portal PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -Wpedantic>)

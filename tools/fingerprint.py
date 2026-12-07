@@ -26,12 +26,14 @@ FILE = os.path.join(HERE, 'fingerprints.txt')
 # Where the producers are: the one part of this file that moves follow.
 EMU = os.path.join(ROOT, 'portal', 'emu')
 PORTAL = os.path.join(ROOT, 'machine', 'portal')
-PORTAL_SDL = os.path.join(PORTAL, 'sdl')
+PORTAL_SDL = os.path.join(ROOT, 'portal', 'emulator', 'sdl')
+PORTAL_EMULATOR = os.path.join(ROOT, 'portal', 'emulator')
+PORTAL_DEBUG = os.path.join(ROOT, 'portal', 'debug')
 MATH_CORE = os.path.join(ROOT, 'math', 'core')
 BASIC_CORE = os.path.join(ROOT, 'basic', 'core')
 MACHINE_CORE = os.path.join(ROOT, 'machine', 'core')
 
-for p in (EMU, PORTAL, PORTAL_SDL):
+for p in (EMU, PORTAL, PORTAL_EMULATOR, PORTAL_SDL):
     sys.path.insert(0, p)
 
 from asm import assemble                    # noqa: E402
@@ -60,8 +62,9 @@ def produced():
         os.path.join(MACHINE_CORE, 'test_main.asm'), [MATH_CORE, BASIC_CORE]))
     yield 'asm pc1211.asm', image(mkdisk.assemble_pc1211())
     yield 'disk pc1211', mkdisk.pc1211_disk()
-    for src in ('fdtest.asm', 'probe.asm'):
-        yield 'disk ' + src, mkdisk.disk(assemble(os.path.join(PORTAL, src)))
+    for src in (os.path.join(PORTAL, 'fdtest.asm'),
+                os.path.join(PORTAL_DEBUG, 'probe.asm')):
+        yield 'disk ' + os.path.basename(src), mkdisk.disk(assemble(src))
     with open(ROM, 'rb') as f:
         yield 'front end ROM', f.read()
     for name, img, sheet in make_assets.DISKS:

@@ -1,4 +1,4 @@
-// The Portal front end: the emulator of machine/portal, its 32 DL1416T
+// The Portal front end: the emulator of portal/emulator, its 32 DL1416T
 // cells drawn as 16-segment characters, the computer's keyboard typed as
 // the Portal's, the printer's paper below (Portal.md).
 //

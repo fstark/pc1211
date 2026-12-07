@@ -1,7 +1,7 @@
 """Tests of the Portal machine: its devices, the real boot ROM, Prologue
 and the PC-1211 on a disk.
 
-Run: python3 machine/portal/test_portal.py
+Run: python3 portal/emulator/test_portal.py
 
 The tests needing the boot ROM (PORTAL_ROM, or ../portal) are skipped
 without it, unless PORTAL_REQUIRE_ROM is set: then a missing ROM fails
@@ -15,14 +15,15 @@ import unittest
 from portal import ROM, Portal
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, '..', '..', 'portal', 'emu'))
+sys.path.insert(0, os.path.join(HERE, '..', 'emu'))
+sys.path.insert(0, os.path.join(HERE, '..', '..', 'machine', 'portal'))
 from asm import assemble                    # noqa: E402
 import mkdisk                               # noqa: E402
 
 HAVE_ROM = os.path.exists(ROM)
 if not HAVE_ROM and os.environ.get('PORTAL_REQUIRE_ROM'):
     sys.exit(f'no Portal ROM at {ROM} (PORTAL_ROM), and PORTAL_REQUIRE_ROM is set')
-DISK_0010 = os.path.join(HERE, 'disks', '0010.img')   # Prologue 1.5
+DISK_0010 = os.path.join(HERE, '..', '..', 'machine', 'portal', 'disks', '0010.img')   # Prologue 1.5
 
 
 def program(source):
@@ -140,7 +141,7 @@ TICK:   push    h
 
     def test_probe(self):
         """probe.asm: Esc steps from the cursors to the undefined codes, then the keys."""
-        p = booted(assemble(os.path.join(HERE, 'probe.asm'), []))
+        p = booted(assemble(os.path.join(HERE, '..', 'debug', 'probe.asm'), []))
         self.assertEqual(p.display()[:3], 'IN ')
         p.type('\x1b\x1b', 60)
         self.assertEqual(p.display()[:8], '`abcdefg')

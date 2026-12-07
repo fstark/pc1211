@@ -11,6 +11,6 @@ docs/basic/*.pdf
 basic/programs/tape/**/*.wav
 sdl/build/
 machine/portal/disks/pc1211.img
-machine/portal/sdl/build/
+portal/emulator/sdl/build/
 venv/
 tmp/

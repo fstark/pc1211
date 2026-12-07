@@ -10,7 +10,7 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, '..', '..', 'portal', 'emu'))
+sys.path.insert(0, os.path.join(HERE, '..', 'emu'))
 from cpu import _I8085                      # noqa: E402
 
 LIB = os.path.join(HERE, 'libportal.dylib' if sys.platform == 'darwin' else 'libportal.so')
@@ -23,7 +23,7 @@ CLOCK_HZ = 3_000_000                        # a choice: see Portal.md
 
 def _load():
     src = ['portal.cpp', 'portal.hpp', 'portal_c.cpp', 'portal_c.h',
-           '../../portal/emu/i8085.c', '../../portal/emu/i8085.h']
+           '../emu/i8085.c', '../emu/i8085.h']
     if not os.path.exists(LIB) or any(
             os.path.getmtime(os.path.join(HERE, s)) > os.path.getmtime(LIB) for s in src):
         subprocess.run(['make', '-s', '-C', HERE], check=True)
