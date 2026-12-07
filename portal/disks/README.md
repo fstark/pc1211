@@ -19,10 +19,10 @@ sources (`cd build && make HxCFloppyEmulator_cmdline`), by default in
 `~/Development/HxCFloppyEmulator/build` (`HXC` to change it), and the
 portal repo next to this one (`PORTAL_REPO`).
 
-[Portal.md](../../machine/portal/Portal.md) section 3 says what the images lack, section
+[Portal.md](../../pc1211-portal/portal/Portal.md) section 3 says what the images lack, section
 4 what each disk boots to.
 
-`pc1211.img` is not kept here: `python3 machine/portal/mkdisk.py
+`pc1211.img` is not kept here: `python3 pc1211-portal/portal/mkdisk.py
 pc1211.img` makes it, and the SDL front end has it built in.
 
 ## What is on them

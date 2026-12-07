@@ -12,7 +12,7 @@ known; picked here, to check). Open questions are in the last section.
 ## 1. The hardware layer
 
 The same machine binary runs on every host: the Python tests, the SDL
-front end and the Portal (machine/portal/pc1211.asm, Portal.md section 5).
+front end and the Portal (pc1211-portal/portal/pc1211.asm, Portal.md section 5).
 A host provides these routines, and a 2 KB buffer TBUF; nothing else in
 the machine layer touches hardware.
 

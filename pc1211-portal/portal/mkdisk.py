@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A Portal disk that boots the PC-1211 (pc1211.asm), or another program.
 
-    python3 machine/portal/mkdisk.py OUT.img [SOURCE.asm]
+    python3 pc1211-portal/portal/mkdisk.py OUT.img [SOURCE.asm]
 
 SOURCE: a program with an ENTRY, such as probe.asm (the keys' codes and
 the display's cursor, on the real machine); default pc1211.asm, with the
@@ -18,9 +18,9 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.join(HERE, '..', '..')
-sys.path.insert(0, os.path.join(ROOT, 'portal', 'emu'))
-sys.path.insert(0, os.path.join(ROOT, 'machine'))
+sys.path.insert(0, os.path.join(HERE, '..'))
+import paths                                # noqa: E402
+paths.use(paths.EMU, paths.PC1211_MACHINE)  # asl's wrapper; tape.py
 from asm import assemble                    # noqa: E402
 
 TRACKS, SECTORS, SIZE = 40, 16, 256
@@ -31,10 +31,7 @@ PROGRAM, RESERVE, DATA = 0x80, 0x81, 0x8F  # the kinds (machine.asm FK_)
 
 
 def assemble_pc1211():
-    return assemble(os.path.join(HERE, 'pc1211.asm'),
-                    [os.path.join(ROOT, 'pc1211-portal', 'math'),
-                     os.path.join(ROOT, 'pc1211-portal', 'basic'),
-                     os.path.join(ROOT, 'pc1211-portal', 'machine')])
+    return assemble(os.path.join(HERE, 'pc1211.asm'), paths.CORES)
 
 
 def records(img):
@@ -99,13 +96,12 @@ def files(d):
 
 
 def demos():
-    """The programs tagged `# demo NAME` in basic/programs: (PROGRAM,
+    """The programs tagged `# demo NAME` in pc1211's basic/programs: (PROGRAM,
     NAME, the program's bytes), by name."""
     import glob
     import tape
     out = []
-    for path in sorted(glob.glob(os.path.join(ROOT, 'basic', 'programs',
-                                              '*', '*.bas'))):
+    for path in sorted(glob.glob(os.path.join(paths.PROGRAMS, '*', '*.bas'))):
         with open(path, encoding='utf-8') as f:
             tags = [ln.split()[2] for ln in f if ln.startswith('# demo ')]
         if tags:

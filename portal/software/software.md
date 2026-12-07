@@ -1,7 +1,7 @@
 # The software on the Portal disks
 
 What the programs and files of the 25 disks are, from running them in
-the emulator (machine/portal, Portal.md), their strings, their
+the emulator (portal/emulator), their strings, their
 disassembly, and the R2E Prologue manual of December 1979
 (../portal/docs/r2e_prologue.pdf). Each disk has its own page,
 NNNN.md, which points here. Sources are marked as in Portal.md: **seen**

@@ -14,7 +14,7 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, '..', '..', '..', 'machine', 'portal'))
+sys.path.insert(0, os.path.join(HERE, '..', '..', '..', 'pc1211-portal', 'portal'))
 import mkdisk                               # noqa: E402
 
 # The built-in disks: the menu's name, the image in disks/ (None: the

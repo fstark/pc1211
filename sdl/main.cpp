@@ -1,4 +1,4 @@
-// The PC-1211 front end (docs/Plan.md, step 3): the machine binary in the
+// The PC-1211 front end (pc1211-portal/Plan.md, step 3): the machine binary in the
 // 8085 emulator at 2 MHz, its hardware layer (machine/Machine.md section 1)
 // answered here as the Python tests answer it: HKEY E0H, HHELD E1H, HSHOW
 // E2H, HTIME E3H/E4H, HBEEP E5H, the files HLOAD HSAVE HDEL E6H (kept for

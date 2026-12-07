@@ -64,7 +64,7 @@ the EXP key as the exponent marker 4BH, π 19H, √ 1AH.
 5609 bytes, of which 319 are tables (the 46 keywords, the function
 addresses, the MEM and BREAK texts). Nothing has been optimised. With
 the core (4987 bytes) the interpreter is about 10.6 KB, loaded from
-floppy into RAM (docs/Plan.md).
+floppy into RAM (Plan.md).
 
 ## Tests
 

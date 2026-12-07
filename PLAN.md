@@ -1,7 +1,7 @@
 # Plan: from one repository to three
 
 How to reach the end state described in [FUTURE.md](FUTURE.md). This is
-the migration plan; [docs/Plan.md](docs/Plan.md) is the 8085 project's
+the migration plan; [docs/Plan.md](pc1211-portal/Plan.md) is the 8085 project's
 own plan and history, which moves to pc1211-portal.
 
 ## Rules

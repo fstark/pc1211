@@ -7,7 +7,7 @@ A Sharp PC-1211 reimplemented in 8085 assembly for the R2E/CCMC Portal.
 No ROM dump exists; behavior comes from the manuals and from measurements on
 a real PC-1211.
 
-* [docs/Plan.md](docs/Plan.md): the plan and the decisions behind it.
+* [pc1211-portal/Plan.md](pc1211-portal/Plan.md): the plan and the decisions behind it.
 * [math/](math/): number representation, operations, functions, USING;
   the numeric core in 8085 assembly ([core/](pc1211-portal/math/),
   [Core.md](math/Core.md)).
@@ -41,7 +41,7 @@ a real PC-1211.
   [test_machine.py](machine/test_machine.py); [sdl/](sdl/) the
   PC-1211 on screen (SDL3), running that binary. [Tape.md](machine/Tape.md) the cassette
   format, [tape.py](machine/tape.py) WAV to program and back.
-  [portal/](machine/portal/): the Portal emulator ([Portal.md](machine/portal/Portal.md))
+  [portal/](portal/emulator/): the Portal emulator ([Portal.md](pc1211-portal/portal/Portal.md))
   and its disks; a real PC-1211 boot disk is written by Greaseweazle
   ([disks/README.md](portal/disks/README.md#real-disks)).
 * [docs/PC-1211_Manual_Reference.md](docs/PC-1211_Manual_Reference.md):

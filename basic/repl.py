@@ -15,7 +15,7 @@ empty line is ENTER alone). Ctrl-C stops a run (BREAK), Ctrl-D quits.
 1E5 is typed as is, ᴇ5 for the EXP key with no digit before it.
 
 This is only a way in to the language layer; the machine's own modes,
-keys and display come in step 6 (docs/Plan.md).
+keys and display come in step 6 (pc1211-portal/Plan.md).
 """
 import os
 import signal

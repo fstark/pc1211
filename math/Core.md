@@ -129,7 +129,7 @@ Measured worst cases so far: about 60000 T-states for FMUL (30 ms) and
 
 FDISP writes the exponent marker as a plain `E` and a positive exponent
 with a space in the sign position (`1.E 10`), as the corpus records it;
-the Portal's display maps `E` to its own character (docs/Plan.md).
+the Portal's display maps `E` to its own character (pc1211-portal/Plan.md).
 
 ## Function toolkit
 

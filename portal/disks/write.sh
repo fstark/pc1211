@@ -20,7 +20,7 @@ if [ -n "$1" ]; then
     img=$1
 else
     img=$tmp/pc1211.img
-    python3 "$root/machine/portal/mkdisk.py" "$img"
+    python3 "$root/pc1211-portal/portal/mkdisk.py" "$img"
 fi
 case $(wc -c < "$img" | tr -d ' ') in
     163840) fmt=ss40 ;;

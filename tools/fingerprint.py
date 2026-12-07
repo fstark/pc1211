@@ -25,7 +25,7 @@ FILE = os.path.join(HERE, 'fingerprints.txt')
 
 # Where the producers are: the one part of this file that moves follow.
 EMU = os.path.join(ROOT, 'portal', 'emu')
-PORTAL = os.path.join(ROOT, 'machine', 'portal')
+PORTAL = os.path.join(ROOT, 'pc1211-portal', 'portal')
 PORTAL_SDL = os.path.join(ROOT, 'portal', 'emulator', 'sdl')
 PORTAL_EMULATOR = os.path.join(ROOT, 'portal', 'emulator')
 PORTAL_DEBUG = os.path.join(ROOT, 'portal', 'debug')
