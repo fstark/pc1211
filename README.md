@@ -1,61 +1,57 @@
-# PC-1211 on the Micral Portal
+# Sharp PC-1211
 
 **Try it in your browser: https://fstark.github.io/pc1211/**
-(and on an emulated Micral Portal: https://fstark.github.io/pc1211/portal/)
 
-A Sharp PC-1211 reimplemented in 8085 assembly for the R2E/CCMC Portal.
-No ROM dump exists; behavior comes from the manuals and from measurements on
-a real PC-1211.
+The Sharp PC-1211 pocket computer (1980), described from its manuals and
+from measurements on a real one, and implemented to that description.
+No ROM dump exists: every rule is the manual's, a reading on the real
+machine, or a choice, marked as such.
 
-* [pc1211-portal/Plan.md](pc1211-portal/Plan.md): the plan and the decisions behind it.
-* [math/](math/): number representation, operations, functions, USING;
-  the numeric core in 8085 assembly ([core/](pc1211-portal/math/),
-  [Core.md](pc1211-portal/math/Core.md)).
-  [Oracle_Math.md](math/Oracle_Math.md) is the corpus measured on the real
-  PC-1211, [Numbers.md](math/Numbers.md) the rules for numbers,
-  arithmetic, display and conversions, [Functions.md](math/Functions.md) the
-  functions, [Cells.md](math/Cells.md) a memory's 8 bytes,
-  [reference.py](math/reference.py) all of it as code; it
-  replays the corpus and reports mismatches.
-* [basic/](basic/): the language. [Oracle_Basic.md](basic/Oracle_Basic.md):
-  precedence, implicit multiplication, statements.
-  [Language.md](basic/Language.md) the rules,
-  [reference.py](basic/reference.py) the Python reference; it replays the
-  basic, machine and math corpora. [run.py](basic/run.py) runs a .bas
-  file through it. [core/](pc1211-portal/basic/) the language in 8085 assembly,
-  described in [Core.md](pc1211-portal/basic/Core.md); [test_basic.py](pc1211-portal/basic/test_basic.py)
-  runs it against the reference; [repl.py](pc1211-portal/basic/repl.py) lets you type at
-  it in a shell.
+This repository is being split in three (FUTURE.md, the end; PLAN.md,
+the way): until then, its portal/ folder holds what goes to the portal
+repository (github.com/fstark/portal: the Micral Portal, its emulator),
+and pc1211-portal/ the PC-1211 in 8085 assembly for the Portal. The
+online PC-1211 runs that 8085 version in an emulator until the C
+version replaces it.
+
+* [math/](math/): numbers. [Oracle_Math.md](math/Oracle_Math.md), the
+  readings on the real PC-1211; [Numbers.md](math/Numbers.md), the rules
+  for numbers, arithmetic, display and conversions;
+  [Functions.md](math/Functions.md), the functions;
+  [Cells.md](math/Cells.md), a memory's 8 bytes;
+  [reference.py](math/reference.py), all of it as code.
+* [basic/](basic/): the language. [Oracle_Basic.md](basic/Oracle_Basic.md),
+  the readings; [Language.md](basic/Language.md), the rules;
+  [reference.py](basic/reference.py), the Python reference: it replays
+  the three test lists. [run.py](basic/run.py) runs a .bas file through
+  it; [impl.py](basic/impl.py) chooses the implementation the tools and
+  tests run (`PC1211_IMPL`).
   [programs/](basic/programs/): 121 programs from the book 119 Practical
   Programs for the TRS-80 Pocket Computer, one by aldweb, Tunnels &
   Traps (Troy Press, ported), Sharp's Cannon Shot Game and a factorial
   program the earlier C interpreter was tested with, with their
-  published sizes and sessions;
-  `check.py` runs them against the reference.
-  [PC1500_Interpreter.md](docs/pc-1500/PC1500_Interpreter.md): the PC-1500 ROM's
-  interpreter, as a model.
+  published sizes and sessions; `check.py` runs them.
 * [machine/](machine/): everything around the language.
-  [Oracle_Machine.md](machine/Oracle_Machine.md): power-on state, error
-  display, memory, LIST, speed. [Machine.md](machine/Machine.md) the
-  machine layer (keys, modes, editor, displays) and its host interface;
-  [core/](pc1211-portal/machine/) it in 8085 assembly, played key by key by
-  [test_machine.py](machine/test_machine.py); [sdl/](sdl/) the
-  PC-1211 on screen (SDL3), running that binary. [Tape.md](machine/Tape.md) the cassette
-  format, [tape.py](machine/tape.py) WAV to program and back.
-  [portal/](portal/emulator/): the Portal emulator ([README.md](portal/emulator/README.md))
-  and its disks; a real PC-1211 boot disk is written by Greaseweazle
-  ([disks/README.md](portal/disks/README.md#real-disks)).
-* [docs/PC-1211_Manual_Reference.md](docs/PC-1211_Manual_Reference.md):
-  extracted reference from the instruction manual.
-* [docs/PC-1211_Service_Manual_Notes.md](docs/PC-1211_Service_Manual_Notes.md):
-  RAM map, buffers and 12-digit arithmetic from the service manual.
-* [docs/wav2bin.c](docs/wav2bin.c): a tape-to-file converter for Sharp
-  pockets; its CodeOld table is the PC-1211's character and token codes.
-* [manuals/](manuals/): the PC-1211 instruction and service manuals, the
-  CE-122 service manual, the Tandy PC-1 printer manual.
-* [tests/](tests/): BASIC programs written for the earlier C
-  interpreter.
-* [archive/](archive/): the earlier C interpreter and its design documents,
-  kept for reference. Build and run its tests from `archive/c-interpreter`.
+  [Oracle_Machine.md](machine/Oracle_Machine.md), the readings (power-on
+  state, errors, memory, LIST, speed); [Machine.md](machine/Machine.md),
+  the machine layer (keys, modes, editor, displays, the tape) and its
+  host interface; [test_machine.py](machine/test_machine.py), its tests,
+  key by key, on any implementation with a machine layer;
+  [Tape.md](machine/Tape.md), the cassette format, and
+  [tape.py](machine/tape.py), WAV to program and back.
+* [sdl/](sdl/): the PC-1211 on screen (SDL3), native and in the browser.
+* [docs/](docs/): [PC-1211_Manual_Reference.md](docs/PC-1211_Manual_Reference.md),
+  the instruction manual's reference;
+  [PC-1211_Service_Manual_Notes.md](docs/PC-1211_Service_Manual_Notes.md),
+  the RAM map, buffers and 12-digit arithmetic of the service manual;
+  [wav2bin.c](docs/wav2bin.c), a tape converter for Sharp pockets, whose
+  CodeOld table is the PC-1211's character and token codes;
+  [pc-1500/](docs/pc-1500/), the PC-1500's ROM and its interpreter, as a
+  model.
+* [manuals/](manuals/): the PC-1211 instruction, applications and
+  service manuals, the CE-122 service manual, the Tandy PC-1 printer
+  manual, photos of the keys and the display.
+* [tests/](tests/) and [archive/](archive/): the earlier C interpreter,
+  its tests and design documents (to go: PLAN.md).
 
-Hardware details of the Portal: https://github.com/fstark/portal
+`make check` runs every test.
