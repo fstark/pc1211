@@ -3,6 +3,7 @@
 
     python3 basic/test_basic.py          corpora, then the side-by-side run
     python3 basic/test_basic.py -v       also list every matching reading
+    python3 basic/test_basic.py --strict an entry not yet replayed fails too
 
 Emu is the 8085 build behind reference.Basic's interface (enter, command,
 new, keys, budget, mode, plen), so the corpus replay and the book check
@@ -510,16 +511,18 @@ def step_safe(ref, emu, what, arg, keys_=()):
 
 
 if __name__ == '__main__':
+    # --strict: an entry not yet replayed fails too, not only a difference
     v = '-v' in sys.argv
+    strict = '--strict' in sys.argv
     bad = 0
     corpora = [os.path.join(ROOT, 'basic', 'Oracle_Basic.md'),
                os.path.join(ROOT, 'machine', 'Oracle_Machine.md')]
     B.Basic, Ref = Emu, B.Basic            # the replay builds an Emu
     try:
-        for c in corpora:
-            bad += B.replay(c, verbose=v)[1]
-        bad += B.replay(os.path.join(ROOT, 'math', 'Oracle_Math.md'),
-                        programs=False, verbose=v)[1]
+        for c, programs in [(c, True) for c in corpora] + [
+                (os.path.join(ROOT, 'math', 'Oracle_Math.md'), False)]:
+            _, differ, todo = B.replay(c, programs=programs, verbose=v)
+            bad += differ + (todo if strict else 0)
     finally:
         B.Basic = Ref
     for c in corpora + [os.path.join(ROOT, 'math', 'Oracle_Math.md')]:

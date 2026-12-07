@@ -2,6 +2,10 @@
 and the PC-1211 on a disk.
 
 Run: python3 machine/portal/test_portal.py
+
+The tests needing the boot ROM (PORTAL_ROM, or ../portal) are skipped
+without it, unless PORTAL_REQUIRE_ROM is set: then a missing ROM fails
+(make check sets it, so that it cannot pass having tested nothing).
 """
 import os
 import sys
@@ -16,6 +20,8 @@ from asm import assemble                    # noqa: E402
 import mkdisk                               # noqa: E402
 
 HAVE_ROM = os.path.exists(ROM)
+if not HAVE_ROM and os.environ.get('PORTAL_REQUIRE_ROM'):
+    sys.exit(f'no Portal ROM at {ROM} (PORTAL_ROM), and PORTAL_REQUIRE_ROM is set')
 DISK_0010 = os.path.join(HERE, 'disks', '0010.img')   # Prologue 1.5
 
 

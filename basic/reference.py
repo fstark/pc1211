@@ -3,6 +3,7 @@
 
     python3 basic/reference.py           replay the corpora
     python3 basic/reference.py -v        also list every matching reading
+    python3 basic/reference.py --strict  an entry not yet replayed fails too
 
 Rules: basic/Language.md. Numbers are math/reference.py's, untouched: this
 file never looks inside a number except to store it in a cell.
@@ -1154,15 +1155,18 @@ def replay(path, programs=True, verbose=False):
 
 
 if __name__ == '__main__':
+    # --strict: an entry not yet replayed fails too, not only a difference
     v = '-v' in sys.argv
+    strict = '--strict' in sys.argv
     root = os.path.join(HERE, '..')
     bad = 0
-    bad += replay(os.path.join(root, 'basic', 'Oracle_Basic.md'),
-                  verbose=v)[1]
-    bad += replay(os.path.join(root, 'machine', 'Oracle_Machine.md'),
-                  verbose=v)[1]
-    # the math corpus's typed lines through the real tokenizer and
-    # evaluator (its programs need statements not written yet)
-    bad += replay(os.path.join(root, 'math', 'Oracle_Math.md'),
-                  programs=False, verbose=v)[1]
+    for path, programs in [('basic/Oracle_Basic.md', True),
+                           ('machine/Oracle_Machine.md', True),
+                           # the math corpus's typed lines through the real
+                           # tokenizer and evaluator (its programs need
+                           # statements not written yet)
+                           ('math/Oracle_Math.md', False)]:
+        _, differ, todo = replay(os.path.join(root, path), programs=programs,
+                                 verbose=v)
+        bad += differ + (todo if strict else 0)
     sys.exit(1 if bad else 0)
