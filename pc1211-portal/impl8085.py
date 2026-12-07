@@ -8,8 +8,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paths                                # noqa: E402
-paths.use(paths.BASIC)
+paths.use(paths.BASIC, paths.MACHINE)
 from test_basic import Emu as Basic         # noqa: E402,F401
+from machine8085 import Machine             # noqa: E402,F401
 
 name = '8085'
-Machine = None

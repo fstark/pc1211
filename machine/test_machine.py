@@ -1,204 +1,46 @@
 #!/usr/bin/env python3
-"""The machine layer (pc1211-portal/machine/machine.asm) driven by key presses.
+"""The machine layer driven by key presses, on any implementation.
 
-    python3 machine/test_machine.py          the tests
-    python3 machine/test_machine.py -v       with names
+    PC1211_IMPL=... python3 machine/test_machine.py          the tests
+    PC1211_IMPL=... python3 machine/test_machine.py -v       with names
 
-Machine plays keys into the 8085 build and reads the display back when
-the machine waits for the next key: 24 cells as text, the cursor (column,
-kind) and the annunciators. Most tests are examples of the instruction
-manual, its key operations and displays (machine/Machine.md).
+PC1211_IMPL names the implementation (basic/impl.py): until the C
+version, only the 8085's has a machine layer (pc1211-portal/impl8085.py),
+and with none the tests do not run. Most tests are examples of the
+instruction manual, its key operations and displays (machine/Machine.md).
+
+The machine interface, what an implementation's Machine provides:
+
+    Machine()          a machine just switched on
+    press(script)      type the keys (keys.key_codes' scripts), run until
+                       the machine waits for the next one; the display
+    type(script)       queue the keys, taken as the machine asks for them
+    run(ms)            run that long, in the machine's time
+    cells, text        the display: 24 cells as text (keys.SHOWN), and
+                       without the trailing spaces
+    cursor             (column, kind: '_', 'block', 'frame'), or None
+    annun              the annunciators lit (keys.ANNUNCIATORS)
+    beeps              how many beeps so far
+    files              the host's files, {(kind, name): bytes}; None for
+                       a host that keeps none
+    ram                the PC-1211's memory, as basic/reference.py lays
+                       it out
 """
 import os
-import re
 import sys
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.join(HERE, '..')
-sys.path.insert(0, os.path.join(ROOT, 'portal', 'emu'))
-sys.path.insert(0, os.path.join(ROOT, 'pc1211-portal', 'basic'))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, '..', 'basic'))
 
-from asm import assemble                    # noqa: E402
-from cpu import CPU, STOP_PC                # noqa: E402
-import test_basic                           # noqa: E402
+import impl                                 # noqa: E402
 
-B = test_basic.B
-SHOWN = dict(B.SHOWN)
-SHOWN.update({0x4D: '▯'})                   # the insertion frame
-
-KEYS = {'ENTER': 0xF0, 'CL': 0xF1, 'MODE': 0xF2, 'SHIFT': 0xF3, 'UP': 0xF4,
-        'DOWN': 0xF5, 'LEFT': 0xF6, 'RIGHT': 0xF7, 'ON': 0xF8, 'OFF': 0xF9,
-        'SPC': 0x11, 'EXP': 0x4B}
-SHIFTED = {'!': 'Q', '"': 'W', '#': 'E', '$': 'R', '%': 'T', '¥': 'Y',
-           '?': 'U', ':': 'I', ',': 'O', ';': 'P', 'π': 'UP', '^': '√',
-           '<': '(', '>': ')'}
-ANNUNCIATORS = ['SHFT', 'DEG', 'RAD', 'GRAD', 'DEF', 'RUN', 'PRO', 'RESERVE']
-CURSORS = {0: '_', 1: 'block', 2: 'frame'}
-
-
-def key_codes(script):
-    """Keys for a script: characters as typed (a shifted one gets SHFT
-    first), a newline for ENTER, a space for SPC, {NAME} for the others
-    ({INS} and {DEL} are SHFT ▶ and SHFT ◀), ᴇ for EXP. {NAME+} holds the
-    key until {-}; {NAME*ms} holds it that long. A list of (code, hold):
-    hold None, 'held', or milliseconds."""
-    return [(c, None) if not isinstance(c, tuple) else c
-            for c in _codes(script)]
-
-
-def _codes(script):
-    out = []
-    for m in re.finditer(r'\{(\w+)([+]|\*\d+)?\}|\{-\}|(.)', script, re.S):
-        name, hold, ch = m.groups()
-        if m.group(0) == '{-}':
-            out.append(('release', None))
-            continue
-        if hold:
-            h = 'held' if hold == '+' else int(hold[1:])
-            out.append((KEYS[name], h))
-            continue
-        if name == 'INS':
-            out += [KEYS['SHIFT'], KEYS['RIGHT']]
-        elif name == 'DEL':
-            out += [KEYS['SHIFT'], KEYS['LEFT']]
-        elif name:
-            out.append(KEYS[name])
-        elif ch == '\n':
-            out.append(KEYS['ENTER'])
-        elif ch == ' ':
-            out.append(KEYS['SPC'])
-        elif ch == 'ᴇ':
-            out.append(KEYS['EXP'])
-        elif ch in SHIFTED:
-            base = SHIFTED[ch]
-            out += [KEYS['SHIFT'], KEYS[base] if base in KEYS else B.CODE[base]]
-        else:
-            out.append(B.CODE[ch.upper()])
-    return out
-
-
-class Machine:
-    """The 8085 build, keys in, display out."""
-    _image = None
-
-    def __init__(self):
-        if Machine._image is None:
-            Machine._image = assemble(
-                os.path.join(ROOT, 'pc1211-portal', 'machine', 'test_main.asm'),
-                [os.path.join(ROOT, 'pc1211-portal', 'math'),
-                 os.path.join(ROOT, 'pc1211-portal', 'basic')])
-        self.sym = Machine._image.sym
-        self.cpu = CPU(in_port=self._in, out_port=self._out)
-        Machine._image.load_into(self.cpu)
-        self.queue = []
-        self.held = None                # the key last given: None, 'held'
-        self.idle = False               # or until a cycle count
-        self.beeps = 0
-        self.frames = []
-        self.cells, self.cursor, self.annun = ' ' * 24, None, set()
-        self.files = {}                 # HLOAD HSAVE HDEL: (kind, name)
-        self.file_result = 0xFF         # to bytes; None: no files kept
-        self.idle_ret = self.sym['GKLOOP'] + 3     # after its CALL HKEY
-        self.cpu.sp = 0xF000
-        self.cpu.pc = self.sym['ENTRY']
-        self._run()
-
-    # -- the hardware layer
-    def _in(self, port):
-        if port == 0xE0:                            # HKEY
-            if self.queue and self.queue[0][0] == 'release':
-                self.queue.pop(0)
-                self.held = None
-            waiting = self.cpu.read16(self.cpu.sp) == self.idle_ret
-            if self.queue and not waiting and self.queue[0][0] != 0xF8:
-                return 0                            # typed when it waits,
-            if self.queue:                          # but ON breaks a run
-                code, hold = self.queue.pop(0)
-                self.held = (hold if hold in (None, 'held') else
-                             self.cpu.cycles + hold * 2000)
-                return code
-            if waiting:
-                self.idle = True
-            return 0
-        if port == 0xE1:                            # HHELD
-            if self.queue and self.queue[0][0] == 'release':
-                self.queue.pop(0)
-                self.held = None
-            if self.held == 'held':
-                if not self.queue:
-                    self.idle = True                # waiting, key down
-                return 1
-            if self.held is None:
-                return 0
-            if self.cpu.cycles < self.held:
-                return 1
-            self.held = None
-            return 0
-        if port == 0xE3:                            # HTIME, from cycles:
-            self.ms = self.cpu.cycles // 2000       # the low byte latches
-            return self.ms & 0xFF
-        if port == 0xE4:
-            return self.ms >> 8 & 0xFF
-        if port == 0xE6:
-            return self.file_result
-        return 0xFF
-
-    def _file(self, op):
-        """HLOAD (1), HSAVE (2), HDEL (3): the result, 0 done."""
-        c = self.cpu
-        if self.files is None:
-            return 0xFF
-        raw = bytes(c.read(c.hl, 8))
-        key = (raw[0], B.decode(raw[1:].rstrip(b'\0')))
-        if op == 1:
-            if key not in self.files:
-                return 1
-            data = self.files[key]
-            if len(data) > c.bc:
-                return 2
-            c.load(c.de, data)
-            c.bc = len(data)
-        elif op == 2:
-            self.files[key] = bytes(c.read(c.de, c.bc))
-        else:
-            self.files.pop(key, None)
-        return 0
-
-    def _out(self, port, a):
-        c = self.cpu
-        if port == 0xE2:                            # HSHOW
-            raw = c.read(c.hl, 24)
-            self.cells = ''.join(SHOWN.get(b, '?') for b in raw)
-            self.cursor = None if c.e == 0xFF else (c.e, CURSORS[c.c])
-            self.annun = {n for i, n in enumerate(ANNUNCIATORS)
-                          if c.d >> i & 1}
-            self.frames.append((self.cells, self.cursor, set(self.annun)))
-        elif port == 0xE5:
-            self.beeps += 1
-        elif port == 0xE6:
-            self.file_result = self._file(a)
-
-    def _run(self, budget=5 * 10**9):
-        self.idle = False
-        spent = 0
-        while not self.idle:
-            why = self.cpu.run(200000, -1)
-            spent += 200000
-            if spent > budget:
-                raise RuntimeError('the machine does not settle')
-
-    # -- for the tests
-    def press(self, script):
-        """Type the keys, run until the machine waits; the display."""
-        self.frames = []
-        self.queue += key_codes(script)
-        self._run()
-        return self.cells
-
-    @property
-    def text(self):
-        return self.cells.rstrip()
+IMPL = impl.load()
+if IMPL.Machine is None:
+    sys.exit('machine/test_machine.py: %s has no machine layer; name one '
+             'with PC1211_IMPL (basic/impl.py)' % IMPL.name)
+Machine = IMPL.Machine
 
 
 class Manual(unittest.TestCase):
@@ -360,15 +202,13 @@ class Manual(unittest.TestCase):
         """ON breaks a run, CONT goes on (pp.72, 91)."""
         m = self.m
         m.press('{MODE}NEW\n10A=0\n20A=A+1:GOTO 20\n{MODE}{MODE}{MODE}')
-        m.queue += key_codes('RUN\n')
-        for _ in range(50):
-            m.cpu.run(200000, -1)
+        m.type('RUN\n')
+        m.run(5000)
         m.press('{ON}')
         self.assertTrue(m.text.startswith('BREAK AT '), m.text)
         a1 = float(m.press('A\n'))
-        m.queue += key_codes('CONT\n')
-        for _ in range(50):
-            m.cpu.run(200000, -1)
+        m.type('CONT\n')
+        m.run(5000)
         m.press('{ON}')
         self.assertGreater(float(m.press('A\n')), a1)
 
@@ -546,7 +386,7 @@ class Tape(unittest.TestCase):
         self.prog(['10 B=2:C=3:D=4:E=5', '20 F=6'])
         m.press('CLOAD "SEVENCH"\n')
         self.assertEqual(m.press('MEM\n').strip(), '1418STEPS 177MEMORIES')
-        ram = m.cpu.read(m.sym['IMG'] + 48, 40)
+        ram = m.ram[48:88]
         self.assertEqual(bytes(ram[6:]), bytes(34))
 
     def test_not_there(self):
