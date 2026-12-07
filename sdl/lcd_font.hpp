@@ -1,6 +1,6 @@
 // The PC-1211's LCD characters, 5x7 dots, indexed by its character codes
 // (basic/reference.py CHARS). Those marked (photo) are read dot by dot
-// from photos of the user's PC-1211 (reference/PC-1211-KEY*.jpg); @ and
+// from photos of the user's PC-1211 (manuals/PC-1211-KEY*.jpg); @ and
 // &, which no key types, are drawn after the HD44780 style the display
 // resembles.
 #pragma once

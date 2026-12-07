@@ -1,4 +1,4 @@
-# The checks, then the web builds published on GitHub Pages: the PC-1211 (machine/sdl, the
+# The checks, then the web builds published on GitHub Pages: the PC-1211 (sdl/, the
 # `web` preset) at the root, its wasm holding the 8085 emulator and the
 # machine binary (numeric core, basic, machine layer); the Micral Portal
 # (machine/portal/sdl) under portal/, its wasm holding the Portal emulator,
@@ -61,7 +61,7 @@ jobs:
           "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
           sudo apt-get install -y ninja-build
       - name: Build
-        working-directory: machine/sdl
+        working-directory: sdl
         run: |
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
           cmake --preset web
@@ -75,8 +75,8 @@ jobs:
       - name: Site
         run: |
           mkdir -p site/portal
-          cp machine/sdl/build/web/pc1211.html site/index.html
-          cp machine/sdl/build/web/pc1211.js machine/sdl/build/web/pc1211.wasm site/
+          cp sdl/build/web/pc1211.html site/index.html
+          cp sdl/build/web/pc1211.js sdl/build/web/pc1211.wasm site/
           cp machine/portal/sdl/build/web/portal.html site/portal/index.html
           cp machine/portal/sdl/build/web/portal.js machine/portal/sdl/build/web/portal.wasm site/portal/
       - uses: actions/upload-pages-artifact@v3

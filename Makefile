@@ -34,11 +34,11 @@ check-tests: asl
 	$(PY) tools/links.py
 
 check-native: asl
-	cd machine/sdl && cmake --preset native >/dev/null && cmake --build --preset native
+	cd sdl && cmake --preset native >/dev/null && cmake --build --preset native
 	cd machine/portal/sdl && cmake --preset native $(ROM_FLAG) >/dev/null && cmake --build --preset native
 
 check-web: asl
-	. $(EMSDK)/emsdk_env.sh >/dev/null 2>&1 && cd machine/sdl && \
+	. $(EMSDK)/emsdk_env.sh >/dev/null 2>&1 && cd sdl && \
 	    cmake --preset web >/dev/null && cmake --build --preset web
 	. $(EMSDK)/emsdk_env.sh >/dev/null 2>&1 && cd machine/portal/sdl && \
 	    cmake --preset web $(ROM_FLAG) >/dev/null && cmake --build --preset web

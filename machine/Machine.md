@@ -196,13 +196,13 @@ One editor serves RUN, DEF, PRO, RESERVE and INPUT.
 
 ## 9. The front end
 
-machine/sdl/ runs the same machine binary on a computer, drawn as the
+sdl/ runs the same machine binary on a computer, drawn as the
 PC-1211 (SDL3 and Dear ImGui, as ../bodgewire does; C++23). The 8085
 runs at 2 MHz in machine/emu's core; the hardware layer is answered as
 the Python tests answer it (machine/core/test_main.asm's ports).
 
     tools/build-asl.sh                      once, for the assembler
-    cd machine/sdl
+    cd sdl
     cmake --preset native && cmake --build --preset native
     ./build/native/pc1211
 

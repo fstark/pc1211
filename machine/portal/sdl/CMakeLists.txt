@@ -1,5 +1,5 @@
 # The Portal front end: machine/portal's emulator, its 32 DL1416T cells
-# drawn and its keyboard typed, with SDL3 and Dear ImGui (as machine/sdl).
+# drawn and its keyboard typed, with SDL3 and Dear ImGui (as sdl/).
 # The boot ROM (PORTAL_ROM, from ../portal) and the built-in disks (the
 # PC-1211 and images of ../disks: make_assets.py) are embedded; disk
 # images given on the command line go in drives 0-3. Native, or the

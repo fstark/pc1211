@@ -475,7 +475,7 @@ const char* kAnnun[8] = {"SHFT", "DEG", "RAD", "GRAD", "DEF", "RUN", "PRO", "RES
 // The centre of each, in character cells from the left edge of the first
 // (cell i spans i .. i + 1, its gap column included), measured on photos
 // of the user's PC-1211 against a full line of digits
-// (reference/PC-1211-IND*.jpg); RAD and GRAD are two separate words.
+// (manuals/PC-1211-IND*.jpg); RAD and GRAD are two separate words.
 const float kAnnunAt[8] = {2.73f, 6.63f, 8.49f, 10.58f, 14.50f, 16.35f, 18.20f, 20.67f};
 
 void draw_display(const Draw& g, App& a) {

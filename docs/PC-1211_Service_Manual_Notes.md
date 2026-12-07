@@ -1,6 +1,6 @@
 # Sharp PC-1211 Service Manual, extracted notes
 
-> Source: `reference/Sharp PC-1211 - Service Manual.pdf` (43 pages, scan with OCR
+> Source: `manuals/Sharp PC-1211 - Service Manual.pdf` (43 pages, scan with OCR
 > layer). Page numbers are the printed ones.
 
 ## Specifications [p.2]

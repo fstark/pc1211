@@ -31,14 +31,14 @@ a real PC-1211.
   program the earlier C interpreter was tested with, with their
   published sizes and sessions;
   `check.py` runs them against the reference.
-  [PC1500_Interpreter.md](basic/PC1500_Interpreter.md): the PC-1500 ROM's
+  [PC1500_Interpreter.md](docs/pc-1500/PC1500_Interpreter.md): the PC-1500 ROM's
   interpreter, as a model.
 * [machine/](machine/): everything around the language.
   [Oracle_Machine.md](machine/Oracle_Machine.md): power-on state, error
   display, memory, LIST, speed. [Machine.md](machine/Machine.md) the
   machine layer (keys, modes, editor, displays) and its hardware layer;
   [core/](machine/core/) it in 8085 assembly, played key by key by
-  [test_machine.py](machine/test_machine.py); [sdl/](machine/sdl/) the
+  [test_machine.py](machine/test_machine.py); [sdl/](sdl/) the
   PC-1211 on screen (SDL3), running that binary. [Tape.md](machine/Tape.md) the cassette
   format, [tape.py](machine/tape.py) WAV to program and back.
   [portal/](machine/portal/): the Portal emulator ([Portal.md](machine/portal/Portal.md))
@@ -50,7 +50,7 @@ a real PC-1211.
   RAM map, buffers and 12-digit arithmetic from the service manual.
 * [docs/wav2bin.c](docs/wav2bin.c): a tape-to-file converter for Sharp
   pockets; its CodeOld table is the PC-1211's character and token codes.
-* [reference/](reference/): the PC-1211 instruction and service manuals, the
+* [manuals/](manuals/): the PC-1211 instruction and service manuals, the
   CE-122 service manual, the Tandy PC-1 printer manual.
 * [tests/](tests/): BASIC programs written for the earlier C
   interpreter.

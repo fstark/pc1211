@@ -9,7 +9,7 @@ __pycache__/
 tools/asl/
 docs/basic/*.pdf
 basic/programs/tape/**/*.wav
-machine/sdl/build/
+sdl/build/
 machine/portal/disks/pc1211.img
 machine/portal/sdl/build/
 venv/

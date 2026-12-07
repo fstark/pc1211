@@ -3,7 +3,7 @@
 What basic/reference.py implements, and where each rule comes from:
 **manual** (instruction manual, page), **oracle** (a reading in
 basic/Oracle_Basic.md or machine/Oracle_Machine.md), **PC-1500** (the ROM's
-interpreter, basic/PC1500_Interpreter.md, used where the 1211 gives no
+interpreter, docs/pc-1500/PC1500_Interpreter.md, used where the 1211 gives no
 reading and nothing contradicts it), **tape dumps** (the codes of PC-1211
 programs saved to tape, as docs/wav2bin.c reads them), **book** (the
 programs of 119 Practical Programs for the TRS-80 Pocket Computer, in

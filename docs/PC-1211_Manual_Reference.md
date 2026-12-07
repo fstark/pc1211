@@ -1,6 +1,6 @@
 # Sharp PC-1211 Instruction Manual — Extracted Reference
 
-> Source: `reference/Sharp PC-1211 - Instruction Manual.pdf` (106 pages, OCR text)
+> Source: `manuals/Sharp PC-1211 - Instruction Manual.pdf` (106 pages, OCR text)
 > Page numbers in [brackets] refer to the original PDF for visual verification.
 
 ---

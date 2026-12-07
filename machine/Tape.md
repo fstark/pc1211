@@ -6,7 +6,7 @@ Sources are marked:
 - **real tapes**: 19 programs from four Tandy tapes (Golf, Calendars,
   Engineering Math II, Business Statistics), recorded, with their decoded
   streams and listings, in basic/programs/tape
-- **service manual**: reference/, the PC-1211 service manual, p.18
+- **service manual**: manuals/, the PC-1211 service manual, p.18
 - **PocketTools**: bin2wav and bas2img 2.09 by Torsten Mücker et al.,
   read 2026-12-05. They are GPL and nothing is copied here.
 - **wav2bin**: docs/wav2bin.c, the reader

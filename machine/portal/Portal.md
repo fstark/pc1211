@@ -240,11 +240,11 @@ track, the sector and the 765's ST0 ST1 ST2 in hex (`WRITE 27 01 40 02
 
 sdl/ draws the 32 cells as red 16-segment characters (the DL1416T's 64,
 upper case; `.` a dot), types the computer's keyboard as the Portal's
-and shows the printer's paper below; SDL3 and Dear ImGui as machine/sdl,
+and shows the printer's paper below; SDL3 and Dear ImGui as sdl/,
 C++23. The boot ROM (PORTAL_ROM, ../portal's) and three disks are built
 in (sdl/make_assets.py): the PC-1211, 0010 (Prologue 1.5) and 0022
 (Prologue Portal). The `web` preset builds it for the browser, as
-machine/sdl's; the GitHub Pages workflow publishes it under portal/,
+sdl/'s; the GitHub Pages workflow publishes it under portal/,
 taking the ROM from the portal repo.
 
     cd machine/portal/sdl
@@ -273,8 +273,8 @@ text file per built-in disk; a file loaded that is a built-in disk gets
 its sheet). PORTAL_KEYS (typed at start, `|`
 for Return) and PORTAL_SHOT (a BMP of the window after four seconds) are
 for checking the drawing. The SDL and ImGui sources can come from
-machine/sdl's build instead of the network:
-`-DFETCHCONTENT_SOURCE_DIR_SDL3=../../sdl/build/native/_deps/sdl3-src`
+sdl/'s build instead of the network:
+`-DFETCHCONTENT_SOURCE_DIR_SDL3=../../../sdl/build/native/_deps/sdl3-src`
 (and `_IMGUI`, `imgui-src`) at the first configure.
 
 ## 7. Open questions

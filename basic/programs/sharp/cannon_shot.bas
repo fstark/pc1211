@@ -1,5 +1,5 @@
 # Cannon Shot Game, P4-X-1: Sharp PC-1211 Applications Manual, pp.282-283
-# (reference/). The distance to the target E and the wind W come from the
+# (manuals/). The distance to the target E and the wind W come from the
 # number typed at INITIAL= (lines 500-550); a shell fired at speed V and
 # angle Q (degrees) crashes into the barrier, misses by TARGET E, or hits
 # (within 1). Start it with SHFT A in DEF mode, or RUN.
