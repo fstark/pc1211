@@ -232,8 +232,8 @@ All 24 columns:
 `python3 basic/reference.py` replays basic/Oracle_Basic.md and
 machine/Oracle_Machine.md (programs entered after NEW), and the typed lines
 of math/Oracle_Math.md through the tokenizer and the evaluator.
-`python3 basic/test_basic.py` does the same with the 8085 version
-(basic/Core.md) and compares the two line by line.
+`python3 pc1211-portal/basic/test_basic.py` does the same with the 8085 version
+(pc1211-portal/basic/Core.md) and compares the two line by line.
 
 ## 8. Open
 

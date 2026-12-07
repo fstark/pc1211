@@ -50,9 +50,9 @@ add_custom_command(
   OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/image.cpp ${CMAKE_CURRENT_BINARY_DIR}/image.hpp
   COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/make_image.py ${CMAKE_CURRENT_BINARY_DIR}
   DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/make_image.py
-          ${ROOT}/math/core/core.asm ${ROOT}/math/core/number.inc
-          ${ROOT}/basic/core/basic.asm
-          ${ROOT}/machine/core/machine.asm ${ROOT}/machine/core/test_main.asm
+          ${ROOT}/pc1211-portal/math/core.asm ${ROOT}/pc1211-portal/math/number.inc
+          ${ROOT}/pc1211-portal/basic/basic.asm
+          ${ROOT}/pc1211-portal/machine/machine.asm ${ROOT}/pc1211-portal/machine/test_main.asm
   COMMENT "Assembling the PC-1211"
 )
 

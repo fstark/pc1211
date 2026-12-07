@@ -1,6 +1,6 @@
 ; The PC-1211 machine layer (machine/Machine.md): keys, modes, the line
 ; editor, displays, running and stopping programs. On top of
-; basic/core/basic.asm (which it calls and whose hooks DISP, GETLN and
+; basic/basic.asm (which it calls and whose hooks DISP, GETLN and
 ; BRKCHK it provides), below the hardware layer (HAL) that the including
 ; file provides:
 ;   HKEY    A = the next key pressed (Machine.md section 2) or 0; never waits

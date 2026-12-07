@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""The 8085 basic layer (basic/core/) against the reference (reference.py).
+"""The 8085 basic layer (basic.asm) against pc1211's reference
+(basic/reference.py).
 
-    python3 basic/test_basic.py          corpora, then the side-by-side run
-    python3 basic/test_basic.py -v       also list every matching reading
-    python3 basic/test_basic.py --strict an entry not yet replayed fails too
+    python3 pc1211-portal/basic/test_basic.py          corpora, then the side-by-side run
+    python3 pc1211-portal/basic/test_basic.py -v       also list every matching reading
+    python3 pc1211-portal/basic/test_basic.py --strict an entry not yet replayed fails too
 
 Emu is the 8085 build behind reference.Basic's interface (enter, command,
-new, keys, budget, mode, plen), so the corpus replay and the book check
-(basic/programs/check.py --8085) run on it unchanged. The side-by-side
+new, keys, budget, mode, plen), so the corpus replay and the programs of
+pc1211's basic/programs/check.py run on it unchanged. The side-by-side
 run types every line of the three corpora and every book program into
 both and compares, after each line, the displays and the PC-1211 RAM
 image byte for byte: program, memories, W-Z, A-V (not the stacks, whose
@@ -20,14 +21,15 @@ import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.join(HERE, '..')
-sys.path.insert(0, os.path.join(ROOT, 'portal', 'emu'))
+sys.path.insert(0, os.path.join(HERE, '..'))
+import paths                                # noqa: E402
+paths.use(paths.EMU)
 
 from asm import assemble                    # noqa: E402
 from cpu import CPU                         # noqa: E402
 
 _spec = importlib.util.spec_from_file_location(
-    'basic_reference', os.path.join(HERE, 'reference.py'))
+    'basic_reference', os.path.join(paths.PC1211_BASIC, 'reference.py'))
 B = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(B)
 M = B.M
@@ -90,8 +92,8 @@ class Emu:
 
     def __init__(self):
         if Emu._image is None:
-            Emu._image = assemble(os.path.join(HERE, 'core', 'test_main.asm'),
-                                  [os.path.join(ROOT, 'math', 'core')])
+            Emu._image = assemble(os.path.join(HERE, 'test_main.asm'),
+                                  [paths.MATH])
         self.img = Emu._image
         self.sym = self.img.sym
         self.cpu = CPU(in_port=self._in, out_port=self._out)
@@ -277,10 +279,10 @@ def side_by_side_corpus(path):
 def side_by_side_programs():
     """Every book program loaded and run in both, as check.py runs it."""
     spec = importlib.util.spec_from_file_location(
-        'check', os.path.join(HERE, 'programs', 'check.py'))
+        'check', os.path.join(paths.PROGRAMS, 'check.py'))
     C = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(C)
-    files = sorted(f for f in glob.glob(os.path.join(HERE, 'programs', '*',
+    files = sorted(f for f in glob.glob(os.path.join(paths.PROGRAMS, '*',
                                                      '*.bas'))
                    if os.path.basename(f) != 'driver.bas')
     bad = 0
@@ -301,7 +303,7 @@ def side_by_side_programs():
         d = d or step(ref, emu, 'command', 'RUN', meta['keys'])
         if d:
             bad += 1
-            print('%s: %s' % (os.path.relpath(path, HERE), d))
+            print('%s: %s' % (os.path.relpath(path, paths.PC1211_BASIC), d))
     print('%d programs side by side, %d differ' % (len(files), bad))
     return bad
 
@@ -515,17 +517,17 @@ if __name__ == '__main__':
     v = '-v' in sys.argv
     strict = '--strict' in sys.argv
     bad = 0
-    corpora = [os.path.join(ROOT, 'basic', 'Oracle_Basic.md'),
-               os.path.join(ROOT, 'machine', 'Oracle_Machine.md')]
+    oracle_math = paths.ORACLES[2]
+    corpora = paths.ORACLES[:2]
     B.Basic, Ref = Emu, B.Basic            # the replay builds an Emu
     try:
         for c, programs in [(c, True) for c in corpora] + [
-                (os.path.join(ROOT, 'math', 'Oracle_Math.md'), False)]:
+                (oracle_math, False)]:
             _, differ, todo = B.replay(c, programs=programs, verbose=v)
             bad += differ + (todo if strict else 0)
     finally:
         B.Basic = Ref
-    for c in corpora + [os.path.join(ROOT, 'math', 'Oracle_Math.md')]:
+    for c in corpora + [oracle_math]:
         bad += side_by_side_corpus(c)
     bad += side_by_side_programs()
     bad += side_by_side_tape()

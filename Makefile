@@ -23,9 +23,9 @@ check: check-tests check-native
 
 check-tests: asl
 	$(MAKE) -C portal/emu test
-	$(PY) math/test_core.py
+	$(PY) pc1211-portal/math/test_core.py
 	$(PY) basic/reference.py --strict
-	$(PY) basic/test_basic.py --strict
+	$(PY) pc1211-portal/basic/test_basic.py --strict
 	$(PY) basic/programs/check.py
 	$(PY) machine/test_machine.py
 	$(PY) machine/test_tape.py

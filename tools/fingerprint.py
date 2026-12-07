@@ -29,9 +29,9 @@ PORTAL = os.path.join(ROOT, 'machine', 'portal')
 PORTAL_SDL = os.path.join(ROOT, 'portal', 'emulator', 'sdl')
 PORTAL_EMULATOR = os.path.join(ROOT, 'portal', 'emulator')
 PORTAL_DEBUG = os.path.join(ROOT, 'portal', 'debug')
-MATH_CORE = os.path.join(ROOT, 'math', 'core')
-BASIC_CORE = os.path.join(ROOT, 'basic', 'core')
-MACHINE_CORE = os.path.join(ROOT, 'machine', 'core')
+MATH_CORE = os.path.join(ROOT, 'pc1211-portal', 'math')
+BASIC_CORE = os.path.join(ROOT, 'pc1211-portal', 'basic')
+MACHINE_CORE = os.path.join(ROOT, 'pc1211-portal', 'machine')
 
 for p in (EMU, PORTAL, PORTAL_EMULATOR, PORTAL_SDL):
     sys.path.insert(0, p)

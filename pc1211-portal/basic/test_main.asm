@@ -1,5 +1,5 @@
 ; Test image for the basic layer: the numeric core and basic at 1000H,
-; the hooks as I/O ports that basic/test_basic.py answers.
+; the hooks as I/O ports that test_basic.py answers.
 
         cpu     8085undoc
 CORE_RAM        equ     0E000h          ; the core's scratch, one page

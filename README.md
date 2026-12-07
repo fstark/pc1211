@@ -9,7 +9,7 @@ a real PC-1211.
 
 * [docs/Plan.md](docs/Plan.md): the plan and the decisions behind it.
 * [math/](math/): number representation, operations, functions, USING;
-  the numeric core in 8085 assembly ([core/](math/core/),
+  the numeric core in 8085 assembly ([core/](pc1211-portal/math/),
   [Core.md](math/Core.md)).
   [Oracle_Math.md](math/Oracle_Math.md) is the corpus measured on the real
   PC-1211, [Numbers.md](math/Numbers.md) the rules for numbers,
@@ -21,8 +21,8 @@ a real PC-1211.
   [Language.md](basic/Language.md) the rules,
   [reference.py](basic/reference.py) the Python reference; it replays the
   basic, machine and math corpora. [run.py](basic/run.py) runs a .bas
-  file through it. [core/](basic/core/) the language in 8085 assembly,
-  described in [Core.md](basic/Core.md); [test_basic.py](basic/test_basic.py)
+  file through it. [core/](pc1211-portal/basic/) the language in 8085 assembly,
+  described in [Core.md](pc1211-portal/basic/Core.md); [test_basic.py](pc1211-portal/basic/test_basic.py)
   runs it against the reference; [repl.py](basic/repl.py) lets you type at
   it in a shell.
   [programs/](basic/programs/): 121 programs from the book 119 Practical
@@ -37,7 +37,7 @@ a real PC-1211.
   [Oracle_Machine.md](machine/Oracle_Machine.md): power-on state, error
   display, memory, LIST, speed. [Machine.md](machine/Machine.md) the
   machine layer (keys, modes, editor, displays) and its hardware layer;
-  [core/](machine/core/) it in 8085 assembly, played key by key by
+  [core/](pc1211-portal/machine/) it in 8085 assembly, played key by key by
   [test_machine.py](machine/test_machine.py); [sdl/](sdl/) the
   PC-1211 on screen (SDL3), running that binary. [Tape.md](machine/Tape.md) the cassette
   format, [tape.py](machine/tape.py) WAV to program and back.

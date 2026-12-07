@@ -2,7 +2,7 @@
 
 Everything around the language: keys, modes, the line editor, displays,
 running and stopping programs. It is written in 8085 assembly
-(machine/core/machine.asm), on top of basic/core/basic.asm and the numeric
+(pc1211-portal/machine/machine.asm), on top of pc1211-portal/basic/basic.asm and the numeric
 core, and below a small hardware layer (HAL) that each host implements.
 
 Sources are marked: **manual** (instruction manual, page), **oracle**
@@ -199,7 +199,7 @@ One editor serves RUN, DEF, PRO, RESERVE and INPUT.
 sdl/ runs the same machine binary on a computer, drawn as the
 PC-1211 (SDL3 and Dear ImGui, as ../bodgewire does; C++23). The 8085
 runs at 2 MHz in portal/emu's core; the hardware layer is answered as
-the Python tests answer it (machine/core/test_main.asm's ports).
+the Python tests answer it (pc1211-portal/machine/test_main.asm's ports).
 
     portal/tools/build-asl.sh               once, for the assembler
     cd sdl

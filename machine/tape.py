@@ -397,7 +397,7 @@ def program_of(path):
 
 def load(m, body):
     """CLOAD into a machine with reference.Basic's interface (the
-    reference or basic/test_basic.Emu). A last line with no 00H (the end
+    reference or pc1211-portal/basic/test_basic.Emu). A last line with no 00H (the end
     mark straight after it, as on one real tape) gets one: a choice."""
     B = _basic()
     body = bytes(body)
@@ -449,7 +449,7 @@ def main(argv):
             for ln in listing(f.body):
                 print('  ' + ln)
         return 1 if f.errors else 0
-    sys.path.insert(0, os.path.join(ROOT, 'basic'))
+    sys.path.insert(0, os.path.join(ROOT, 'pc1211-portal', 'basic'))
     import test_basic
     e = test_basic.Emu()
     load(e, f.body)

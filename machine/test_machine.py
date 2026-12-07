@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The machine layer (machine/core/machine.asm) driven by key presses.
+"""The machine layer (pc1211-portal/machine/machine.asm) driven by key presses.
 
     python3 machine/test_machine.py          the tests
     python3 machine/test_machine.py -v       with names
@@ -17,7 +17,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, '..')
 sys.path.insert(0, os.path.join(ROOT, 'portal', 'emu'))
-sys.path.insert(0, os.path.join(ROOT, 'basic'))
+sys.path.insert(0, os.path.join(ROOT, 'pc1211-portal', 'basic'))
 
 from asm import assemble                    # noqa: E402
 from cpu import CPU, STOP_PC                # noqa: E402
@@ -85,9 +85,9 @@ class Machine:
     def __init__(self):
         if Machine._image is None:
             Machine._image = assemble(
-                os.path.join(HERE, 'core', 'test_main.asm'),
-                [os.path.join(ROOT, 'math', 'core'),
-                 os.path.join(ROOT, 'basic', 'core')])
+                os.path.join(ROOT, 'pc1211-portal', 'machine', 'test_main.asm'),
+                [os.path.join(ROOT, 'pc1211-portal', 'math'),
+                 os.path.join(ROOT, 'pc1211-portal', 'basic')])
         self.sym = Machine._image.sym
         self.cpu = CPU(in_port=self._in, out_port=self._out)
         Machine._image.load_into(self.cpu)

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""The 8085 numeric core (math/core/) against the reference (reference.py).
+"""The 8085 numeric core (core.asm) against pc1211's reference
+(math/reference.py).
 
-    python3 math/test_core.py           all tests
-    python3 math/test_core.py -v        with names
+    python3 pc1211-portal/math/test_core.py           all tests
+    python3 pc1211-portal/math/test_core.py -v        with names
 
-The core is assembled with asl and run in the 8085 emulator
-(portal/emu). Each routine is called on many operands, special and
-random, and its result compared with reference.py bit for bit in the
-layout of math/Core.md.
+The core is assembled with asl and run in portal's 8085 emulator
+(emu/). Each routine is called on many operands, special and random,
+and its result compared with reference.py bit for bit in the layout of
+math/Core.md.
 """
 import os
 import random
@@ -15,8 +16,9 @@ import sys
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(HERE, "..", "portal", "emu"))
+sys.path.insert(0, os.path.join(HERE, ".."))
+import paths                                # noqa: E402
+paths.use(paths.PC1211_MATH, paths.EMU)
 
 import reference as ref                     # noqa: E402
 from asm import assemble                     # noqa: E402
@@ -129,7 +131,7 @@ class Core:
 
     def __init__(self):
         if Core._image is None:
-            Core._image = assemble(os.path.join(HERE, "core", "test_main.asm"))
+            Core._image = assemble(os.path.join(HERE, "test_main.asm"))
         self.img = Core._image
         self.cpu = CPU()
         self.img.load_into(self.cpu)
@@ -934,7 +936,7 @@ class Corpus(CoreTest):
             for fn, name in self.ROUTED.items():
                 setattr(ref, fn, routed(name))
             with contextlib.redirect_stdout(out):
-                bad = ref.replay(os.path.join(HERE, "Oracle_Math.md"))
+                bad = ref.replay(paths.ORACLES[2])
         finally:
             for fn, f in saved.items():
                 setattr(ref, fn, f)

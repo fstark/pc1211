@@ -1,6 +1,6 @@
 ; The PC-1211 language in 8085 assembly: basic/Language.md, transcribed
 ; from basic/reference.py (same RAM image, same order of checks, same
-; errors). Numbers go to the numeric core (math/core/core.asm); this file
+; errors). Numbers go to the numeric core (math/core.asm); this file
 ; never looks inside a number except to test its sign or zero.
 ;
 ; The including file defines, before including this file:

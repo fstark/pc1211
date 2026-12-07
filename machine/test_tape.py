@@ -19,6 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, '..')
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, 'basic'))
+sys.path.insert(0, os.path.join(ROOT, 'pc1211-portal', 'basic'))
 
 import tape                                  # noqa: E402
 

@@ -1,9 +1,9 @@
 # The 8085 numeric core
 
-How math/core/ holds numbers and how its routines are called. The rules
+How pc1211-portal/math/ holds numbers and how its routines are called. The rules
 the routines implement are math/Numbers.md and math/Functions.md;
 math/reference.py is the reference they are tested against
-(math/test_core.py).
+(pc1211-portal/math/test_core.py).
 
 ## Values, 8 bytes
 
@@ -189,7 +189,7 @@ k0 from 0 to 20 and a few far levels). Not optimised: ENGINE takes up to
 about 245000 T-states (120 ms), mostly copying and comparing windows
 through the general helpers.
 
-python3 math/test_core.py also replays math/Oracle_Math.md with every
+python3 pc1211-portal/math/test_core.py also replays math/Oracle_Math.md with every
 numeric routine running on the 8085: the four operations, rounding,
 display, USING, compare, INT, SGN, number to integer, and all the
 functions (√, ^, EXP, LN, LOG, SIN, COS, TAN, ASN, ACS, ATN, DEG, DMS,

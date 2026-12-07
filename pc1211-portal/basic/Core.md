@@ -1,6 +1,6 @@
 # The 8085 basic layer
 
-How basic/core/basic.asm is built, called and tested. The rules it
+How basic.asm is built, called and tested. The rules it
 implements are basic/Language.md. It is a transcription of
 basic/reference.py: the same RAM image, the same order of checks, the
 same errors. Numbers go to the numeric core (math/Core.md), and basic
@@ -68,7 +68,7 @@ floppy into RAM (docs/Plan.md).
 
 ## Tests
 
-`python3 basic/test_basic.py` runs four checks:
+`python3 pc1211-portal/basic/test_basic.py` runs four checks:
 
 1. The replay of the three corpora (reference.replay) with the 8085
    build in place of the reference. Every reading matches.

@@ -32,9 +32,9 @@ PROGRAM, RESERVE, DATA = 0x80, 0x81, 0x8F  # the kinds (machine.asm FK_)
 
 def assemble_pc1211():
     return assemble(os.path.join(HERE, 'pc1211.asm'),
-                    [os.path.join(ROOT, 'math', 'core'),
-                     os.path.join(ROOT, 'basic', 'core'),
-                     os.path.join(ROOT, 'machine', 'core')])
+                    [os.path.join(ROOT, 'pc1211-portal', 'math'),
+                     os.path.join(ROOT, 'pc1211-portal', 'basic'),
+                     os.path.join(ROOT, 'pc1211-portal', 'machine')])
 
 
 def records(img):

@@ -109,7 +109,7 @@ seems. What each disk holds: disks/NNNN.md.
 
 ## 5. The PC-1211 on the Portal
 
-pc1211.asm is machine/core/test_main.asm's layout (code at 1000H, the
+pc1211.asm is pc1211-portal/machine/test_main.asm's layout (code at 1000H, the
 image at C000H, the stack below F000H) with the Portal as its hardware
 layer (Machine.md section 1):
 
