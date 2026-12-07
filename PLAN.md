@@ -86,12 +86,17 @@ push.
    for Python, variables for Make, CMake and the shell scripts. Moves
    then change those files, and step 3 changes them once more.
 2. **One way to choose an implementation** (edit). The pc1211 tools and
-   tests that run a PC-1211 take the implementation from outside: an
-   option or `PC1211_IMPL`, naming `reference`, later `c`, or a Python
-   class (`module:Class`) for an implementation living elsewhere.
-   * Language: `repl.py` (it types at the 8085 today), `tape.py run`,
-     `test_tape.py`'s `test_load_and_run`: any object with
-     `reference.Basic`'s API; the reference by default.
+   tests that run a PC-1211 take the implementation from outside:
+   `PC1211_IMPL` (`basic/impl.py`), naming `reference`, later `c`, or the
+   file of a module living elsewhere that provides `name`, `Basic` and
+   `Machine` (`pc1211-portal/impl8085.py`).
+   * Language: `tape.py run`, `test_tape.py`'s `test_load_and_run`: any
+     object with `reference.Basic`'s API (with `load_program`, CLOAD's
+     effect); the reference by default.
+   * `repl.py` is built on the 8085 build's hooks (live displays, INPUT
+     asked at the terminal, Ctrl-C), which the reference's API does not
+     have: it moves to `pc1211-portal/basic/`. A pc1211 one can come with
+     the C version.
    * Machine: `test_machine.py`, against a machine API (press keys, read
      the display, the cursor, the annunciators, the files). Until step 2
      it has no default: run alone it says so and fails; the root

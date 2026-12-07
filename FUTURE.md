@@ -28,8 +28,7 @@ pc1211/
                      card, wav2bin.c, pc-1500/ (with PC1500_Interpreter.md)
   math/              Numbers.md, Functions.md, Cells.md (a value's 8
                      bytes in memory), Oracle_Math.md, reference.py
-  basic/             Language.md, Oracle_Basic.md, reference.py, run.py,
-                     repl.py
+  basic/             Language.md, Oracle_Basic.md, reference.py, run.py
     programs/        book/, aldweb/, troypress/, sharp/, misc/, tape/
   machine/           Machine.md, Oracle_Machine.md, test_machine.py,
                      Tape.md, tape.py
@@ -101,7 +100,8 @@ Portal.
 pc1211-portal/
   README.md, Plan.md the 8085 project's plan and history
   math/              core.asm, number.inc, Core.md, test_core.py
-  basic/             basic.asm, Core.md, test_basic.py
+  basic/             basic.asm, Core.md, test_basic.py, repl.py (typing at
+                     the 8085 build, through its hooks)
   machine/           machine.asm, Host.md (the 8085 ABI), the 8085 build
                      wrapped as a machine for pc1211's test_machine.py
   portal/            pc1211.asm, fdc.asm, fdtest.asm, Portal.md (the
@@ -117,8 +117,8 @@ pc1211-portal/
 
 The tests are written once, in pc1211, against an API. Each
 implementation provides that API, so the same tests check all of them.
-The pc1211 tools and tests that run a PC-1211 (the tests, repl.py,
-tape.py) take the implementation from outside: `reference`, `c`, or a
+The pc1211 tools and tests that run a PC-1211 (the tests, tape.py)
+take the implementation from outside: `reference`, `c`, or a
 Python class living elsewhere (`PC1211_IMPL`).
 
 * Language: the test lists replay on anything with `reference.Basic`'s

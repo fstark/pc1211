@@ -2,7 +2,7 @@
 """Type at the 8085 basic in a shell (the emulator, not the Python
 reference).
 
-    python3 basic/repl.py [file.bas ...]
+    python3 pc1211-portal/basic/repl.py [file.bas ...]
 
 Two modes, as on the machine: `:pro` and `:run` switch (the prompt shows
 which). In RUN mode a line runs: RUN, LIST, MEM, NEW, CLEAR, DEGREE, an
@@ -15,7 +15,7 @@ empty line is ENTER alone). Ctrl-C stops a run (BREAK), Ctrl-D quits.
 1E5 is typed as is, ᴇ5 for the EXP key with no digit before it.
 
 This is only a way in to the language layer; the machine's own modes,
-keys and display come in step 6 (pc1211-portal/Plan.md).
+keys and display come in step 6 (Plan.md).
 """
 import os
 import signal
@@ -23,7 +23,6 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(HERE, '..', 'pc1211-portal', 'basic'))
 
 import test_basic as T                      # noqa: E402
 import cpu as C                             # noqa: E402

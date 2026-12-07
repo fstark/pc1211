@@ -23,7 +23,7 @@ a real PC-1211.
   basic, machine and math corpora. [run.py](basic/run.py) runs a .bas
   file through it. [core/](pc1211-portal/basic/) the language in 8085 assembly,
   described in [Core.md](pc1211-portal/basic/Core.md); [test_basic.py](pc1211-portal/basic/test_basic.py)
-  runs it against the reference; [repl.py](basic/repl.py) lets you type at
+  runs it against the reference; [repl.py](pc1211-portal/basic/repl.py) lets you type at
   it in a shell.
   [programs/](basic/programs/): 121 programs from the book 119 Practical
   Programs for the TRS-80 Pocket Computer, one by aldweb, Tunnels &
