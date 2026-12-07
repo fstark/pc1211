@@ -10,10 +10,12 @@ decided.
   floating point, no recursion, no global variables, no allocation: the
   whole machine is one struct the caller owns, so a program can hold
   several (the tests do). RAM is not a concern (the PC-1211 has about
-  2 KB); code size is kept in mind, not optimised. The only symbols the
-  library may need from its platform are `memcpy`, `memmove`, `memset`
-  and `memcmp`, which compilers emit calls to even freestanding and
-  every toolchain provides (section 7 checks it).
+  2 KB); code size is kept in mind, not optimised. The library may need
+  from its platform only the compiler's runtime for arithmetic the chip
+  lacks (libgcc, compiler-rt: on a Cortex-M0, 64-bit multiply and
+  divide, 32-bit divide), which every toolchain ships with its compiler,
+  and `memcpy`, `memmove`, `memset`, `memcmp`, which compilers emit
+  calls to even freestanding. No libc (section 7 checks it).
 * **Ported from the Python reference**, math/reference.py and
   basic/reference.py: same structure, same names where C allows, same
   results bit for bit. The reference stays the specification: a rule
@@ -52,10 +54,13 @@ computes the same result differently:
   either way, since all of them are errors or stops well before 10000.
 * A line number typed with many digits: parsed with saturation too.
 
-64-bit division is a library call on 32- and 8-bit targets
-(`__aeabi_uldivmod`, `__udivdi3`), which a freestanding build does not
-have. So no `/` or `%` on a 64-bit value appears outside one in-house
-routine, a division by a power of ten, which every use goes through.
+On small targets 64-bit (and even 32-bit) division and 64-bit
+multiplication are calls into the compiler's runtime. That runtime comes
+with every compiler, so the C version uses `*`, `/` and `%` as the
+reference does, and the freestanding check lists exactly which helpers
+it needs. (A first plan routed every division through an in-house
+routine; on a Cortex-M0 multiplication and shifts would have needed the
+same, and the code would no longer read as the reference.)
 
 A value on the evaluator's stack is tagged: a number, or a string. A
 string is a literal in the program (its RAM offset and length, up to
@@ -247,9 +252,10 @@ All in pc1211, run on every implementation:
   there is, so this runs in pc1211-portal, which has both.
 * **Freestanding.** The library is compiled for a Cortex-M0
   (`clang --target=thumbv6m-none-eabi -ffreestanding -O2 -c`), and its
-  undefined symbols (`nm -u`) are at most memcpy, memmove, memset and
-  memcmp. A compiler for the host would not show a 64-bit division
-  call; this does.
+  undefined symbols (`nm -u`) are only the compiler's arithmetic helpers
+  (`__aeabi_*`) and memcpy, memmove, memset, memcmp (c/Makefile's
+  `check`). A compiler for the host would show none of them; this
+  shows any libc call.
 
 ## 8. Steps
 

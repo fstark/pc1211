@@ -31,6 +31,8 @@ check-tests: asl portal-assets
 	$(MAKE) -C portal/emu test
 	$(PY) pc1211-portal/math/test_core.py
 	$(PY) basic/reference.py --strict
+	$(MAKE) -C c check
+	$(PY) math/test_numbers.py
 	$(PY) pc1211-portal/basic/test_basic.py --strict
 	$(PY) basic/programs/check.py
 	PC1211_IMPL=$(IMPL8085) $(PY) machine/test_machine.py
