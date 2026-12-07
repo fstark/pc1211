@@ -82,11 +82,14 @@ def assemble(src, include_dirs=()):
     with tempfile.TemporaryDirectory() as tmp:
         # asl writes the map file next to the source, so assemble a copy in
         # tmp; the source's own directory goes first on the include path.
+        # Each folder is a short link in tmp: asl keeps the include path
+        # in about 255 characters, which a few deep folders overflow.
         base = os.path.join(tmp, "out")
         shutil.copyfile(src, base + ".asm")
         cmd = [ASL, "-q", "-L", "-g", "map", "-olist", base + ".lst"]
-        for d in (os.path.dirname(src),) + tuple(include_dirs):
-            cmd += ["-i", os.path.abspath(d)]
+        for k, d in enumerate((os.path.dirname(src),) + tuple(include_dirs)):
+            os.symlink(os.path.abspath(d), os.path.join(tmp, "i%d" % k))
+            cmd += ["-i", "i%d" % k]
         r = subprocess.run(cmd + [base + ".asm"], capture_output=True, text=True, cwd=tmp)
         if r.returncode != 0:
             raise RuntimeError(f"asl failed on {src}:\n{r.stdout}{r.stderr}")
