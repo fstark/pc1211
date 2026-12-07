@@ -7,7 +7,8 @@ book/ holds the programs of 119 Practical Programs for the TRS-80 Pocket
 Computer (J. C. Craig, Tab Books 1982), aldweb/ one program by Laurent
 Duveau, troypress/ Tunnels & Traps from the Troy Press blog (ported: its
 published listing never ran on a PC-1211), sharp/ a program of Sharp's
-Applications Manual. Sources are kept apart, one folder each.
+Applications Manual, misc/ a factorial program the earlier C interpreter
+was tested with. Sources are kept apart, one folder each.
 
 A program file is a PC-1211 program plus `#` lines:
 

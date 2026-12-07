@@ -27,7 +27,8 @@ a real PC-1211.
   it in a shell.
   [programs/](basic/programs/): 121 programs from the book 119 Practical
   Programs for the TRS-80 Pocket Computer, one by aldweb, Tunnels &
-  Traps (Troy Press, ported) and Sharp's Cannon Shot Game, with their
+  Traps (Troy Press, ported), Sharp's Cannon Shot Game and a factorial
+  program the earlier C interpreter was tested with, with their
   published sizes and sessions;
   `check.py` runs them against the reference.
   [PC1500_Interpreter.md](basic/PC1500_Interpreter.md): the PC-1500 ROM's
@@ -51,9 +52,8 @@ a real PC-1211.
   pockets; its CodeOld table is the PC-1211's character and token codes.
 * [reference/](reference/): the PC-1211 instruction and service manuals, the
   CE-122 service manual, the Tandy PC-1 printer manual.
-* [tests/](tests/) and [samples/](samples/): BASIC programs. The tests were
-  written for the earlier C interpreter and will be converted to display
-  transcripts; the samples are real PC-1211 programs.
+* [tests/](tests/): BASIC programs written for the earlier C
+  interpreter.
 * [archive/](archive/): the earlier C interpreter and its design documents,
   kept for reference. Build and run its tests from `archive/c-interpreter`.
 

@@ -170,7 +170,9 @@ kept hard: a file belongs to one of the three.
 
 * docs/PC-1211_Manual_Reference.md and reference/ (the manual itself).
 * tests/*.bas and samples/*.bas as seed programs; they are converted to the
-  display-transcript format once the harness exists.
+  display-transcript format once the harness exists. (2026-12-07: samples/
+  is gone; fact-orig.bas became basic/programs/misc/factorial.bas, the
+  rest was dropped.)
 * The C interpreter, its harness and its design documents live in archive/.
   It still builds and runs its tests from archive/c-interpreter. Nothing new
   depends on it.
