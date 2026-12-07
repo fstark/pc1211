@@ -37,7 +37,7 @@ a real PC-1211.
 * [machine/](machine/): everything around the language.
   [Oracle_Machine.md](machine/Oracle_Machine.md): power-on state, error
   display, memory, LIST, speed. [Machine.md](machine/Machine.md) the
-  machine layer (keys, modes, editor, displays) and its hardware layer;
+  machine layer (keys, modes, editor, displays) and its host interface;
   [core/](pc1211-portal/machine/) it in 8085 assembly, played key by key by
   [test_machine.py](machine/test_machine.py); [sdl/](sdl/) the
   PC-1211 on screen (SDL3), running that binary. [Tape.md](machine/Tape.md) the cassette

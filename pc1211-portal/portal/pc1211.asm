@@ -1,5 +1,5 @@
 ; The PC-1211 on the Micral Portal: the numeric core, basic and the machine
-; layer at 1000H, under the Portal's hardware layer (Machine.md section 1):
+; layer at 1000H, under the Portal's hardware layer (machine/Host.md):
 ; the KR3600 keyboard, the 32 DL1416T cells, the 8253 ticking on the 8259's
 ; IR7, the floppy for the tape's files (fdc.asm). mkdisk.py puts it on a
 ; disk the boot ROM loads (Portal.md).
@@ -484,7 +484,7 @@ pt_HLINES: db      "HELP. ANY KEY: NEXT. ESC: QUIT",0
         db      0
 
 ; ---------------------------------------------------------------- files
-; The machine's files (HLOAD, HSAVE, HDEL: Machine.md section 1) on the
+; The machine's files (HLOAD, HSAVE, HDEL: machine/Host.md) on the
 ; floppy, one a track (Portal.md section 5): sector 1 the header, the
 ; data from sector 2, 3840 bytes at most. A track whose sector 1 is all
 ; E5H (formatted, never written) is free; one starting with SL_MAGIC

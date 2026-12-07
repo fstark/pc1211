@@ -1,6 +1,6 @@
 """The 8085 build of the machine layer as a machine for pc1211's
 machine/test_machine.py: keys in, display out, through the hardware
-layer's I/O ports (machine/Machine.md section 1; Host.md).
+layer's I/O ports (Host.md).
 """
 import os
 import sys

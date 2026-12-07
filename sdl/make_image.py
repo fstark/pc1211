@@ -5,7 +5,7 @@
 
 Writes OUTDIR/image.hpp and image.cpp: the memory blocks of
 pc1211-portal/machine/test_main.asm, whose hardware layer is the I/O ports the
-Python tests answer too (machine/Machine.md section 1), and its entry
+Python tests answer too (pc1211-portal/machine/Host.md), and its entry
 point. Files are rewritten only when they change.
 """
 import os

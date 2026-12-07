@@ -111,7 +111,7 @@ seems. What each disk holds: disks/NNNN.md.
 
 pc1211.asm is pc1211-portal/machine/test_main.asm's layout (code at 1000H, the
 image at C000H, the stack below F000H) with the Portal as its hardware
-layer (Machine.md section 1):
+layer (machine/Host.md):
 
 * HKEY: the keyboard's codes mapped to PC-1211 keys; a second function
   gives SHFT then its key. The codes are the keyboard ROM's

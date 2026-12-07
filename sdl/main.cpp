@@ -1,5 +1,5 @@
 // The PC-1211 front end (pc1211-portal/Plan.md, step 3): the machine binary in the
-// 8085 emulator at 2 MHz, its hardware layer (machine/Machine.md section 1)
+// 8085 emulator at 2 MHz, its hardware layer (pc1211-portal/machine/Host.md)
 // answered here as the Python tests answer it: HKEY E0H, HHELD E1H, HSHOW
 // E2H, HTIME E3H/E4H, HBEEP E5H, the files HLOAD HSAVE HDEL E6H (kept for
 // the session, lost at the end). The PC-1211 is drawn: the keys can be
@@ -189,7 +189,7 @@ struct App {
 };
 
 // HLOAD (1), HSAVE (2), HDEL (3) on a.files: the result, 0 done, 1 none,
-// 2 too long (Machine.md section 1).
+// 2 too long (pc1211-portal/machine/Host.md).
 uint8_t file_op(App& a, uint8_t op) {
     i8085& c = a.cpu;
     auto at = [&](uint8_t h, uint8_t l) { return uint16_t(h << 8 | l); };

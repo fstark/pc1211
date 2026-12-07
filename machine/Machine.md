@@ -1,38 +1,40 @@
 # The PC-1211 machine layer
 
 Everything around the language: keys, modes, the line editor, displays,
-running and stopping programs. It is written in 8085 assembly
-(pc1211-portal/machine/machine.asm), on top of pc1211-portal/basic/basic.asm and the numeric
-core, and below a small hardware layer (HAL) that each host implements.
+running and stopping programs, above the language and below a small host
+interface (section 1) that each host implements. machine/test_machine.py
+checks it on any implementation: today the 8085 version
+(pc1211-portal's machine/machine.asm).
 
 Sources are marked: **manual** (instruction manual, page), **oracle**
 (machine/Oracle_Machine.md and basic/Oracle_Basic.md), **choice** (not
 known; picked here, to check). Open questions are in the last section.
 
-## 1. The hardware layer
+## 1. The host interface
 
-The same machine binary runs on every host: the Python tests, the SDL
-front end and the Portal (pc1211-portal/portal/pc1211.asm, Portal.md section 5).
-A host provides these routines, and a 2 KB buffer TBUF; nothing else in
-the machine layer touches hardware.
+What the PC-1211 needs from the world around it; nothing else in the
+machine layer touches hardware. Each implementation offers it in its
+own terms: the 8085 version as routines and registers (pc1211-portal's
+machine/Host.md), the C version as functions (c/).
 
-| Routine | Does |
+| What | Does |
 |---|---|
-| HKEY | the next key pressed, A = its code (section 2), or 0 if none; never waits |
-| HHELD | CY set if the key last returned by HKEY is still held down (hosts that cannot tell say released) |
-| HSHOW | show the display: 24 cells at HL (PC-1211 codes), the annunciators in D (section 3), the cursor column in E (FFH none) and its kind in C (0 underscore, 1 block, 2 insertion frame); the host blinks it (below) |
-| HTIME | HL = a free-running count of milliseconds |
-| HBEEP | one beep |
-| HLOAD | the file whose header is at HL (a kind, then 7 name codes, 0-padded) into DE, BC bytes at most: CY clear, BC = its length; CY set, A = 1 no such file (nothing written), 2 failed, FFH no files kept |
-| HSAVE | BC bytes at DE as the file with header HL, replacing one with that header: CY set, A = 2 failed (full, the disk), FFH |
-| HDEL | the file with header HL gone (none: done): CY set, A = 2 failed, FFH |
+| key | the next key pressed, its code (section 2), or none; never waits |
+| held | whether the key last given is still held down (hosts that cannot tell say released) |
+| show | show the display: 24 cells (PC-1211 codes), the annunciators (section 3), the cursor's column (or none) and its kind (underscore, block, insertion frame); the host blinks it (below) |
+| time | a free-running count of milliseconds |
+| beep | one beep |
+| load | the file of a header (a kind, then 7 name codes, 0-padded) into memory, up to a size: its length; or no such file (nothing written), failed, no files kept |
+| save | bytes as the file of a header, replacing one with that header; or failed (full, the disk), no files kept |
+| delete | the file of a header gone (none: done); or failed, no files kept |
 
-The files stand for the cassette (section 10): the Python tests keep them
-in a dictionary, the SDL front end in memory for the session, the Portal
-on its floppy (Portal.md section 5). The printer's routines come later. Blinking is the host's: the
-DL1416T cells of the Portal cannot blink by themselves, and a window
-can draw a blinking cursor however it likes. **choice** The three
-cursors (**manual** p.11, pp.23-24, the user):
+The files stand for the cassette (section 10): the tests keep them in a
+dictionary, the SDL front end in memory for the session, the Portal on
+its floppy (pc1211-portal's portal/Portal.md section 5). The printer's
+come later. Blinking is the host's: the DL1416T cells of the Portal
+cannot blink by themselves, and a window can draw a blinking cursor
+however it likes. **choice** The three cursors (**manual** p.11,
+pp.23-24, the user):
 
 * the underscore `_` after the last step, where the next key goes;
 * the block on a step: it alternates with the character under it, so
@@ -40,8 +42,7 @@ cursors (**manual** p.11, pp.23-24, the user):
 * the insertion frame on an empty step opened by INS (top and bottom rows
   full, the corner dots of rows 2 and 6): where the next key goes in.
 
-BASIC's BEEP calls BEEPN (HL = the count), which sounds HBEEP that many
-times.
+BASIC's BEEP n sounds n beeps.
 
 ## 2. Keys
 
@@ -247,7 +248,7 @@ memory.
   steps past it cleared; CONT no longer possible. A file not there is
   error 5. **choice**: the PC-1211 searches the tape on until ON
   (**manual** p.79); a disk has no tape to wind on, the user's choice.
-* The file loads into TBUF first, so a failed load changes nothing.
+* The file loads into a buffer first, so a failed load changes nothing.
   **choice**: on the PC-1211 an error during the transfer leaves the
   program memory invalid (**manual** p.79).
 * CLOAD?: error 5 unless the file equals the memory, byte for byte;
