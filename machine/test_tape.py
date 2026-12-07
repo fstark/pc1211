@@ -19,7 +19,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, '..')
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, 'basic'))
-sys.path.insert(0, os.path.join(ROOT, 'pc1211-portal', 'basic'))
 
 import tape                                  # noqa: E402
 
@@ -225,13 +224,15 @@ class Tape(unittest.TestCase):
         self.assertEqual(tape.checksum(0xFF, 0x10), 0x01)   # end-around carry
 
     def test_load_and_run(self):
-        """A program from tape runs as the typed one does, on the 8085."""
-        import test_basic
+        """A program from tape runs as the typed one does, on the
+        implementation PC1211_IMPL names (basic/impl.py)."""
+        import impl
+        Basic = impl.load().Basic
         p = os.path.join(ROOT, 'basic', 'programs', 'aldweb',
                          'kind_of_blackjack.bas')
         body = tape.program_of(p)
         f = self.roundtrip(body, 'KOB')
-        typed, loaded = test_basic.Emu(), test_basic.Emu()
+        typed, loaded = Basic(), Basic()
         with open(p) as fh:
             for ln in fh:
                 if ln[:1].isdigit():
@@ -239,8 +240,10 @@ class Tape(unittest.TestCase):
         tape.load(loaded, f.body)
         for m in (typed, loaded):
             m.budget = 2000
-        self.assertEqual(test_basic.image(typed.ram),
-                         test_basic.image(loaded.ram))
+        B = tape._basic()
+        def image(ram):                 # not the stacks nor the input buffer
+            return bytes(ram[:B.STACKS]) + bytes(ram[B.AV:B.MEM_SIZE])
+        self.assertEqual(image(typed.ram), image(loaded.ram))
         self.assertEqual(typed.command('RUN'), loaded.command('RUN'))
 
 

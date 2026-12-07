@@ -3,7 +3,10 @@
 
     python3 machine/tape.py read  file.wav [--bytes]   header, checksums, listing
     python3 machine/tape.py write prog.bas out.wav [--name N] [--rate R]
-    python3 machine/tape.py run   file.wav [typed ...] load and RUN on the 8085
+    python3 machine/tape.py run   file.wav [typed ...] load and RUN
+
+run uses the implementation PC1211_IMPL names (basic/impl.py): the
+reference by default, the 8085 with pc1211-portal/impl8085.py.
 
 A program on tape is the program area as basic/reference.py stores it
 (line number, body, 00H per line), so loading is a copy. Pure Python;
@@ -440,9 +443,9 @@ def main(argv):
             for ln in listing(f.body):
                 print('  ' + ln)
         return 1 if f.errors else 0
-    sys.path.insert(0, os.path.join(ROOT, 'pc1211-portal', 'basic'))
-    import test_basic
-    e = test_basic.Emu()
+    sys.path.insert(0, os.path.join(ROOT, 'basic'))
+    import impl
+    e = impl.load().Basic()             # PC1211_IMPL, or the reference
     load(e, f.body)
     e.keys = [t if t else None for t in argv[2:]]
     for d in e.command('RUN'):

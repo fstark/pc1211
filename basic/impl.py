@@ -1,0 +1,41 @@
+"""Which PC-1211 implementation the tools and tests run (FUTURE.md, "How
+the implementations are tested").
+
+    PC1211_IMPL=reference      the Python reference, basic/reference.py
+                               (the default)
+    PC1211_IMPL=PATH.py        an implementation living elsewhere, named
+                               by its file: pc1211-portal's impl8085.py
+
+An implementation is a module with:
+
+    name       a short name, for messages
+    Basic      a class with reference.Basic's interface: new, enter,
+               command, load_program, keys, budget, mode, plen, ram
+    Machine    a class with the machine interface that
+               machine/test_machine.py describes, or None
+"""
+import importlib.util
+import os
+import types
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def _module(path, name):
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def load(spec=None):
+    """The implementation spec names, or PC1211_IMPL, or the reference."""
+    spec = spec or os.environ.get('PC1211_IMPL') or 'reference'
+    if spec == 'reference':
+        ref = _module(os.path.join(HERE, 'reference.py'), 'basic_reference')
+        return types.SimpleNamespace(name='reference', Basic=ref.Basic,
+                                     Machine=None)
+    if spec.endswith('.py') and os.path.exists(spec):
+        return _module(os.path.abspath(spec), 'pc1211_impl')
+    raise SystemExit('PC1211_IMPL: %r is neither "reference" nor a .py '
+                     'file' % spec)

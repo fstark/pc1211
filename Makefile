@@ -18,6 +18,8 @@ export PORTAL_REQUIRE_ROM = 1
 ROM_FLAG = $(if $(PORTAL_ROM),-DPORTAL_ROM=$(PORTAL_ROM))
 
 PORTAL_SDL = portal/emulator/sdl
+# The 8085 version, for the pc1211 tests that take an implementation.
+IMPL8085 = pc1211-portal/impl8085.py
 
 .PHONY: check check-tests check-native check-web asl portal-assets
 
@@ -31,6 +33,7 @@ check-tests: asl portal-assets
 	$(PY) basic/programs/check.py
 	$(PY) machine/test_machine.py
 	$(PY) machine/test_tape.py
+	PC1211_IMPL=$(IMPL8085) $(PY) machine/test_tape.py Tape.test_load_and_run
 	$(MAKE) -C portal/emulator test
 	$(PY) tools/fingerprint.py
 	$(PY) tools/links.py
