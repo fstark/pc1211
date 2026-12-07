@@ -890,8 +890,9 @@ fdiv3:  lxi     d,S3
 
 ; ---------------------------------------------------------------- input
 ; X (HL) = the number typed at DE (Numbers.md section 3, reference.literal):
-; digits, an optional point and digits, then optionally E, a sign and
-; exponent digits (ASCII, the EXP key as 'E'). The upper 10 significant
+; digits, an optional point and digits (a point after the first is
+; ignored: 1..2 is 1.2, MA116), then optionally E, a sign and exponent
+; digits (ASCII, the EXP key as 'E'; no digits: the exponent 0, MA117). The upper 10 significant
 ; digits are kept, the rest dropped, the weight of the whole input
 ; retained; of the exponent only the last 2 digits count (manual p.13).
 ; No sign in front: a minus is an operator. On return DE points just
@@ -935,6 +936,11 @@ fv_pt:  ldax    d
         inx     d
 fv_frac:
         ldax    d                       ; digits after the point
+        cpi     '.'                     ; a later point: ignored (MA116)
+        jnz     fvf_dig
+        inx     d
+        jmp     fv_frac
+fvf_dig:
         sui     '0'
         cpi     10
         jnc     fv_exp

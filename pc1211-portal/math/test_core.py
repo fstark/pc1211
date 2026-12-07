@@ -731,7 +731,8 @@ def literal_texts(n, seed):
     digits = lambda k: "".join(rnd.choice("0123456789") for _ in range(k))
     out = ["0", "0.", ".5", "5.", "0.000", "0E5", "3E123", "4E-3210", "0.00001234567E24",
            "1234567890.5", "1.23456789012", "12345678901", "9.999999999E99", "1E100",
-           "10E99", "1E-99", "0.1E-99", "99999999999E-110", "000123", "1E+5"]
+           "10E99", "1E-99", "0.1E-99", "99999999999E-110", "000123", "1E+5",
+           "1..2", "1.2.3", "1E", "1E-", "..5", "1..2E1", "0..0001"]  # MA116-MA119
     for _ in range(n):
         ip = rnd.choice(["", "0", digits(rnd.randint(1, 3)), digits(rnd.randint(4, 14)), "000" + digits(2)])
         fp = rnd.choice([None, "", digits(rnd.randint(1, 4)), "0000" + digits(rnd.randint(1, 8)),
@@ -835,7 +836,8 @@ def same_text(a, b):
 class Corpus(CoreTest):
     def value(self, txt):
         cpu = self.core.cpu
-        cpu.load(TEXT_ADDR, txt.upper().encode("ascii") + b"\0")
+        # ᴇ, the EXP key where no digit follows, is FVAL's E too
+        cpu.load(TEXT_ADDR, txt.upper().replace("ᴇ", "E").encode("ascii") + b"\0")
         cpu.hl, cpu.de, cpu.sp = X_PAGE_END - 8, TEXT_ADDR, STACK
         cpu.call(self.core.img.sym["FVAL"], max_cycles=10 ** 7)
         if cpu.flag(F_CY):

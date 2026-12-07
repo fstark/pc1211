@@ -65,7 +65,8 @@ read before this rule, spell out their own factor.
 In RESERVE mode, `NEW` ENTER clears the reserve memory. Then SHFT A, type
 the string, ENTER; SHFT S, type the string, ENTER (manual p.41; any two
 reservable keys will do, A and S are the manual's example). An `E` inside a
-number (`1E8`, `1E11`) is the EXP key. Keystrokes, with spaces only as
+number (`1E8`, `1E11`) is the EXP key; `ᴇ` is the EXP key where no digit
+follows it (`1ᴇ`). Keystrokes, with spaces only as
 separators:
 
     [MODE] until RESERVE is lit
@@ -579,6 +580,22 @@ rule (Numbers.md section 5).
 ### MA115 a first operand so small that it vanishes, 1E-20 + 0.666666666666: does the second operand still lose its 12th digit? (kept 6.6E-11 / dropped 6.E-11)
 > 1E-20+2/3-0.6666666666
 = 6.E-11
+
+### MA116 a second point in a number (1.2: ignored / an error)
+> 1..2
+= 1.2
+
+### MA117 EXP with no exponent digits (1.: the exponent 0 / an error)
+> 1ᴇ
+= 1.
+
+### MA118 a third point (1.23: every point after the first ignored / 1.2: only a doubled point merges)
+> 1.2.3
+= 1.23
+
+### MA119 EXP and a sign with no digits (1.: the exponent 0 / an error)
+> 1ᴇ-
+= 1.
 
 ---
 

@@ -37,6 +37,13 @@ printing it; this is what makes `1/3*3-1` and `A=1/3*3:PRINT A-1` differ.
   1.234567 x 10^19 (manual p.13).
 * Of the exponent only the last 2 digits count: `3E123` is 3 x 10^23 and
   `4E-3210` is 4 x 10^-10 (manual p.13); `1E199` shows `1.E 99` (MA100).
+* A point after the first is ignored: `1..2` is 1.2, `1.2.3` is 1.23
+  (MA116, MA118).
+* EXP with no digits after it, signed or not, is the exponent 0: `1ᴇ`
+  and `1ᴇ-` are 1 (MA117, MA119; `ᴇ` is the EXP key where no digit
+  follows).
+* Anything else in a number (a second EXP, a point in the exponent) is
+  error 1. **choice**
 
 ## 4. Multiplication and division
 

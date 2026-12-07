@@ -1538,6 +1538,8 @@ op_val: xra     a
 
 ; The number literal at EP into the value at HL (FVAL); EP after it. An
 ; exponent marker with no digits before it is 1E... (the book's E-9).
+; FVAL must read it all: a second EXP, or a point in the exponent, is
+; error 1 (reference.literal, a choice).
 numlit: push    h
         lhld    EP
         lxi     d,NUMTXT
@@ -1585,6 +1587,9 @@ nl_end: xra     a
         lxi     d,NUMTXT
         call    FVAL
         jc      THROW
+        ldax    d                       ; past what FVAL read: the end?
+        ora     a
+        jnz     err1
         ret
 
 ; The value stack: HL = the top value (vtop), a new one (vpush, error 1

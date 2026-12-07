@@ -63,8 +63,9 @@ PI, SQR, EXPM = 0x19, 0x1A, 0x4B          # π, √, the exponent marker
 # A display's codes as text: the characters, the exponent marker as E.
 SHOWN = dict(CHARS)
 SHOWN[EXPM] = 'E'
-# In text, an E right after digits is the exponent marker; the EXP key
-# pressed with no mantissa before it is written ᴇ: `ᴇ-9` is 1E-9.
+# In text, an E right after digits and before digits is the exponent
+# marker (`1E8`); elsewhere E is the letter (`2E` is 2 times E). The EXP
+# key anywhere else is written ᴇ: `ᴇ-9` is 1E-9, `1ᴇ` is 1 then EXP.
 EXP_KEY = 'ᴇ'
 
 

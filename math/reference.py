@@ -81,11 +81,19 @@ def literal(txt):
     """A typed number: 10 significant digits kept, the rest dropped, the
     weight of the whole input retained; of the exponent only the last 2
     digits count (Numbers.md section 3, manual p.13: 3E123 is 3 x 10^23,
-    4E-3210 is 4 x 10^-10). 'E' is the EXP key."""
-    m = re.fullmatch(r'(\d*)\.?(\d*)(?:E([+-]?)(\d+))?', txt.upper())
-    ip, fp = m.group(1), m.group(2)
-    ex = int(m.group(4)[-2:]) if m.group(4) else 0
-    if m.group(3) == '-':
+    4E-3210 is 4 x 10^-10). 'E' is the EXP key. A point after the first
+    is ignored (1..2 is 1.2, 1.2.3 is 1.23: MA116, MA118); EXP with no
+    digits, signed or not, is the exponent 0 (1ᴇ and 1ᴇ- are 1: MA117,
+    MA119; ᴇ, the EXP key where no digit follows, is read as E). Anything else (a second EXP, a point in the exponent) is
+    error 1: **choice**."""
+    mant, _, ex_txt = txt.upper().replace('ᴇ', 'E').partition('E')
+    m = re.fullmatch(r'([+-]?)(\d*)', ex_txt)
+    if not m or not re.fullmatch(r'[\d.]*', mant):
+        raise Err(1)
+    ip, _, fp = mant.partition('.')
+    fp = fp.replace('.', '')
+    ex = int(m.group(2)[-2:]) if m.group(2) else 0
+    if m.group(1) == '-':
         ex = -ex
     digits = (ip + fp).lstrip('0')
     if not digits:
@@ -627,7 +635,7 @@ FUNCS = {
     'ABS': lambda s, x: absv(x),
     '√': lambda s, x: sqr(x),
 }
-TOKEN = re.compile(r'\s*(\d+\.?\d*(?:E-?\d+)?|\.\d+(?:E-?\d+)?|"[^"]*"|'
+TOKEN = re.compile(r'\s*((?:\d|\.)[\d.]*(?:E[+-]?\d+|ᴇ[+-]?\d*)?|"[^"]*"|'
                    r'SIN|COS|TAN|ASN|ACS|ATN|LN|LOG|EXP|DEG|DMS|INT|SGN|ABS|'
                    r'<=|>=|<>|[A-Z]|[-+*/^()=<>√π,;:])')
 
