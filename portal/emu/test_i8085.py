@@ -1,6 +1,6 @@
 """Tests for the 8085 core, with hand-assembled code (asl comes later).
 
-Run: python3 machine/emu/test_i8085.py
+Run: python3 portal/emu/test_i8085.py
 """
 import random
 import unittest

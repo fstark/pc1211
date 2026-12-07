@@ -35,7 +35,7 @@ const char *portal_printed(portal_t *p, size_t *size);
 /* The bytes sent on port 00H (the serial line) since the last call: *size
  * of them; valid until the next call. */
 const char *portal_serial(portal_t *p, size_t *size);
-/* The CPU: registers, memory (machine/emu/i8085.h). */
+/* The CPU: registers, memory (portal/emu/i8085.h). */
 void *portal_cpu(portal_t *p);
 
 #ifdef __cplusplus

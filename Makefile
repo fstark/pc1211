@@ -12,7 +12,7 @@
 
 PY ?= python3
 EMSDK ?= $(HOME)/emsdk
-ASL = tools/asl/bin/asl
+ASL = portal/tools/asl/bin/asl
 export PORTAL_REQUIRE_ROM = 1
 # The front end's ROM, when PORTAL_ROM names it (its CMake default is ../portal).
 ROM_FLAG = $(if $(PORTAL_ROM),-DPORTAL_ROM=$(PORTAL_ROM))
@@ -22,7 +22,7 @@ ROM_FLAG = $(if $(PORTAL_ROM),-DPORTAL_ROM=$(PORTAL_ROM))
 check: check-tests check-native
 
 check-tests: asl
-	$(MAKE) -C machine/emu test
+	$(MAKE) -C portal/emu test
 	$(PY) math/test_core.py
 	$(PY) basic/reference.py --strict
 	$(PY) basic/test_basic.py --strict
@@ -44,4 +44,4 @@ check-web: asl
 	    cmake --preset web $(ROM_FLAG) >/dev/null && cmake --build --preset web
 
 asl:
-	@test -x $(ASL) || tools/build-asl.sh
+	@test -x $(ASL) || portal/tools/build-asl.sh

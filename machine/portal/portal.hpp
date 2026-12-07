@@ -1,4 +1,4 @@
-// The R2E/CCMC Micral Portal, headless: the 8085 (machine/emu), the boot ROM
+// The R2E/CCMC Micral Portal, headless: the 8085 (portal/emu), the boot ROM
 // banked by SOD, 64 KB of RAM, the 8259 interrupt controller, the 8257 DMA
 // controller, the µPD765 floppy controller and its drives, the KR3600
 // keyboard and the 32-character DL1416T display. What is known of the

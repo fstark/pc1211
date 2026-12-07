@@ -5,7 +5,7 @@
     python3 math/test_core.py -v        with names
 
 The core is assembled with asl and run in the 8085 emulator
-(machine/emu). Each routine is called on many operands, special and
+(portal/emu). Each routine is called on many operands, special and
 random, and its result compared with reference.py bit for bit in the
 layout of math/Core.md.
 """
@@ -16,7 +16,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(HERE, "..", "machine", "emu"))
+sys.path.insert(0, os.path.join(HERE, "..", "portal", "emu"))
 
 import reference as ref                     # noqa: E402
 from asm import assemble                     # noqa: E402

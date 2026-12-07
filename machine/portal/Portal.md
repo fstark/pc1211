@@ -36,7 +36,7 @@ known; picked so that the software works, to check on the real machine).
 | disks/ | the images of the original disks, made by hxcfe (README.md) |
 | sdl/ | the front end: the display drawn, the keyboard typed (section 6) |
 
-The 8085 is machine/emu's (i8085.c), which now takes interrupts: INTR
+The 8085 is portal/emu's (i8085.c), which now takes interrupts: INTR
 through an acknowledge callback (the 8259 answers with a CALL), RST 5.5,
 6.5, 7.5 and TRAP, masked by SIM.
 

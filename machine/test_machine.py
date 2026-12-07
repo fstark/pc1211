@@ -16,7 +16,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, '..')
-sys.path.insert(0, os.path.join(HERE, 'emu'))
+sys.path.insert(0, os.path.join(ROOT, 'portal', 'emu'))
 sys.path.insert(0, os.path.join(ROOT, 'basic'))
 
 from asm import assemble                    # noqa: E402

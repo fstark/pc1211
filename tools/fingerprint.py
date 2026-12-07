@@ -24,7 +24,7 @@ ROOT = os.path.abspath(os.path.join(HERE, '..'))
 FILE = os.path.join(HERE, 'fingerprints.txt')
 
 # Where the producers are: the one part of this file that moves follow.
-EMU = os.path.join(ROOT, 'machine', 'emu')
+EMU = os.path.join(ROOT, 'portal', 'emu')
 PORTAL = os.path.join(ROOT, 'machine', 'portal')
 PORTAL_SDL = os.path.join(PORTAL, 'sdl')
 MATH_CORE = os.path.join(ROOT, 'math', 'core')

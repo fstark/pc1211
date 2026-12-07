@@ -45,7 +45,7 @@ string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," bold_bytes "${bold_hex}")
 configure_file(font.cpp.in ${CMAKE_CURRENT_BINARY_DIR}/font.cpp @ONLY)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS fonts/LiberationSans-Bold.ttf)
 
-# The machine binary, assembled with asl (tools/build-asl.sh) and embedded.
+# The machine binary, assembled with asl (portal/tools/build-asl.sh) and embedded.
 add_custom_command(
   OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/image.cpp ${CMAKE_CURRENT_BINARY_DIR}/image.hpp
   COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/make_image.py ${CMAKE_CURRENT_BINARY_DIR}
@@ -56,9 +56,9 @@ add_custom_command(
   COMMENT "Assembling the PC-1211"
 )
 
-add_executable(pc1211 main.cpp ${ROOT}/machine/emu/i8085.c
+add_executable(pc1211 main.cpp ${ROOT}/portal/emu/i8085.c
                ${CMAKE_CURRENT_BINARY_DIR}/image.cpp ${CMAKE_CURRENT_BINARY_DIR}/font.cpp)
-target_include_directories(pc1211 PRIVATE ${ROOT}/machine/emu ${CMAKE_CURRENT_BINARY_DIR})
+target_include_directories(pc1211 PRIVATE ${ROOT}/portal/emu ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(pc1211 PRIVATE pc_imgui)
 target_compile_options(pc1211 PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -Wpedantic>)
 

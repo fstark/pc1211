@@ -37,7 +37,7 @@ jobs:
           path: portal-repo
           sparse-checkout: roms
       - name: The assembler (asl)
-        run: tools/build-asl.sh
+        run: portal/tools/build-asl.sh
       - name: Check
         run: make check-tests PORTAL_ROM="$GITHUB_WORKSPACE/portal-repo/roms/portal.bin"
 
@@ -53,7 +53,7 @@ jobs:
           path: portal-repo
           sparse-checkout: roms
       - name: The assembler (asl)
-        run: tools/build-asl.sh
+        run: portal/tools/build-asl.sh
       - name: Emscripten SDK
         run: |
           git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"

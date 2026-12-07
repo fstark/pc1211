@@ -6,7 +6,7 @@ archive/c-interpreter/src/pc1211
 __pycache__/
 *.dylib
 *.so
-tools/asl/
+portal/tools/asl/
 docs/basic/*.pdf
 basic/programs/tape/**/*.wav
 sdl/build/

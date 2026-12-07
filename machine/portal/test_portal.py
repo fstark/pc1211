@@ -15,7 +15,7 @@ import unittest
 from portal import ROM, Portal
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, '..', 'emu'))
+sys.path.insert(0, os.path.join(HERE, '..', '..', 'portal', 'emu'))
 from asm import assemble                    # noqa: E402
 import mkdisk                               # noqa: E402
 
