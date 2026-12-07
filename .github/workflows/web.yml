@@ -1,4 +1,4 @@
-# The web builds published on GitHub Pages: the PC-1211 (machine/sdl, the
+# The checks, then the web builds published on GitHub Pages: the PC-1211 (machine/sdl, the
 # `web` preset) at the root, its wasm holding the 8085 emulator and the
 # machine binary (numeric core, basic, machine layer); the Micral Portal
 # (machine/portal/sdl) under portal/, its wasm holding the Portal emulator,
@@ -24,7 +24,25 @@ env:
   EMSDK_VERSION: 7.0.1  # the version the web build was made with
 
 jobs:
+  # make check-tests (the root Makefile): every test, the fingerprints, the
+  # links. The pages are built and published only when it passes.
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: The Portal's boot ROM (the portal repo)
+        uses: actions/checkout@v4
+        with:
+          repository: fstark/portal
+          path: portal-repo
+          sparse-checkout: roms
+      - name: The assembler (asl)
+        run: tools/build-asl.sh
+      - name: Check
+        run: make check-tests PORTAL_ROM="$GITHUB_WORKSPACE/portal-repo/roms/portal.bin"
+
   build:
+    needs: check
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

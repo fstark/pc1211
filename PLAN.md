@@ -38,7 +38,7 @@ tree, the CI runs it, and the baseline fingerprints are committed.
    * `python3 basic/reference.py`: the three test lists replayed, failing
      on any difference and on any entry not yet replayed (a `--strict`
      option: today only differences fail);
-   * `python3 basic/test_basic.py` (the 8085 basic against the
+   * `python3 basic/test_basic.py --strict` (the 8085 basic against the
      reference, and `check.py`'s programs run on it);
    * `python3 basic/programs/check.py` (0 with problems);
    * `python3 machine/test_machine.py`, `python3 machine/test_tape.py`;
@@ -50,7 +50,9 @@ tree, the CI runs it, and the baseline fingerprints are committed.
 
    `make check-web` builds both web front ends with Emscripten (from
    `~/emsdk`, or `$EMSDK`). It is slower: run at the end of each step.
-   The CI runs `make check` and builds the web pages, as today.
+   The CI runs `make check-tests` (all but the native builds, which on
+   Linux would need SDL's system packages) and builds the web pages only
+   when it passes.
 2. **Fingerprints.** `tools/fingerprint.py` hashes the data our scripts
    produce, not the files they write (generated sources name their
    generator's path, which moves):
