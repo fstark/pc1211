@@ -35,6 +35,7 @@ check-tests: asl portal-assets
 	$(PY) machine/test_tape.py
 	PC1211_IMPL=$(IMPL8085) $(PY) machine/test_tape.py Tape.test_load_and_run
 	$(MAKE) -C portal/emulator test
+	$(PY) pc1211-portal/portal/test_portal.py
 	$(PY) tools/fingerprint.py
 	$(PY) tools/links.py
 

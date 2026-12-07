@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
-"""A Portal disk that boots the PC-1211 (pc1211.asm), or another program.
+"""A Portal disk that boots the PC-1211 (pc1211.asm), or another program
+of this repository, with the tape's files on it.
 
     python3 pc1211-portal/portal/mkdisk.py OUT.img [SOURCE.asm]
 
-SOURCE: a program with an ENTRY, such as probe.asm (the keys' codes and
-the display's cursor, on the real machine); default pc1211.asm, with the
-demo programs: those of basic/programs tagged `# demo NAME`.
+SOURCE: a program with an ENTRY, such as fdtest.asm; default pc1211.asm,
+with the demo programs: those of pc1211's basic/programs tagged
+`# demo NAME`.
 
-The boot ROM reads MOS records from sector 128 on (Portal.md): data
-records (C2H) load the program at its addresses, an execute record (C6H)
-jumps to ENTRY. The rest of the disk is E5, as formatted. Files go on
-free tracks as pc1211.asm writes them (Portal.md section 5): sector 1
-the header (MAGIC, a kind, the name in the PC-1211's codes, the length),
-the data from sector 2.
+The bootable disk is portal's (tools/mkboot.py). Files go on free tracks
+as pc1211.asm writes them (Portal.md section 5): sector 1 the header
+(MAGIC, a kind, the name in the PC-1211's codes, the length), the data
+from sector 2.
 """
 import os
 import sys
@@ -20,12 +19,12 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..'))
 import paths                                # noqa: E402
-paths.use(paths.EMU, paths.PC1211_MACHINE)  # asl's wrapper; tape.py
+paths.use(paths.EMU, paths.PORTAL_TOOLS,     # asl's wrapper; mkboot.py;
+          paths.PC1211_MACHINE)                # tape.py
 from asm import assemble                    # noqa: E402
+import mkboot                               # noqa: E402
+from mkboot import TRACKS, SECTORS, SIZE   # noqa: E402
 
-TRACKS, SECTORS, SIZE = 40, 16, 256
-BOOT_SECTOR = 128
-CHUNK = 240
 MAGIC = b'PC-1211\x01'
 PROGRAM, RESERVE, DATA = 0x80, 0x81, 0x8F  # the kinds (machine.asm FK_)
 
@@ -34,29 +33,10 @@ def assemble_pc1211():
     return assemble(os.path.join(HERE, 'pc1211.asm'), paths.CORES)
 
 
-def records(img):
-    """The MOS records loading img and jumping to its ENTRY."""
-    out = bytearray()
-    for addr, data in img.blocks:
-        for k in range(0, len(data), CHUNK):
-            part = data[k:k + CHUNK]
-            a = addr + k
-            if a + len(part) > 0xF800:
-                raise ValueError('the program reaches the boot ROM\'s RAM at F800H')
-            out += bytes([4 + len(part), 0xC2, a >> 8, a & 0xFF, 0]) + part
-    entry = img.sym['ENTRY']
-    out += bytes([4, 0xC6, entry >> 8, entry & 0xFF, 0])
-    return bytes(out)
-
-
 def disk(img, files=()):
-    """The disk: img's records, then files, (kind, name, bytes) each."""
-    d = bytearray(b'\xE5' * (TRACKS * SECTORS * SIZE))
-    r = records(img)
-    at = BOOT_SECTOR * SIZE
-    if at + len(r) > len(d):
-        raise ValueError('the program does not fit on the disk')
-    d[at:at + len(r)] = r
+    """The disk booting img (mkboot.py), then files, (kind, name, bytes)
+    each."""
+    d = bytearray(mkboot.disk(img))
     for kind, name, data in files:
         put_file(d, kind, name, data)
     return bytes(d)

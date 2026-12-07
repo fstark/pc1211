@@ -29,15 +29,17 @@ PORTAL = os.path.join(ROOT, 'pc1211-portal', 'portal')
 PORTAL_SDL = os.path.join(ROOT, 'portal', 'emulator', 'sdl')
 PORTAL_EMULATOR = os.path.join(ROOT, 'portal', 'emulator')
 PORTAL_DEBUG = os.path.join(ROOT, 'portal', 'debug')
+PORTAL_TOOLS = os.path.join(ROOT, 'portal', 'tools')
 MATH_CORE = os.path.join(ROOT, 'pc1211-portal', 'math')
 BASIC_CORE = os.path.join(ROOT, 'pc1211-portal', 'basic')
 MACHINE_CORE = os.path.join(ROOT, 'pc1211-portal', 'machine')
 
-for p in (EMU, PORTAL, PORTAL_EMULATOR, PORTAL_SDL):
+for p in (EMU, PORTAL, PORTAL_EMULATOR, PORTAL_SDL, PORTAL_TOOLS):
     sys.path.insert(0, p)
 
 from asm import assemble                    # noqa: E402
 import mkdisk                               # noqa: E402
+import mkboot                               # noqa: E402
 import make_assets                          # noqa: E402
 from portal import ROM                      # noqa: E402
 
@@ -62,9 +64,8 @@ def produced():
         os.path.join(MACHINE_CORE, 'test_main.asm'), [MATH_CORE, BASIC_CORE]))
     yield 'asm pc1211.asm', image(mkdisk.assemble_pc1211())
     yield 'disk pc1211', mkdisk.pc1211_disk()
-    for src in (os.path.join(PORTAL, 'fdtest.asm'),
-                os.path.join(PORTAL_DEBUG, 'probe.asm')):
-        yield 'disk ' + os.path.basename(src), mkdisk.disk(assemble(src))
+    yield 'disk fdtest.asm', mkdisk.disk(assemble(os.path.join(PORTAL, 'fdtest.asm')))
+    yield 'disk probe.asm', mkboot.disk(assemble(os.path.join(PORTAL_DEBUG, 'probe.asm')))
     with open(ROM, 'rb') as f:
         yield 'front end ROM', f.read()
     for name, img, sheet in make_assets.DISKS:
