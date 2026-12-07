@@ -26,8 +26,9 @@ a real PC-1211.
   runs it against the reference; [repl.py](basic/repl.py) lets you type at
   it in a shell.
   [programs/](basic/programs/): 121 programs from the book 119 Practical
-  Programs for the TRS-80 Pocket Computer, one by aldweb and Tunnels &
-  Traps (Troy Press, ported), with their published sizes and sessions;
+  Programs for the TRS-80 Pocket Computer, one by aldweb, Tunnels &
+  Traps (Troy Press, ported) and Sharp's Cannon Shot Game, with their
+  published sizes and sessions;
   `check.py` runs them against the reference.
   [PC1500_Interpreter.md](basic/PC1500_Interpreter.md): the PC-1500 ROM's
   interpreter, as a model.

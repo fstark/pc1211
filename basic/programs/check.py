@@ -5,7 +5,9 @@
 
 book/ holds the programs of 119 Practical Programs for the TRS-80 Pocket
 Computer (J. C. Craig, Tab Books 1982), aldweb/ one program by Laurent
-Duveau. Sources are kept apart, one folder each.
+Duveau, troypress/ Tunnels & Traps from the Troy Press blog (ported: its
+published listing never ran on a PC-1211), sharp/ a program of Sharp's
+Applications Manual. Sources are kept apart, one folder each.
 
 A program file is a PC-1211 program plus `#` lines:
 
@@ -25,6 +27,10 @@ A program file is a PC-1211 program plus `#` lines:
     #= text             a display, in order (spaces do not count); with
                         none, only the steps and a clean run are checked
     # erratum: ...      a book display corrected, and why (a reading)
+    # port: ...         a line changed so that it runs on a PC-1211, for a
+                        listing written for another BASIC
+    # demo NAME         on the Portal's PC-1211 disk as the file NAME
+                        (machine/portal/mkdisk.py)
 
 Each program is loaded with the driver.bas of its folder and run from the
 driver, the typed lines in order, as the book's examples show them. Its
