@@ -1,6 +1,6 @@
 # Future: three repositories
 
-The end state. How to get there is a separate question.
+The end state. How to get there: [PLAN.md](PLAN.md).
 
 ## pc1211: the Sharp PC-1211
 
@@ -25,11 +25,12 @@ pc1211/
   README.md
   manuals/           the PDFs and key photos (today's reference/)
   docs/              manual reference, service manual notes, reference
-                     card, wav2bin.c, pc-1500/
-  math/              Numbers.md, Functions.md, Oracle_Math.md, reference.py
+                     card, wav2bin.c, pc-1500/ (with PC1500_Interpreter.md)
+  math/              Numbers.md, Functions.md, Cells.md (a value's 8
+                     bytes in memory), Oracle_Math.md, reference.py
   basic/             Language.md, Oracle_Basic.md, reference.py, run.py,
                      repl.py
-    programs/        book/, aldweb/, troypress/, sharp/, samples/
+    programs/        book/, aldweb/, troypress/, sharp/, misc/, tape/
   machine/           Machine.md, Oracle_Machine.md, test_machine.py,
                      Tape.md, tape.py
   c/                 the C PC-1211 (numbers, basic, machine: one library)
@@ -54,7 +55,8 @@ Today's layout stays; the new parts are added to it.
 
 ```
 portal/
-  docs/              hardware.md gains the hardware half of Portal.md
+  docs/              ports.md, the hardware half of Portal.md (hardware.md
+                     links to it)
   debug/             the debug ROM, and probe.asm
   disks/
     README.md        the disk index, and real disks (Greaseweazle)
@@ -63,10 +65,10 @@ portal/
     NNNN.md          a page per disk
     leftovers/       text and binaries recovered from free space
     convert.sh, write.sh, portal.cfg
-  software/          its README gains software.md
+  software/          software.md (its README links to it)
   emu/               the 8085: i8085.c, cpu.py, asm.py, dis85.py
   emulator/          the Portal: portal.cpp, portal_c.cpp, portal.py,
-                     its tests, the emulator half of Portal.md
+                     its tests, README.md (the emulator half of Portal.md)
     sdl/             the front end, native and web
       sheets/        a cheat sheet per built-in disk (pc1211.txt copied
                      in with its disk)
@@ -104,7 +106,9 @@ pc1211-portal/
                      wrapped as a machine for pc1211's test_machine.py
   portal/            pc1211.asm, fdc.asm, fdtest.asm, Portal.md (the
                      PC-1211 half), the disk tool (the PC-1211 half of
-                     today's mkdisk.py), pc1211.txt (the cheat sheet)
+                     today's mkdisk.py), pc1211.txt (the cheat sheet),
+                     test_portal.py (the PC-1211 booted on the Portal),
+                     a script writing the disk to a real floppy
   ext/pc1211         submodule
   ext/portal         submodule
 ```
@@ -113,6 +117,9 @@ pc1211-portal/
 
 The tests are written once, in pc1211, against an API. Each
 implementation provides that API, so the same tests check all of them.
+The pc1211 tools and tests that run a PC-1211 (the tests, repl.py,
+tape.py) take the implementation from outside: `reference`, `c`, or a
+Python class living elsewhere (`PC1211_IMPL`).
 
 * Language: the test lists replay on anything with `reference.Basic`'s
   API (enter, command, keys, mode...): the Python reference, the C
@@ -120,8 +127,7 @@ implementation provides that API, so the same tests check all of them.
 * Machine: test_machine.py types keys into a machine and checks the
   display, the cursor and the annunciators. A machine is anything with
   its API (press the keys, read the display back); the C version by
-  default, the 8085 version when pc1211-portal runs it. The PC-1211's
-  display-code tables move to pc1211 with it.
+  default, the 8085 version when pc1211-portal runs it.
 
 ## The host interface
 
