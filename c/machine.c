@@ -1023,7 +1023,7 @@ static int m_tape(void *ctx, int op, const uint8_t name[7], int cell)
             for (k = cell;; k++) {
                 for (i = 0; i < 8; i++)
                     m->tbuf[n++] = r[celladdr(k) + i];
-                if (k == last || n + 8 > sizeof m->tbuf)
+                if (k == last || n + 8 > (int)sizeof m->tbuf)
                     break;
             }
             return tp_save(m, m->tbuf, n);

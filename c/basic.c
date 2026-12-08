@@ -1601,8 +1601,12 @@ int basic_resume(basic *b, int how)
     } else if (how != BASIC_GO) {
         val label;
         uint8_t c = (uint8_t)how;
+        int err;
         set_str(&label, &c, 1);
-        st = after(b, find(b, &label, &next), next, b->here);
+        /* find sets next: called first, not as after's argument beside
+           next (C leaves their order open: gcc read next first) */
+        err = find(b, &label, &next);
+        st = after(b, err, next, b->here);
     } else {
         st = after(b, 0, next, b->here);
     }
