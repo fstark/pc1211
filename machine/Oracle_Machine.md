@@ -151,13 +151,10 @@ RUN
 #UB09). The angle mode is the program's first line. For the record only:
 #the model stays roughly right whatever they show (c/Design.md section 6).
 #  a  5 DEGREE
-#     10 FOR I=1 TO 100:A=SIN 30:NEXT I         (91: as in GRAD)
-1 min 24
-
+#     10 FOR I=1 TO 100:A=SIN 30:NEXT I         (91: as in GRAD) 84 s
 #  b  5 RADIAN
-#     10 FOR I=1 TO 100:A=SIN 30:NEXT I         (91: as in GRAD)
-1 min 27
-
+#     10 FOR I=1 TO 100:A=SIN 30:NEXT I         (91: as in GRAD) 87 s
+#     UB09 c taken again in GRAD: 91 s. The mode matters a little.
 #  c  10 FOR I=1 TO 100:A=1*1*1*1*1:NEXT I      (44: * as +)
 48 s
 
