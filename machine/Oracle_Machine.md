@@ -134,7 +134,8 @@ RUN
 ### UB09 Speed: what a statement, an operator, a function cost. Seconds for each, about 24 if only the loop counts, more per statement, operator or function
 #Each is a fresh program (NEW), then RUN: the seconds from ENTER until the
 #prompt comes back, as UB07 (2026-12-08). They set the C version's
-#plausible speed (c/Design.md section 6).
+#plausible speed (c/Design.md section 6). Each program had one more line,
+#30 BEEP 3, to hear its end: its beeps are in the times.
 #  a  10 FOR I=1 TO 100:A=1:NEXT I              32 s
 #  b  10 FOR I=1 TO 100:A=1+1+1+1+1:NEXT I      44 s
 #  c  10 FOR I=1 TO 100:A=SIN 30:NEXT I         91 s (in GRAD, by mistake: UB10 a, b)
@@ -146,13 +147,23 @@ RUN
 
 ### UB10 Speed: what UB09 left open. Seconds for each, as the model predicts (in brackets) or not
 #As UB09: each a fresh program (NEW), then RUN; the seconds from ENTER
-#until the prompt comes back. The angle mode is the program's first line.
+#until the prompt comes back (a last line BEEP 3 to hear the end, as in
+#UB09). The angle mode is the program's first line. For the record only:
+#the model stays roughly right whatever they show (c/Design.md section 6).
 #  a  5 DEGREE
 #     10 FOR I=1 TO 100:A=SIN 30:NEXT I         (91: as in GRAD)
+1 min 24
+
 #  b  5 RADIAN
 #     10 FOR I=1 TO 100:A=SIN 30:NEXT I         (91: as in GRAD)
+1 min 27
+
 #  c  10 FOR I=1 TO 100:A=1*1*1*1*1:NEXT I      (44: * as +)
+48 s
+
 #  d  10 FOR I=1 TO 100:A=1/1/1/1/1:NEXT I      (44: / as +)
+56 s
+
 #  e  10 FOR I=1 TO 100:A=2^.5:NEXT I           (57)
 #  f  10 FOR I=1 TO 100:A=123456789:NEXT I      (32: digits cost nothing)
 #  g  10 FOR I=1 TO 100:GOTO 20
