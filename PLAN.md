@@ -246,15 +246,18 @@ the C version; the dependency check has no exceptions;
 ## Step 3: copy out
 
 Done on a quiet tree, in one sitting, and reversible until the pushes.
-Files are copied from `git ls-files` (or `git archive`), never with
-`cp -r`, which would bring ignored build folders and the asl sources.
-Order: portal, pc1211, then pc1211-portal, which pins the other two.
+Every copy comes from one commit S of this repository, the last staged
+tree (each copy's commit names it), with `git archive S <folder>`: never
+from the working tree, never with `cp -r`, which would bring ignored
+build folders and the asl sources. Copies first, deletions last: nothing
+is deleted here before both copies exist. Order: portal, the
+pc1211-portal files, pc1211's cleanup, then pc1211-portal's wiring,
+which pins the other two.
 
 1. **portal.** Its `.gitignore` first: it ignores `*.img`, which would
    silently leave out the disk images; it gains `__pycache__/`,
    `*.dylib`, `*.so`, `build/`, `emulator/i8085/asl/` and the Greaseweazle
-   `venv/`. Then `portal/` is copied in, one commit naming the pc1211
-   commit it comes from:
+   `venv/`. Then `portal/` is copied in, one commit naming S:
    * one file merged by hand: `disks/README.md` (the existing dump
      table and the disk index); `docs/hardware.md` gains a link to
      `ports.md`;
@@ -264,38 +267,40 @@ Order: portal, pc1211, then pc1211-portal, which pins the other two.
      `disks/extracted/`;
    * the emulator takes the ROM from its repository's `roms/`;
    * `pc1211.img` and `pc1211.txt` committed as a built-in disk and
-     sheet (built by pc1211-portal from the last staged tree);
+     sheet (built by pc1211-portal from S);
    * a `make check` (the 8085 emulator, the Portal emulator, Prologue's
      boot, the links) and a workflow publishing the online Portal; its
      README's link goes to its own page.
 
    `git status --ignored` shows nothing left out.
-2. **pc1211.** `portal/` and `pc1211-portal/` deleted; the root
-   `Makefile`'s glue and the staged rules of the dependency check go;
-   the workflow publishes the PC-1211 only, and `/pc1211/portal/`
+2. **pc1211-portal, its files.** A new repository (the user creates it
+   on GitHub; locally `git init`); `pc1211-portal/` copied in from S,
+   one commit naming S.
+3. **pc1211.** Only now: `portal/` and `pc1211-portal/` deleted; the
+   root `Makefile`'s glue and the staged rules of the dependency check
+   go; the workflow publishes the PC-1211 only, and `/pc1211/portal/`
    becomes a page redirecting to `fstark.github.io/portal/`, where the
-   PC-1211 page's link (sdl/web/shell.html) then goes. README
-   links updated. FUTURE.md and PLAN.md deleted, their work done.
-3. **pc1211-portal.** A new repository; `pc1211-portal/` copied in, one
-   commit. Submodules `ext/pc1211` and `ext/portal`, added from the
-   local repositories (the commits of 3.1 and 3.2 are not pushed yet),
-   then `git submodule set-url` to their https addresses (portal's
-   remote is SSH, which anonymous clones cannot use). Its `paths.py`
-   and variables point into `ext/`; asl is built in
-   `ext/portal/emulator/i8085/asl/`. Its own `make check`: the 8085 tests against
-   the reference, the PC-1211 disk, whose fingerprint must match, the
-   disk booted on the Portal emulator.
-4. **Checks**, before any push: `make check` and `make check-web` in all
+   PC-1211 page's link (sdl/web/shell.html) then goes. README links
+   updated. FUTURE.md and PLAN.md deleted, their work done.
+4. **pc1211-portal, its wiring.** Submodules `ext/pc1211` and
+   `ext/portal`, added from the local repositories at the commits of
+   3.1 and 3.3 (not pushed yet), then `git submodule set-url` to their
+   https addresses (portal's remote is SSH, which anonymous clones
+   cannot use). Its `paths.py` and variables point into `ext/`; asl is
+   built in `ext/portal/emulator/i8085/asl/`. Its own `make check`: the
+   8085 tests against the reference, the PC-1211 disk, whose
+   fingerprint must match, the disk booted on the Portal emulator.
+5. **Checks**, before any push: `make check` and `make check-web` in all
    three; `links.py` in each; the built-in PC-1211 disk in portal
    matches the fingerprint.
-5. **Pushes**, in order:
+6. **Pushes**, in order:
    1. the user sets the portal repository's Pages to deploy from GitHub
       Actions; push portal; open the online Portal, boot the PC-1211;
    2. push pc1211 (its redirect needs the Portal page working); open
       the online PC-1211 and the redirect;
-   3. the user creates `pc1211-portal` on GitHub; push it; clone it
+   3. push pc1211-portal (created on GitHub at 3.2); clone it
       fresh with `--recursive` and run `make check` there.
 
-**By hand**: the steps of 3.5 for the user; recreating the Greaseweazle
+**By hand**: the steps of 3.6 for the user; recreating the Greaseweazle
 `venv/` in the portal repository; trying `write.sh` and `convert.sh`
 at the end of step 1 and after step 3.
