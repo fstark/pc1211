@@ -659,7 +659,7 @@ static void ard_take(pc1211 *m)
             if (m->text[i] != FRAME)
                 m->b.ardtxt[n++] = m->text[i];
     } else if (m->dstate == DS_RESULT) {
-        for (i = 0; m->mdisp[i] == C_SP && i < 24; i++)
+        for (i = 0; i < 24 && m->mdisp[i] == C_SP; i++)
             ;
         for (; i < 24; i++)
             m->b.ardtxt[n++] = m->mdisp[i];
