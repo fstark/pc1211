@@ -5,10 +5,11 @@ files are copied there as they are, but for these.
 
 * README.md, "Structure", gains:
   * [emulator](emulator): the Portal emulator, headless, its 8085
-    (i8085/, also asl's wrapper) and its SDL front end
-    ([README](emulator/README.md))
-  * [tools](tools): build-asl.sh (the assembler), mkboot.py (a disk the
-    boot ROM starts, from any program)
+    (i8085/: also asl's wrapper and build-asl.sh, the assembler) and its
+    SDL front end ([README](emulator/README.md))
+
+  and its disks/ line mentions mkboot.py (a disk the boot ROM starts,
+  from any program)
 
   and its link to the online Portal points at fstark.github.io/portal/.
 * disks/README.md is merged by hand with the existing one (its table of
@@ -26,7 +27,7 @@ files are copied there as they are, but for these.
   origin unknown). The root software/ is gone.
 * .gitignore: `*.img` stops ignoring disks/images/ and
   emulator/sdl/disks/; add `__pycache__/`, `*.dylib`, `*.so`, `build/`,
-  `tools/asl/`, `venv/`.
+  `emulator/i8085/asl/`, `venv/`.
 * emulator/sdl/disks/pc1211.img and emulator/sdl/sheets/pc1211.txt are
   copied in from pc1211-portal, as a built-in disk and its sheet.
 * This file is not copied.

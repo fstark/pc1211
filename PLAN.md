@@ -252,7 +252,7 @@ Order: portal, pc1211, then pc1211-portal, which pins the other two.
 
 1. **portal.** Its `.gitignore` first: it ignores `*.img`, which would
    silently leave out the disk images; it gains `__pycache__/`,
-   `*.dylib`, `*.so`, `build/`, `tools/asl/` and the Greaseweazle
+   `*.dylib`, `*.so`, `build/`, `emulator/i8085/asl/` and the Greaseweazle
    `venv/`. Then `portal/` is copied in, one commit naming the pc1211
    commit it comes from:
    * one file merged by hand: `disks/README.md` (the existing dump
@@ -282,7 +282,7 @@ Order: portal, pc1211, then pc1211-portal, which pins the other two.
    then `git submodule set-url` to their https addresses (portal's
    remote is SSH, which anonymous clones cannot use). Its `paths.py`
    and variables point into `ext/`; asl is built in
-   `ext/portal/tools/asl/`. Its own `make check`: the 8085 tests against
+   `ext/portal/emulator/i8085/asl/`. Its own `make check`: the 8085 tests against
    the reference, the PC-1211 disk, whose fingerprint must match, the
    disk booted on the Portal emulator.
 4. **Checks**, before any push: `make check` and `make check-web` in all

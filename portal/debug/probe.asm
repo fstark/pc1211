@@ -1,6 +1,6 @@
 ; A probe of the real Portal: cursors drawn by software, the codes the
 ; DL1416T leaves undefined, and the keys' codes.
-; tools/mkboot.py OUT.img debug/probe.asm puts it on a disk the boot ROM
+; disks/mkboot.py OUT.img debug/probe.asm puts it on a disk the boot ROM
 ; loads.
 ;
 ; Esc goes to the next step:

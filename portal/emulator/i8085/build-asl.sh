@@ -1,6 +1,6 @@
 #!/bin/sh
 # Build the Macroassembler AS (asl, p2bin, plist) from a pinned upstream
-# release and install it under tools/asl/. The result is not committed.
+# release and install it under emulator/i8085/asl/, next to this script. The result is not committed.
 #
 # Source: the upstream-release branch of the GitHub mirror of Alfred
 # Arnold's distribution. To move to a newer release, change ASL_COMMIT.

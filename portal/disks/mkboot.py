@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """A disk the Portal's boot ROM starts: any 8085 program with an ENTRY.
 
-    python3 portal/tools/mkboot.py OUT.img SOURCE.asm [INCLUDE ...]
+    python3 portal/disks/mkboot.py OUT.img SOURCE.asm [INCLUDE ...]
 
 SOURCE is assembled with asl (emulator/i8085/asm.py), INCLUDE the folders its
 includes are searched in. The boot ROM reads MOS records from sector
 128 on (emulator/README.md): data records (C2H) load the program at its
 addresses, an execute record (C6H) jumps to ENTRY. The rest of the disk
 is E5H, as formatted: 40 tracks of 16 sectors of 256 bytes, single
-sided (disks/README.md).
+sided (README.md).
 """
 import os
 import sys

@@ -23,7 +23,7 @@ works, to check on the real machine), **choice**.
 | pc1211.asm | the PC-1211 (core, basic, machine layer) over the Portal's hardware (section 2) |
 | fdc.asm | the floppy, polled: read and write a sector, the motor (section 3) |
 | fdtest.asm | a disk testing fdc.asm on the real machine (section 3) |
-| mkdisk.py | a disk the boot ROM loads pc1211.asm from (portal's tools/mkboot.py), with the demo programs |
+| mkdisk.py | a disk the boot ROM loads pc1211.asm from (portal's disks/mkboot.py), with the demo programs |
 | write.sh | that disk written on a real floppy (portal's disks/write.sh) |
 | pc1211.txt | the cheat sheet the Portal front end shows beside the disk |
 | test_portal.py | the PC-1211 booted on portal's emulator: keys, display, files |

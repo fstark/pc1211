@@ -37,7 +37,7 @@ jobs:
           path: portal-repo
           sparse-checkout: roms
       - name: The assembler (asl)
-        run: portal/tools/build-asl.sh
+        run: portal/emulator/i8085/build-asl.sh
       - name: Check
         run: make check-tests PORTAL_ROM="$GITHUB_WORKSPACE/portal-repo/roms/portal.bin"
 
@@ -65,7 +65,7 @@ jobs:
           cmake --preset web
           cmake --build --preset web
       - name: The assembler (asl), for the PC-1211's disk
-        run: portal/tools/build-asl.sh
+        run: portal/emulator/i8085/build-asl.sh
       - name: The PC-1211's disk, for the Portal's built-in disks
         run: make portal-assets
       - name: Build the Portal

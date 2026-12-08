@@ -70,15 +70,16 @@ portal/
     extracted/       software/'s slash/ and status/: versions of / and
                      STATUS found outside the disks' files
     convert.sh, write.sh, portal.cfg
+    mkboot.py        a bootable disk from a program (the generic half of
+                     today's mkdisk.py)
   emulator/          the Portal: portal.cpp, portal_c.cpp, portal.py,
                      its tests, README.md (the emulator half of Portal.md)
-    i8085/           the 8085: i8085.c, cpu.py, asm.py, dis85.py
+    i8085/           the 8085: i8085.c, cpu.py, asm.py, dis85.py;
+                     build-asl.sh (asl, built next to it)
     sdl/             the front end, native and web
       sheets/        a cheat sheet per built-in disk (pc1211.txt copied
                      in with its disk)
     disks/           the built-in disks (pc1211.img copied in)
-  tools/             build-asl.sh; mkboot.py, a bootable disk from a
-                     program (the generic half of today's mkdisk.py)
   .github/workflows  the online Portal
 ```
 

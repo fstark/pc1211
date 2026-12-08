@@ -36,7 +36,7 @@ ORACLES = [os.path.join(PC1211_BASIC, 'Oracle_Basic.md'),
 
 # What they use from portal.
 EMU = os.path.join(PORTAL, 'emulator', 'i8085')               # the 8085, asl's wrapper
-PORTAL_TOOLS = os.path.join(PORTAL, 'tools')    # mkboot.py: a bootable disk
+PORTAL_DISKS = os.path.join(PORTAL, 'disks')    # mkboot.py: a bootable disk
 PORTAL_EMULATOR = os.path.join(PORTAL, 'emulator')  # portal.py: the machine
 
 

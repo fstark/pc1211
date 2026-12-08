@@ -14,9 +14,9 @@ import subprocess
 import tempfile
 from dataclasses import dataclass, field
 
-# asl, built by ../../tools/build-asl.sh next to itself
-ASL = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "tools",
-                                   "asl", "bin", "asl"))
+# asl, built by build-asl.sh next to itself
+ASL = os.path.abspath(os.path.join(os.path.dirname(__file__), "asl", "bin",
+                                   "asl"))
 
 
 @dataclass
@@ -77,7 +77,7 @@ def parse_map(text):
 
 def assemble(src, include_dirs=()):
     if not os.path.exists(ASL):
-        raise RuntimeError(f"{ASL} missing: run portal/tools/build-asl.sh")
+        raise RuntimeError(f"{ASL} missing: run portal/emulator/i8085/build-asl.sh")
     src = os.path.abspath(src)
     with tempfile.TemporaryDirectory() as tmp:
         # asl writes the map file next to the source, so assemble a copy in

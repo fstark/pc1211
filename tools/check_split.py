@@ -92,10 +92,10 @@ def env(tmp, **more):
 
 def asl_in(po):
     """asl, built here, linked into the copy."""
-    src = os.path.join(ROOT, 'portal', 'tools', 'asl')
+    src = os.path.join(ROOT, 'portal', 'emulator', 'i8085', 'asl')
     if not os.path.isdir(src):
-        sys.exit('no asl in portal/tools/asl: run make check first')
-    os.symlink(src, os.path.join(po, 'tools', 'asl'))
+        sys.exit('no asl in portal/emulator/i8085/asl: run make check first')
+    os.symlink(src, os.path.join(po, 'emulator', 'i8085', 'asl'))
 
 
 def broken_links(repo, files):

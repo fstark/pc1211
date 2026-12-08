@@ -2,7 +2,7 @@
 
 A headless emulator of the R2E/CCMC Micral Portal (1980): enough of it
 to run its boot ROM, Prologue from the original disks, and programs
-booted from a disk (tools/mkboot.py), such as pc1211-portal's PC-1211.
+booted from a disk (../disks/mkboot.py), such as pc1211-portal's PC-1211.
 What is known of the hardware is in ../docs (hardware.md, ports.md,
 findings.md, filesystem.md; Prologue's basics in prologue.md), the
 ROM's disassembly in ../micral-p2/portal/disasm.
@@ -13,7 +13,7 @@ known; picked so that the software works, to check on the real machine).
 
     python3 emulator/test_portal.py                 the tests
     disks/convert.sh                                the disk images, by hxcfe
-    python3 tools/mkboot.py OUT.img debug/probe.asm a probe of the real machine (section 4)
+    python3 disks/mkboot.py OUT.img debug/probe.asm a probe of the real machine (section 4)
 
 ## 1. Files
 
@@ -25,7 +25,7 @@ known; picked so that the software works, to check on the real machine).
 | test_portal.py | the tests |
 | sdl/ | the front end: the display drawn, the keyboard typed (section 6) |
 | i8085/ | the 8085 (i8085.c), its Python binding, asl's wrapper, a disassembler |
-| ../tools/mkboot.py | a disk the boot ROM starts, from any program |
+| ../disks/mkboot.py | a disk the boot ROM starts, from any program |
 | ../disks/ | the images of the original disks, made by hxcfe (README.md) |
 
 The 8085 is i8085/'s (i8085.c), which takes interrupts: INTR
@@ -83,12 +83,12 @@ Ports 00H and 01H (IN 01H, OUT 00H = 1AH) come with the Epson printer and
 transmission disks: the serial line (docs/ports.md), the UART or the
 2652, it seems. What each disk holds: ../disks/NNNN.md.
 
-probe.asm (../debug/; `tools/mkboot.py OUT.img debug/probe.asm`) is a
+probe.asm (../debug/; `disks/mkboot.py OUT.img debug/probe.asm`) is a
 disk to find out what the real machine does: candidate cursors, the
 codes the datasheet leaves undefined, and the keys' codes with port
 10H, live.
 
-A disk the boot ROM starts (tools/mkboot.py) is the MOS records it
+A disk the boot ROM starts (../disks/mkboot.py) is the MOS records it
 reads from sector 128: data records (C2H) at absolute addresses, then
 an execute record (C6H) at ENTRY; the rest E5.
 

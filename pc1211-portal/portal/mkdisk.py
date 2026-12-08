@@ -8,7 +8,7 @@ SOURCE: a program with an ENTRY, such as fdtest.asm; default pc1211.asm,
 with the demo programs: those of pc1211's basic/programs tagged
 `# demo NAME`.
 
-The bootable disk is portal's (tools/mkboot.py). Files go on free tracks
+The bootable disk is portal's (disks/mkboot.py). Files go on free tracks
 as pc1211.asm writes them (Portal.md section 3): sector 1 the header
 (MAGIC, a kind, the name in the PC-1211's codes, the length), the data
 from sector 2.
@@ -19,7 +19,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..'))
 import paths                                # noqa: E402
-paths.use(paths.EMU, paths.PORTAL_TOOLS,     # asl's wrapper; mkboot.py;
+paths.use(paths.EMU, paths.PORTAL_DISKS,     # asl's wrapper; mkboot.py;
           paths.PC1211_MACHINE)                # tape.py
 from asm import assemble                    # noqa: E402
 import mkboot                               # noqa: E402

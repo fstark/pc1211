@@ -14,7 +14,7 @@
 
 PY ?= python3
 EMSDK ?= $(HOME)/emsdk
-ASL = portal/tools/asl/bin/asl
+ASL = portal/emulator/i8085/asl/bin/asl
 export PORTAL_REQUIRE_ROM = 1
 # The front end's ROM, when PORTAL_ROM names it (its CMake default is ../portal).
 ROM_FLAG = $(if $(PORTAL_ROM),-DPORTAL_ROM=$(PORTAL_ROM))
@@ -66,7 +66,7 @@ check-split: check-native
 	$(PY) tools/check_split.py
 
 asl:
-	@test -x $(ASL) || portal/tools/build-asl.sh
+	@test -x $(ASL) || portal/emulator/i8085/build-asl.sh
 
 # The PC-1211's disk, which pc1211-portal makes, and its cheat sheet, put
 # where the Portal front end reads its built-in disks and sheets (until
