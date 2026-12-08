@@ -137,12 +137,35 @@ RUN
 #plausible speed (c/Design.md section 6).
 #  a  10 FOR I=1 TO 100:A=1:NEXT I              32 s
 #  b  10 FOR I=1 TO 100:A=1+1+1+1+1:NEXT I      44 s
-#  c  10 FOR I=1 TO 100:A=SIN 30:NEXT I         91 s
+#  c  10 FOR I=1 TO 100:A=SIN 30:NEXT I         91 s (in GRAD, by mistake: UB10 a, b)
 #  d  10 FOR I=1 TO 100:A=LOG 2:NEXT I          43 s
 #  e  10 FOR I=1 TO 100:A=√2:NEXT I             41 s
 #  f  10 I=0
 #     20 I=I+1:IF I<100 THEN 20                 27 s
 #  g  10 FOR I=1 TO 20:PAUSE I:NEXT I           27 s
+
+### UB10 Speed: what UB09 left open. Seconds for each, as the model predicts (in brackets) or not
+#As UB09: each a fresh program (NEW), then RUN; the seconds from ENTER
+#until the prompt comes back. The angle mode is the program's first line.
+#  a  5 DEGREE
+#     10 FOR I=1 TO 100:A=SIN 30:NEXT I         (91: as in GRAD)
+#  b  5 RADIAN
+#     10 FOR I=1 TO 100:A=SIN 30:NEXT I         (91: as in GRAD)
+#  c  10 FOR I=1 TO 100:A=1*1*1*1*1:NEXT I      (44: * as +)
+#  d  10 FOR I=1 TO 100:A=1/1/1/1/1:NEXT I      (44: / as +)
+#  e  10 FOR I=1 TO 100:A=2^.5:NEXT I           (57)
+#  f  10 FOR I=1 TO 100:A=123456789:NEXT I      (32: digits cost nothing)
+#  g  10 FOR I=1 TO 100:GOTO 20
+#     20 NEXT I                                 (32)
+#  h  10 FOR I=1 TO 100:GOTO 90
+#     20 REM
+#     30 REM
+#     40 REM
+#     50 REM
+#     60 REM
+#     70 REM
+#     80 REM
+#     90 NEXT I                                 (32: the lines passed cost nothing)
 
 ---
 
