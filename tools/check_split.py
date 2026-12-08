@@ -22,9 +22,7 @@ not built again; the front end's SDL and ImGui sources come from its
 build here, not the network.
 
 --keep leaves the folder (its path is printed); --no-build skips the
-Portal front end's native build. The 8085-free parts that cannot run
-yet (pc1211's machine tests and front end, until the C version) are
-named in SKIPPED.
+front ends' native builds (the PC-1211's, the Portal's).
 """
 import hashlib
 import os
@@ -38,11 +36,6 @@ ROOT = os.path.abspath(os.path.join(HERE, '..'))
 PORTAL_REPO = os.path.normpath(os.path.join(ROOT, '..', 'portal'))
 sys.path.insert(0, HERE)
 import links                                # noqa: E402
-
-SKIPPED = [
-    'pc1211: sdl/ (runs the 8085 version until step 2.4)',
-]
-
 
 def tracked(repo):
     out = subprocess.run(['git', 'ls-files', '-z'], cwd=repo,
@@ -157,6 +150,14 @@ def main(argv):
             ('pc1211-portal', pp, e, ['python3', 'tools/../../pc1211/tools/links.py', '.']),
         ]
         if build:
+            deps = os.path.join(ROOT, 'sdl', 'build', 'native', '_deps')
+            steps.append(('pc1211', os.path.join(pc, 'sdl'), e, [
+                'cmake', '-S', '.', '-B', 'build', '-G', 'Ninja',
+                '-DCMAKE_BUILD_TYPE=Release',
+                '-DFETCHCONTENT_SOURCE_DIR_SDL3=' + os.path.join(deps, 'sdl3-src'),
+                '-DFETCHCONTENT_SOURCE_DIR_IMGUI=' + os.path.join(deps, 'imgui-src')]))
+            steps.append(('pc1211', os.path.join(pc, 'sdl'), e,
+                          ['cmake', '--build', 'build']))
             sdl = os.path.join(po, 'emulator', 'sdl')
             deps = os.path.join(ROOT, 'portal', 'emulator', 'sdl', 'build',
                                 'native', '_deps')
@@ -196,8 +197,6 @@ def main(argv):
             'ok  ' if same else 'FAIL', 'pc1211-portal'))
         if not same:
             failed.append('the PC-1211 disk')
-        for s in SKIPPED:
-            print('skip  ' + s)
     finally:
         if keep:
             print('kept in ' + tmp)

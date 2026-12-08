@@ -198,11 +198,11 @@ One editor serves RUN, DEF, PRO, RESERVE and INPUT.
 ## 9. The front end
 
 sdl/ runs a PC-1211 on a computer, drawn as the PC-1211 (SDL3 and Dear
-ImGui, as ../bodgewire does; C++23). Until the C version, it runs the
-8085 version's machine binary (pc1211-portal's machine/test_main.asm) at
-2 MHz in portal's 8085 emulator, the host interface answered as its
-tests answer it (pc1211-portal's machine/Host.md); the root Makefile
-builds the assembler first.
+ImGui, as ../bodgewire does; C++23). It runs the C version (c/,
+pc1211.h) as fast as the computer goes, a frame's work at most about
+12 ms; the host interface: the display, the beep, the files kept for
+the session. A plausible PC-1211 speed comes with the timing readings
+(UB09, c/Design.md section 6).
 
     cd sdl
     cmake --preset native && cmake --build --preset native

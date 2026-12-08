@@ -1,8 +1,8 @@
 # The checks, then the web builds published on GitHub Pages: the PC-1211 (sdl/, the
-# `web` preset) at the root, its wasm holding the 8085 emulator and the
-# machine binary (numeric core, basic, machine layer); the Micral Portal
+# `web` preset) at the root, its wasm holding the C version (c/); the Micral Portal
 # (portal/emulator/sdl) under portal/, its wasm holding the Portal emulator,
-# the boot ROM (from the portal repo) and the built-in disks.
+# the boot ROM (from the portal repo) and the built-in disks, the PC-1211's
+# among them (the 8085 version, assembled with asl).
 # Pages must be set to deploy from GitHub Actions (Settings → Pages → Source).
 name: web
 
@@ -52,8 +52,6 @@ jobs:
           repository: fstark/portal
           path: portal-repo
           sparse-checkout: roms
-      - name: The assembler (asl)
-        run: portal/tools/build-asl.sh
       - name: Emscripten SDK
         run: |
           git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
@@ -66,6 +64,8 @@ jobs:
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
           cmake --preset web
           cmake --build --preset web
+      - name: The assembler (asl), for the PC-1211's disk
+        run: portal/tools/build-asl.sh
       - name: The PC-1211's disk, for the Portal's built-in disks
         run: make portal-assets
       - name: Build the Portal

@@ -1,9 +1,8 @@
-// The PC-1211 front end (pc1211-portal/Plan.md, step 3): the machine binary in the
-// 8085 emulator at 2 MHz, its hardware layer (pc1211-portal/machine/Host.md)
-// answered here as the Python tests answer it: HKEY E0H, HHELD E1H, HSHOW
-// E2H, HTIME E3H/E4H, HBEEP E5H, the files HLOAD HSAVE HDEL E6H (kept for
-// the session, lost at the end). The PC-1211 is drawn: the keys can be
-// clicked, or typed on the computer's keyboard (see kHelp).
+// The PC-1211 front end: the C version (c/pc1211.h) as fast as the
+// computer goes, its host answered here: the display, the beep, the files
+// of the tape (kept for the session, lost at the end). The PC-1211 is
+// drawn: the keys can be clicked, or typed on the computer's keyboard
+// (see kHelp).
 #define SDL_MAIN_USE_CALLBACKS 1
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -19,14 +18,13 @@
 #include <string>
 #include <vector>
 
-#include "image.hpp"
 #include "imgui.h"
 #include "imgui_impl_sdlrenderer3.h"
 #include "imgui_internal.h"
 #include "lcd_font.hpp"
 
 extern "C" {
-#include "i8085.h"
+#include "pc1211.h"
 }
 
 extern const unsigned char kFont[];
@@ -161,7 +159,7 @@ constexpr const char* kHelp =
 
 struct Pending {
     uint8_t code;
-    int key;                          // the key it comes from, -1 none
+    bool down;
 };
 
 struct App {
@@ -170,13 +168,12 @@ struct App {
     SDL_AudioStream* audio = nullptr;
     ImFont* font = nullptr;           // Roboto: the panel's small print
     ImFont* bold = nullptr;           // Liberation Sans Bold: the keys
-    i8085 cpu{};
-    std::deque<Pending> queue;
-    int current = -1;                 // the key HKEY gave last
+    pc1211 m{};
+    pc1211_host host{};
+    std::deque<Pending> queue;        // keys not yet given to the machine
     std::vector<bool> down = std::vector<bool>(kKeys.size());
     std::vector<uint64_t> flash = std::vector<uint64_t>(kKeys.size());
     int mouse_key = -1;
-    uint16_t ms_latch = 0;
     std::array<uint8_t, 24> cells{};
     uint8_t annun = 0, cur_col = 0xFF, cur_kind = 0;
     bool power = true;
@@ -185,30 +182,12 @@ struct App {
     int frames = 0;
     float scale = 1, ox = 0, oy = 0;  // drawing units to pixels
     std::map<std::array<uint8_t, 8>, std::vector<uint8_t>> files;  // by header
-    uint8_t file_result = 0xFF;
 };
 
-// HLOAD (1), HSAVE (2), HDEL (3) on a.files: the result, 0 done, 1 none,
-// 2 too long (pc1211-portal/machine/Host.md).
-uint8_t file_op(App& a, uint8_t op) {
-    i8085& c = a.cpu;
-    auto at = [&](uint8_t h, uint8_t l) { return uint16_t(h << 8 | l); };
-    std::array<uint8_t, 8> key{};
-    for (size_t i = 0; i < key.size(); ++i) key[i] = c.mem[uint16_t(at(c.h, c.l) + i)];
-    uint16_t de = at(c.d, c.e), bc = at(c.b, c.c);
-    if (op == 1) {
-        auto it = a.files.find(key);
-        if (it == a.files.end()) return 1;
-        if (it->second.size() > bc) return 2;
-        for (size_t i = 0; i < it->second.size(); ++i) c.mem[uint16_t(de + i)] = it->second[i];
-        c.b = uint8_t(it->second.size() >> 8);
-        c.c = uint8_t(it->second.size());
-    } else if (op == 2) {
-        a.files[key].assign(&c.mem[de], &c.mem[de] + bc);
-    } else {
-        a.files.erase(key);
-    }
-    return 0;
+std::array<uint8_t, 8> header_key(const uint8_t header[8]) {
+    std::array<uint8_t, 8> k{};
+    std::copy(header, header + 8, k.begin());
+    return k;
 }
 
 void beep(App& a) {
@@ -222,48 +201,64 @@ void beep(App& a) {
     SDL_PutAudioStreamData(a.audio, s.data(), int(s.size() * sizeof(float)));
 }
 
-uint8_t port_in(void* ctx, uint8_t port) {
+// The host's routines (c/pc1211.h, machine/Machine.md section 1).
+void host_show(void* ctx, const uint8_t cells[24], uint8_t annunciators,
+               int cursor_column, int cursor_kind) {
     App& a = *static_cast<App*>(ctx);
-    switch (port) {
-    case 0xE0:                                                  // HKEY
-        if (a.queue.empty()) return 0;
-        {
-            Pending p = a.queue.front();
-            a.queue.pop_front();
-            a.current = p.key;
-            return p.code;
-        }
-    case 0xE1:                                                  // HHELD
-        return a.current >= 0 && a.down[size_t(a.current)] ? 1 : 0;
-    case 0xE3:                                                  // HTIME
-        a.ms_latch = uint16_t(a.cpu.cycles / 2000);
-        return uint8_t(a.ms_latch);
-    case 0xE4:
-        return uint8_t(a.ms_latch >> 8);
-    case 0xE6:                                                  // the files
-        return a.file_result;
-    default:
-        return 0xFF;
+    std::copy(cells, cells + 24, a.cells.begin());
+    a.annun = annunciators;
+    a.cur_col = cursor_column < 0 ? 0xFF : uint8_t(cursor_column);
+    a.cur_kind = uint8_t(cursor_kind);
+}
+
+void host_beep(void* ctx) { beep(*static_cast<App*>(ctx)); }
+
+int host_load(void* ctx, const uint8_t header[8], uint8_t* to, uint16_t size,
+              uint16_t* length) {
+    App& a = *static_cast<App*>(ctx);
+    auto it = a.files.find(header_key(header));
+    if (it == a.files.end()) return PC1211_NO_FILE;
+    if (it->second.size() > size) return PC1211_FAILED;
+    std::copy(it->second.begin(), it->second.end(), to);
+    *length = uint16_t(it->second.size());
+    return PC1211_OK;
+}
+
+int host_save(void* ctx, const uint8_t header[8], const uint8_t* from, uint16_t length) {
+    App& a = *static_cast<App*>(ctx);
+    a.files[header_key(header)].assign(from, from + length);
+    return PC1211_OK;
+}
+
+int host_remove(void* ctx, const uint8_t header[8]) {
+    static_cast<App*>(ctx)->files.erase(header_key(header));
+    return PC1211_OK;
+}
+
+// The keys go to the machine as they come, but no more than its queue
+// holds (typed text, a paste): the rest wait here for the next frame.
+void give_keys(App& a, uint32_t now) {
+    while (!a.queue.empty() && a.m.nkeys < sizeof a.m.keyq) {
+        Pending p = a.queue.front();
+        a.queue.pop_front();
+        pc1211_key(&a.m, now, p.code, p.down);
     }
 }
 
-void port_out(void* ctx, uint8_t port, uint8_t v) {
-    App& a = *static_cast<App*>(ctx);
-    i8085& c = a.cpu;
-    if (port == 0xE2) {                                         // HSHOW
-        uint16_t hl = uint16_t(c.h << 8 | c.l);
-        for (int i = 0; i < 24; ++i) a.cells[size_t(i)] = c.mem[uint16_t(hl + i)];
-        a.annun = c.d;
-        a.cur_col = c.e;
-        a.cur_kind = c.c;
-    } else if (port == 0xE5) {
-        beep(a);
-    } else if (port == 0xE6) {
-        a.file_result = file_op(a, v);
+// A frame's work: as fast as it goes, but no more than about 12 ms of it,
+// so the drawing goes on while a program runs.
+void run_machine(App& a) {
+    uint64_t start = SDL_GetTicksNS();
+    for (;;) {
+        uint32_t now = uint32_t(SDL_GetTicks()), wake = 0;
+        give_keys(a, now);
+        int st = pc1211_run(&a.m, now, 2000, &wake);
+        if (st != PC1211_BUSY && (a.queue.empty() || a.m.nkeys)) break;
+        if (SDL_GetTicksNS() - start > 12000000) break;
     }
 }
 
-void press(App& a, uint8_t code, int key) {
+void press(App& a, uint8_t code) {
     if (!a.power) {
         if (code != K_ON) return;
         a.power = true;
@@ -272,7 +267,11 @@ void press(App& a, uint8_t code, int key) {
         a.power = false;
         return;
     }
-    a.queue.push_back({code, key});
+    a.queue.push_back({code, true});
+}
+
+void release(App& a, uint8_t code) {
+    if (a.power) a.queue.push_back({code, false});
 }
 
 void type_keys(App& a, const std::vector<uint8_t>& codes) {
@@ -280,7 +279,8 @@ void type_keys(App& a, const std::vector<uint8_t>& codes) {
     for (uint8_t c : codes) {
         int k = key_of(c);
         if (k >= 0) a.flash[size_t(k)] = now + 140;
-        press(a, c, -1);
+        press(a, c);
+        release(a, c);
     }
 }
 
@@ -751,14 +751,8 @@ SDL_AppResult SDL_AppInit(void** state, int, char**) {
                                              16, &cfg);
     ImGui_ImplSDLRenderer3_Init(a->renderer);
 
-    for (int i = 0; i < kImageBlockCount; ++i)
-        std::memcpy(a->cpu.mem + kImageBlocks[i].addr, kImageBlocks[i].data,
-                    kImageBlocks[i].size);
-    a->cpu.in = port_in;
-    a->cpu.out = port_out;
-    a->cpu.ctx = a;
-    i8085_reset(&a->cpu);
-    a->cpu.pc = kEntry;
+    a->host = {a, host_show, host_beep, host_load, host_save, host_remove};
+    pc1211_power_on(&a->m, &a->host);
     a->last_ns = SDL_GetTicksNS();
     // For checking the drawing: PC1211_KEYS typed at start, PC1211_SHOT the
     // frame saved (BMP) after about two seconds.
@@ -801,7 +795,7 @@ SDL_AppResult SDL_AppEvent(void* state, SDL_Event* e) {
             int k = key_for_scancode(e->key.scancode);
             if (k >= 0) {
                 a.down[size_t(k)] = true;
-                press(a, kKeys[size_t(k)].code, k);
+                press(a, kKeys[size_t(k)].code);
             }
         }
         }
@@ -809,7 +803,10 @@ SDL_AppResult SDL_AppEvent(void* state, SDL_Event* e) {
     }
     case SDL_EVENT_KEY_UP: {
         int k = key_for_scancode(e->key.scancode);
-        if (k >= 0) a.down[size_t(k)] = false;
+        if (k >= 0 && a.down[size_t(k)]) {
+            a.down[size_t(k)] = false;
+            release(a, kKeys[size_t(k)].code);
+        }
         break;
     }
     case SDL_EVENT_TEXT_INPUT:
@@ -822,12 +819,15 @@ SDL_AppResult SDL_AppEvent(void* state, SDL_Event* e) {
             if (k >= 0) {
                 a.mouse_key = k;
                 a.down[size_t(k)] = true;
-                press(a, kKeys[size_t(k)].code, k);
+                press(a, kKeys[size_t(k)].code);
             }
         }
         break;
     case SDL_EVENT_MOUSE_BUTTON_UP:
-        if (a.mouse_key >= 0) a.down[size_t(a.mouse_key)] = false;
+        if (a.mouse_key >= 0) {
+            a.down[size_t(a.mouse_key)] = false;
+            release(a, kKeys[size_t(a.mouse_key)].code);
+        }
         a.mouse_key = -1;
         break;
     default:
@@ -841,7 +841,7 @@ SDL_AppResult SDL_AppIterate(void* state) {
     uint64_t now = SDL_GetTicksNS();
     double dt = std::min(double(now - a.last_ns) / 1e9, 0.1);
     a.last_ns = now;
-    i8085_run(&a.cpu, a.shot ? 2000000 : uint64_t(dt * 2e6), -1);  // 2 MHz
+    if (a.power) run_machine(a);
 
     layout(a);
     ImGuiIO& io = ImGui::GetIO();

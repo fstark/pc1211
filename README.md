@@ -10,9 +10,7 @@ machine, or a choice, marked as such.
 This repository is being split in three (FUTURE.md, the end; PLAN.md,
 the way): until then, its portal/ folder holds what goes to the portal
 repository (github.com/fstark/portal: the Micral Portal, its emulator),
-and pc1211-portal/ the PC-1211 in 8085 assembly for the Portal. The
-online PC-1211 runs that 8085 version in an emulator until the C
-version replaces it.
+and pc1211-portal/ the PC-1211 in 8085 assembly for the Portal.
 
 * [math/](math/): numbers. [Oracle_Math.md](math/Oracle_Math.md), the
   readings on the real PC-1211; [Numbers.md](math/Numbers.md), the rules
@@ -39,7 +37,10 @@ version replaces it.
   key by key, on any implementation with a machine layer;
   [Tape.md](machine/Tape.md), the cassette format, and
   [tape.py](machine/tape.py), WAV to program and back.
-* [sdl/](sdl/): the PC-1211 on screen (SDL3), native and in the browser.
+* [c/](c/): the PC-1211 in C99 for microcontrollers (and anything
+  else): numbers, language, machine; [Design.md](c/Design.md).
+* [sdl/](sdl/): the PC-1211 on screen (SDL3), native and in the
+  browser, running the C version: https://fstark.github.io/pc1211/.
 * [docs/](docs/): [PC-1211_Manual_Reference.md](docs/PC-1211_Manual_Reference.md),
   the instruction manual's reference;
   [PC-1211_Service_Manual_Notes.md](docs/PC-1211_Service_Manual_Notes.md),

@@ -201,9 +201,9 @@ push.
      prose, not FUTURE.md, PLAN.md, `.gitignore`, the root `Makefile`,
      `tools/` or the CI, which glue the parts until step 3), and in
      Markdown links, the pc1211 part never reaches `portal/` or
-     `pc1211-portal/`, and `portal/` never reaches the other two. One
-     named exception, with its reason: `sdl/` runs the 8085 machine
-     binary (until step 2.4). It looks for paths as text, so it cannot
+     `pc1211-portal/`, and `portal/` never reaches the other two. It
+     had one named exception, `sdl/` running the 8085 machine binary,
+     until step 2.4. It looks for paths as text, so it cannot
      see one built by `os.path.join`: hence the next check.
    * `make check-split`: each part copied alone (its tracked files only,
      `git archive`) into a temporary layout like step 3's: pc1211 alone;
@@ -233,11 +233,16 @@ goal, the order and the tests.
    machine API; it becomes that test's default.
 4. **The front end.** `sdl/` runs the C library, native and web. The
    dependency check's exception goes; the CI publishes the C version.
+   Done 2026-12-08, at full speed (a frame's work at most 12 ms).
+5. **Speed.** The units' costs set from the timing readings
+   (machine/Oracle_Machine.md, UB09: asked for, not read yet), and a
+   plausible PC-1211 speed in the front end as an option. Waits for the
+   readings; step 3 does not wait for it.
 
 When this step ends: `make check` runs every test on the Python
 reference, the C version and the 8085 version; the online PC-1211 runs
 the C version; the dependency check has no exceptions;
-`make check-split` passes.
+`make check-split` passes, nothing skipped.
 
 ## Step 3: copy out
 
@@ -265,7 +270,8 @@ Order: portal, pc1211, then pc1211-portal, which pins the other two.
 2. **pc1211.** `portal/` and `pc1211-portal/` deleted; the root
    `Makefile`'s glue and the staged rules of the dependency check go;
    the workflow publishes the PC-1211 only, and `/pc1211/portal/`
-   becomes a page redirecting to `fstark.github.io/portal/`. README
+   becomes a page redirecting to `fstark.github.io/portal/`, where the
+   PC-1211 page's link (sdl/web/shell.html) then goes. README
    links updated. FUTURE.md and PLAN.md deleted, their work done.
 3. **pc1211-portal.** A new repository; `pc1211-portal/` copied in, one
    commit. Submodules `ext/pc1211` and `ext/portal`, added from the

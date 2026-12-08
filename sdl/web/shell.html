@@ -7,11 +7,11 @@
 <style>
   html, body { margin: 0; height: 100%; background: #28282c; overflow: hidden; }
   canvas { display: block; outline: none; }
-  #portal {
+  #to-portal {
     position: fixed; right: 12px; bottom: 8px; z-index: 2;
     color: #9a9a9a; font: 13px/1.4 system-ui, sans-serif; text-decoration: none;
   }
-  #portal:hover { color: #ddd; }
+  #to-portal:hover { color: #ddd; }
   #status {
     position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
     color: #bbb; font: 16px/1.4 system-ui, sans-serif; pointer-events: none;
@@ -21,7 +21,7 @@
 <body>
 <canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
 <div id="status">Loading the PC-1211…</div>
-<a id="portal" href="portal/">This PC-1211 on an emulated Micral Portal →</a>
+<a id="to-portal" href="https://fstark.github.io/pc1211/portal/">This PC-1211 on an emulated Micral Portal →</a>
 <script>
   const status = document.getElementById('status');
   // ?report: every message and error also sent to the server as a request
@@ -48,7 +48,7 @@
   // goes under <html> to stay in view while loading.
   document.documentElement.appendChild(status);
   status.style.zIndex = '2';
-  document.documentElement.appendChild(document.getElementById('portal'));
+  document.documentElement.appendChild(document.getElementById('to-portal'));
   window.addEventListener('click', () => Module.canvas.focus());
 </script>
 {{{ SCRIPT }}}

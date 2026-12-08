@@ -229,8 +229,8 @@ budget is a number of units.
 * As fast as possible: the host gives a large budget each call.
 * A plausible PC-1211: the host gives a budget proportional to the time
   passed, at a rate fixed from readings on the real machine. One exists:
-  `10 FOR I=1 TO 100:NEXT I` takes 24 s (UB07). A few more, as test-list
-  entries (a loop with SIN, with PRINT, with an assignment), set the
+  `10 FOR I=1 TO 100:NEXT I` takes 24 s (UB07). UB09 asks for more (an
+  assignment, operators, SIN, LOG, √, IF and GOTO, PAUSE), to set the
   relative costs. Marked **choice**: it imitates the speed, not the
   machine.
 
@@ -283,11 +283,13 @@ Each ends with `make check` passing, the new tests in it.
    binding; the C and 8085 machines side by side. Done when
    test_machine.py and test_tape.py pass on C, and the side-by-side run
    finds no difference.
-4. **Front end** (2.4). sdl/ on the C library, native and web; the units'
-   costs set from the new timing readings; the dependency check's
-   exception goes; the CI publishes it. Done when the online PC-1211
-   runs the C version, its plausible speed matches the readings within
-   their precision, and check-split has nothing to skip.
+4. **Front end** (2.4). sdl/ on the C library, native and web; the
+   dependency check's exception goes; the CI publishes it. Done when the
+   online PC-1211 runs the C version and check-split has nothing to
+   skip.
+5. **Speed** (2.5). The units' costs set from the timing readings
+   (UB09); the plausible speed an option of the front end. Done when it
+   matches the readings within their precision.
 
 ## 9. Decided
 
@@ -323,7 +325,14 @@ sessions, 220000 scripts on 11 seeds) show no difference, once two
 things were fixed: the 8085's PRINT wait lost a DEF key (its register
 taken by the redisplay), and basic.c did not leave an entered line's
 body in the input buffer, as the 8085's does, for playback. The units
-are statements for now (section 6: step 4 sets their costs).
+are statements for now (section 6: step 5 sets their costs).
+
+Step 2.4 (front end) done 2026-12-08: sdl/ runs the C library (a static
+library built by its CMakeLists from c/), native and web, at full speed:
+each frame runs slices of 2000 statements for at most about 12 ms. Keys
+go to pc1211_key as they come, down and up; typed text waits in the
+front end while the machine's queue of 16 is full. The timing readings
+are asked for (UB09).
 
 Reviewed 2026-12-07 by a subagent against the code; its findings are in
 (64-bit limits, freestanding division, the language interface, the

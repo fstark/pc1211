@@ -1,6 +1,5 @@
-# The PC-1211 front end: the machine binary (numeric core, basic, machine
-# layer) in the 8085 emulator, the keyboard and display drawn with SDL3 and
-# Dear ImGui. Native, or the browser through Emscripten (the `web` preset).
+# The PC-1211 front end: the C version (c/: numbers, language, machine), the
+# keyboard and display drawn with SDL3 and Dear ImGui. Native, or the browser through Emscripten (the `web` preset).
 cmake_minimum_required(VERSION 3.28)
 project(pc1211 LANGUAGES C CXX)
 
@@ -10,7 +9,6 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
 set(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/..)
-find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
 include(FetchContent)
 set(SDL_SHARED OFF CACHE BOOL "" FORCE)
@@ -45,21 +43,16 @@ string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," bold_bytes "${bold_hex}")
 configure_file(font.cpp.in ${CMAKE_CURRENT_BINARY_DIR}/font.cpp @ONLY)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS fonts/LiberationSans-Bold.ttf)
 
-# The machine binary, assembled with asl (portal/tools/build-asl.sh) and embedded.
-add_custom_command(
-  OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/image.cpp ${CMAKE_CURRENT_BINARY_DIR}/image.hpp
-  COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/make_image.py ${CMAKE_CURRENT_BINARY_DIR}
-  DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/make_image.py
-          ${ROOT}/pc1211-portal/math/core.asm ${ROOT}/pc1211-portal/math/number.inc
-          ${ROOT}/pc1211-portal/basic/basic.asm
-          ${ROOT}/pc1211-portal/machine/machine.asm ${ROOT}/pc1211-portal/machine/test_main.asm
-  COMMENT "Assembling the PC-1211"
-)
+# The PC-1211 in C, as a microcontroller would take it: C99, freestanding.
+set(PC1211_C ${ROOT}/c)
+add_library(pc1211_c STATIC ${PC1211_C}/number.c ${PC1211_C}/basic.c ${PC1211_C}/machine.c)
+set_target_properties(pc1211_c PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+target_include_directories(pc1211_c PUBLIC ${PC1211_C})
+target_compile_options(pc1211_c PRIVATE -Wall -Wextra -Wpedantic)
 
-add_executable(pc1211 main.cpp ${ROOT}/portal/emu/i8085.c
-               ${CMAKE_CURRENT_BINARY_DIR}/image.cpp ${CMAKE_CURRENT_BINARY_DIR}/font.cpp)
-target_include_directories(pc1211 PRIVATE ${ROOT}/portal/emu ${CMAKE_CURRENT_BINARY_DIR})
-target_link_libraries(pc1211 PRIVATE pc_imgui)
+add_executable(pc1211 main.cpp ${CMAKE_CURRENT_BINARY_DIR}/font.cpp)
+target_include_directories(pc1211 PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+target_link_libraries(pc1211 PRIVATE pc_imgui pc1211_c)
 target_compile_options(pc1211 PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -Wpedantic>)
 
 if(EMSCRIPTEN)

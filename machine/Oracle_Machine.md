@@ -131,6 +131,19 @@ RUN
 #TRS-80 PC-1 ROM that differs, or a master not typed on a pocket. CLOAD of
 #that tape, then LIST and an edit of line 5, would tell more.
 
+### UB09 Speed: what a statement, an operator, a function cost. Seconds for each, about 24 if only the loop counts, more per statement, operator or function
+#Each is a fresh program (NEW), then RUN; write the seconds from ENTER
+#until the prompt comes back after each, as UB07. They set the C version's
+#plausible speed (c/Design.md section 6).
+#  a  10 FOR I=1 TO 100:A=1:NEXT I
+#  b  10 FOR I=1 TO 100:A=1+1+1+1+1:NEXT I
+#  c  10 FOR I=1 TO 100:A=SIN 30:NEXT I
+#  d  10 FOR I=1 TO 100:A=LOG 2:NEXT I
+#  e  10 FOR I=1 TO 100:A=√2:NEXT I
+#  f  10 I=0
+#     20 I=I+1:IF I<100 THEN 20
+#  g  10 FOR I=1 TO 20:PAUSE I:NEXT I
+
 ---
 
 ## UC. Keys and the line editor

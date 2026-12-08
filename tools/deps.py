@@ -22,8 +22,8 @@ are paths out of the repository, to the portal repository next to it
 
 Exempt, because they glue the parts together until step 3: FUTURE.md,
 PLAN.md, .gitignore, the root Makefile, tools/, .github/, and
-portal/IMPORT.md (step 3's notes). EXCEPTIONS names the rest, with
-their reasons.
+portal/IMPORT.md (step 3's notes). Nothing else is: the last exception,
+the front end running the 8085 binary, ended with step 2.4.
 """
 import os
 import re
@@ -37,12 +37,6 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 
 GLUE = ['FUTURE.md', 'PLAN.md', '.gitignore', 'Makefile', 'tools/',
         '.github/', 'portal/IMPORT.md']
-
-# Files allowed to cross, until the step that ends their need.
-EXCEPTIONS = {
-    'sdl/': 'runs the 8085 version\'s machine binary in portal\'s 8085 '
-            'emulator until the C version replaces it (PLAN.md, step 2.4)',
-}
 
 CODE = ('.py', '.sh', '.c', '.cpp', '.hpp', '.h', '.in', '.asm', '.inc',
         '.json', '.html', '.cfg', '.yml', 'Makefile', 'CMakeLists.txt')
@@ -95,7 +89,7 @@ def part(path):
 
 def exempt(path):
     return any(path == g or (g.endswith('/') and path.startswith(g))
-               for g in GLUE + list(EXCEPTIONS))
+               for g in GLUE)
 
 
 def main():
@@ -123,8 +117,7 @@ def main():
                 if part(t) != p or t.startswith('..'):
                     bad += 1
                     print('%s:%d: a link out of %s: %s' % (path, n, p, target))
-    print('%d crossings out of pc1211 and portal (%d exceptions: %s)' % (
-        bad, len(EXCEPTIONS), ', '.join(EXCEPTIONS)))
+    print('%d crossings out of pc1211 and portal' % bad)
     return 1 if bad else 0
 
 
