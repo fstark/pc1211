@@ -200,9 +200,9 @@ One editor serves RUN, DEF, PRO, RESERVE and INPUT.
 sdl/ runs a PC-1211 on a computer, drawn as the PC-1211 (SDL3 and Dear
 ImGui, as ../bodgewire does; C++23). It runs the C version (c/,
 pc1211.h) as fast as the computer goes, a frame's work at most about
-12 ms; the host interface: the display, the beep, the files kept for
-the session. A plausible PC-1211 speed comes with the timing readings
-(UB09, c/Design.md section 6).
+12 ms, or, F2, at the PC-1211's speed as the timing readings set it
+(c/Design.md section 6, **choice**); the host interface: the display,
+the beep, the files kept for the session.
 
     cd sdl
     cmake --preset native && cmake --build --preset native
@@ -211,7 +211,7 @@ the session. A plausible PC-1211 speed comes with the timing readings
 The keys can be clicked, or typed: characters as on the PC-1211 (a
 second function such as `"` or `:` sends SHFT and its key), Return
 ENTER, Esc CL, Tab MODE, the arrows, Backspace (◀ then DEL), Delete
-(DEL), Insert (INS), F1 BREAK, Alt + a reservable key SHFT and that key
+(DEL), Insert (INS), F1 BREAK, F2 the speed, Alt + a reservable key SHFT and that key
 The `web` preset builds it for the browser with Emscripten:
 
     source ~/emsdk/emsdk_env.sh
@@ -221,9 +221,9 @@ The `web` preset builds it for the browser with Emscripten:
 then http://localhost:8211/pc1211.html (each push to main also publishes
 it on GitHub Pages, .github/workflows/web.yml:
 https://fstark.github.io/pc1211/); with `?report` the page also sends
-its console and errors to that server, whose log shows them. PC1211_KEYS and
-PC1211_SHOT (a BMP of the screen after the keys) are for checking the
-drawing.
+its console and errors to that server, whose log shows them. PC1211_KEYS,
+PC1211_SHOT (a BMP of the screen after the keys) and PC1211_SLOW (start
+at the PC-1211's speed) are for checking the drawing.
 
 ## 10. The tape
 

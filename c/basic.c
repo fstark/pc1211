@@ -66,6 +66,19 @@ static bool is_function(uint8_t b)
     return (b >= T_SIN && b <= T_DMS) || b == C_SQR;
 }
 
+/* What a function costs (BASIC_COST_). INT ABS SGN DEG DMS: an
+   operator's (not measured). */
+static uint32_t function_cost(uint8_t b)
+{
+    if (b == C_SQR)
+        return BASIC_COST_SQR;
+    if (b >= T_SIN && b <= T_ATN)
+        return BASIC_COST_TRIG;
+    if (b >= T_EXP && b <= T_LOG)
+        return BASIC_COST_LOG;
+    return BASIC_COST_OPERATOR;
+}
+
 static int function_of(uint8_t b)       /* number.h's NUM_ functions */
 {
     static const uint8_t F[] = {
@@ -655,16 +668,19 @@ static int reduce_one(basic *b, evaluator *E, bool condition)
     op o = E->ops[--E->no];
     val *top = &E->vals[E->nv - 1];
     if (o.kind == K_NEG) {
+        b->cost += BASIC_COST_OPERATOR;
         TRY(numv(top));
         top->n = num_neg(top->n);
         return 0;
     }
     if (o.kind == K_FN) {
+        b->cost += function_cost(o.arg);
         TRY(numv(top));
         return num_function(&top->n, function_of(o.arg), b->mode, top->n);
     }
     {
         val r;
+        b->cost += o.arg == O_POW ? BASIC_COST_POWER : BASIC_COST_OPERATOR;
         E->nv--;
         TRY(binary(o.arg, &E->vals[E->nv - 1], &E->vals[E->nv], condition, &r));
         E->vals[E->nv - 1] = r;
@@ -704,6 +720,7 @@ static int operand(basic *b, evaluator *E, int p, val *v, bool *got, int *q)
     const uint8_t *r = b->ram;
     uint8_t c = r[p];
     *got = true;
+    b->cost += BASIC_COST_OPERAND;
     if ((c == C_PI || c == C_QUOTE || is_digit(c) || c == C_DOT ||
          c == C_EXPM) && E->nv >= DATA_STAGES)
         return STACK_ERR;
@@ -1353,6 +1370,9 @@ static int statement(basic *b, int p, int *next)
             }
         }
         c = r[p];
+        b->cost += c == T_NEXT ? BASIC_COST_NEXT : c == T_IF ? BASIC_COST_IF :
+                   c == T_PRINT || c == T_PAUSE ? BASIC_COST_PRINT :
+                   BASIC_COST_STATEMENT;
         if (c != T_AREAD)               /* AREAD only as the first statement */
             b->ardok = false;           /* of a DEF key's program */
         if (c == T_LET)
@@ -1500,9 +1520,11 @@ static int run(basic *b)
     for (;;) {
         int p = b->run_p, next = -1, err, st;
         if (b->sliced) {                /* the machine's slices of work */
+            uint32_t d = b->debt < b->slice ? b->debt : b->slice;
+            b->debt -= d;               /* an overrun paid first */
+            b->slice -= d;
             if (!b->slice)
                 return BASIC_SLICE;
-            b->slice--;
         }
         b->here = (uint16_t)p;
         b->count++;
@@ -1538,7 +1560,16 @@ static int run(basic *b)
             b->dbgl = (int16_t)l;
         }
         b->input_p = 0;
+        b->cost = 0;
         err = statement(b, p, &next);
+        if (b->sliced) {                /* its cost, from the slice */
+            if (b->cost <= b->slice) {
+                b->slice -= b->cost;
+            } else {
+                b->debt += b->cost - b->slice;
+                b->slice = 0;
+            }
+        }
         st = after(b, err, next, p);
         if (st == BASIC_WAIT_INPUT || st == BASIC_WAIT_SHOW)
             b->run_p = (uint16_t)p;     /* the statement's start: its line */

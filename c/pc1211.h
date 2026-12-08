@@ -3,7 +3,8 @@
  *     pc1211 m;                        anywhere: static, on a stack...
  *     pc1211_power_on(&m, &host);
  *     pc1211_key(&m, now_ms, code, true);         a key down (and up)
- *     st = pc1211_run(&m, now_ms, budget, &wake); a slice of work
+ *     st = pc1211_run(&m, now_ms, budget, &wake); a slice of work:
+ *                                      budget in ms of the PC-1211's time
  *
  * The machine layer of machine/Machine.md over basic.c and number.c: keys,
  * modes, the line editor, displays, running and stopping programs,

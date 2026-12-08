@@ -235,9 +235,8 @@ goal, the order and the tests.
    dependency check's exception goes; the CI publishes the C version.
    Done 2026-12-08, at full speed (a frame's work at most 12 ms).
 5. **Speed.** The units' costs set from the timing readings
-   (machine/Oracle_Machine.md, UB09: asked for, not read yet), and a
-   plausible PC-1211 speed in the front end as an option. Waits for the
-   readings; step 3 does not wait for it.
+   (machine/Oracle_Machine.md, UB09), and a plausible PC-1211 speed in
+   the front end as an option. Done 2026-12-08: F2, c/test_speed.py.
 
 When this step ends: `make check` runs every test on the Python
 reference, the C version and the 8085 version; the online PC-1211 runs

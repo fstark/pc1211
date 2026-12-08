@@ -80,7 +80,9 @@ program runs in slices, `10 GOTO 10` as much as any: each call runs
 statements until the budget is spent, and the next goes on from there.
 A statement is never cut, but INPUT. A slice may overrun its budget by
 one statement: no statement is long (a line is 80 steps; the
-evaluator's stacks are 9 and 16 deep). BEEP n calls the host's beep n
+evaluator's stacks are 9 and 16 deep); the overrun is a debt the next
+slices pay before any statement, so a SIN (590 units) in slices of 16
+still takes its time. BEEP n calls the host's beep n
 times at once, as the 8085 version does; the host's beep must return at
 once.
 
@@ -221,17 +223,34 @@ test on this version.
 
 ## 6. Work units and speed
 
-Each step of work costs units: a statement 1, plus 1 per operator or
-function evaluated, more for the functions the PC-1211 takes long over
-(the trigonometric and logarithmic ones, by their loops' length). A
-budget is a number of units.
+A unit is a millisecond of the PC-1211's time. A statement costs its
+kind's units, plus each operand and operator its expression evaluates
+(basic.h's BASIC_COST_), fitted to the timing readings
+(machine/Oracle_Machine.md: UB07, UB09, 2026-12-08):
+
+| | units | from |
+|---|---|---|
+| NEXT | 240 | the empty loop, 24 s for 100 passes |
+| a statement (LET, GOTO...) | 70 | `A=1` adds 8 s |
+| IF, its THEN's jump | 110 | `I=I+1:IF I<100 THEN 20`, 27 s |
+| PRINT, PAUSE | 250 | 20 `PAUSE I`, 27 s: 1.1 s each, 0.85 of it PAUSE's wait |
+| an operand: number, variable, π, string | 10 | `+1` four times adds 12 s |
+| an operator | 20 | |
+| SIN COS TAN ASN ACS ATN | 590 | `A=SIN 30`, 91 s |
+| LOG LN EXP | 110 | `A=LOG 2`, 43 s |
+| √ | 90 | `A=√2`, 41 s |
+| ^ | 240 | not read: LN, EXP and a product |
+
+Not read, so **choice**: COS, TAN, the arc functions as SIN; LN and EXP
+as LOG; INT ABS SGN DEG DMS, * and / as +; GOTO as any statement,
+whatever the distance to its line; a literal's cost whatever its digits.
+The model has nine costs for eight readings: c/test_speed.py checks it
+reproduces them (within 0.5 s, a stopwatch's precision), which a
+regression would break; a new reading is what would test it.
 
 * As fast as possible: the host gives a large budget each call.
-* A plausible PC-1211: the host gives a budget proportional to the time
-  passed, at a rate fixed from readings on the real machine. One exists:
-  `10 FOR I=1 TO 100:NEXT I` takes 24 s (UB07). UB09 asks for more (an
-  assignment, operators, SIN, LOG, √, IF and GOTO, PAUSE), to set the
-  relative costs. Marked **choice**: it imitates the speed, not the
+* A plausible PC-1211: the host gives a unit a millisecond passed (the
+  front end's F2). Marked **choice**: it imitates the speed, not the
   machine.
 
 ## 7. Tests
@@ -289,7 +308,8 @@ Each ends with `make check` passing, the new tests in it.
    skip.
 5. **Speed** (2.5). The units' costs set from the timing readings
    (UB09); the plausible speed an option of the front end. Done when it
-   matches the readings within their precision.
+   matches the readings within their precision. Done 2026-12-08
+   (section 6).
 
 ## 9. Decided
 
@@ -324,15 +344,14 @@ random key sessions (pc1211-portal's machine/c_side_by_side.py, 5500
 sessions, 220000 scripts on 11 seeds) show no difference, once two
 things were fixed: the 8085's PRINT wait lost a DEF key (its register
 taken by the redisplay), and basic.c did not leave an entered line's
-body in the input buffer, as the 8085's does, for playback. The units
-are statements for now (section 6: step 5 sets their costs).
+body in the input buffer, as the 8085's does, for playback.
 
 Step 2.4 (front end) done 2026-12-08: sdl/ runs the C library (a static
-library built by its CMakeLists from c/), native and web, at full speed:
-each frame runs slices of 2000 statements for at most about 12 ms. Keys
-go to pc1211_key as they come, down and up; typed text waits in the
-front end while the machine's queue of 16 is full. The timing readings
-are asked for (UB09).
+library built by its CMakeLists from c/), native and web: at full
+speed each frame runs for at most about 12 ms, at the PC-1211's speed
+(F2, step 2.5) a unit for each millisecond passed. Keys go to
+pc1211_key as they come, down and up; typed text waits in the front end
+while the machine's queue of 16 is full.
 
 Reviewed 2026-12-07 by a subagent against the code; its findings are in
 (64-bit limits, freestanding division, the language interface, the

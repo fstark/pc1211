@@ -370,7 +370,7 @@ WAIT_KEY, WAIT_TIME, BUSY = 0, 1, 2
 S_KEY, S_REPEAT, S_RUN, S_PRINT, S_PAUSE, S_INPUT, S_VIEW = range(7)
 TAKES_KEYS = (S_KEY, S_PRINT, S_INPUT)  # the 8085 waits at getkey
 K_ON = 0xF8
-PER_MS = 200                            # statements a millisecond, for run()
+PER_MS = 20000                          # work units a millisecond, for run()
 
 
 class Machine:
@@ -388,7 +388,8 @@ class Machine:
         self.files = {}                 # (kind, name): bytes; None: none
         self.cells, self.cursor, self.annun = ' ' * 24, None, set()
         self._up = None                 # (time, code) a timed hold ends
-        self.max_slices = 100           # of 10^5 statements, before giving up
+        self.max_slices = 100           # of 10^7 units, before giving up
+        self.per_ms = PER_MS            # 1: the PC-1211's own speed
         self._held = None               # a key held until {-}
         self._fns = (SHOW_FN(self._show), HBEEP_FN(self._beep),
                      LOAD_FN(self._load), SAVE_FN(self._save),
@@ -459,8 +460,8 @@ class Machine:
             # ON is given at once: the 8085 machine reads it while it runs
             if self.queue and self.queue[0][0] == K_ON:
                 self._down(*self.queue.pop(0))
-            st = _lib.pc1211_run(self._m, self.now, 10 ** 5 if until is None
-                                 else PER_MS, ctypes.byref(wake))
+            st = _lib.pc1211_run(self._m, self.now, 10 ** 7 if until is None
+                                 else self.per_ms, ctypes.byref(wake))
             state = _lib.pc1211_state(self._m)
             head = self.queue[0] if self.queue else None
             if head is not None and head[0] == 'release':

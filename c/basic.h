@@ -10,7 +10,8 @@
  * A run goes statement by statement and returns when it ends or waits:
  * for a line typed at INPUT (basic_input goes on), for the machine after
  * a PRINT or a PAUSE (basic_resume), or, for the tools, when it has run
- * its statements' budget. With hooks that never wait nor break, it is the
+ * its statements' budget (the tools' limit; the machine's slices count
+ * work units, below). With hooks that never wait nor break, it is the
  * reference exactly; the machine layer (machine.c) uses them as the 8085
  * version's machine layer uses basic.asm's (pc1211-portal's
  * basic/basic.asm: CONT, DEBUG, breaks, what ↑ shows, AREAD).
@@ -42,6 +43,23 @@ enum {
     BASIC_NOT_YET = -2,             /* a statement of the machine layer */
     BASIC_WAIT_SHOW = -3,           /* a PRINT or PAUSE shown: basic_resume */
     BASIC_SLICE = -5,               /* the slice spent: basic_continue */
+};
+
+/* A slice's work units: milliseconds of the PC-1211's time, from the
+   timing readings (machine/Oracle_Machine.md, UB07 and UB09; c/Design.md
+   section 6). A choice: it imitates the speed, not the machine. */
+enum {
+    BASIC_COST_STATEMENT = 70,      /* any statement but these (UB09 a) */
+    BASIC_COST_NEXT = 240,          /* NEXT (UB07) */
+    BASIC_COST_IF = 110,            /* IF, its THEN's jump included (f) */
+    BASIC_COST_PRINT = 250,         /* PRINT, PAUSE: the display; PAUSE's
+                                       0.85 s is the machine's (g) */
+    BASIC_COST_OPERAND = 10,        /* a number, variable, π, string (b) */
+    BASIC_COST_OPERATOR = 20,       /* + - * / comparisons, negation (b) */
+    BASIC_COST_TRIG = 590,          /* SIN COS TAN ASN ACS ATN (c) */
+    BASIC_COST_LOG = 110,           /* LOG LN EXP (d) */
+    BASIC_COST_SQR = 90,            /* √ (e) */
+    BASIC_COST_POWER = 240,         /* ^: LN, EXP and a product */
 };
 
 /* The kinds of display (basic.asm's DISP). */
@@ -80,7 +98,10 @@ typedef struct basic {
     uint16_t show_p;                /* after the PRINT or PAUSE shown */
     uint32_t count;                 /* statements run */
     bool sliced;                    /* runs go in slices of `slice` */
-    uint32_t slice;                 /* statements left in this one */
+    uint32_t slice;                 /* units left in this one */
+    uint32_t cost;                  /* the statement running: its units */
+    uint32_t debt;                  /* units a slice overran: the next
+                                       slices pay them first */
     /* what the machine layer reads (basic.asm's names) */
     uint8_t bstat;                  /* 2: the last run was broken */
     bool brk;                       /* ON pressed: the run breaks */

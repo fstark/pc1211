@@ -1,5 +1,5 @@
 // The PC-1211 front end: the C version (c/pc1211.h) as fast as the
-// computer goes, its host answered here: the display, the beep, the files
+// computer goes, or at the PC-1211's own speed (F2), its host answered here: the display, the beep, the files
 // of the tape (kept for the session, lost at the end). The PC-1211 is
 // drawn: the keys can be clicked, or typed on the computer's keyboard
 // (see kHelp).
@@ -153,7 +153,7 @@ std::vector<uint8_t> keys_for(char32_t ch) {
 
 constexpr const char* kHelp =
     "Type as on the PC-1211   Return ENTER   Esc CL   Tab MODE   arrows   "
-    "Backspace/Delete/Insert   F1 BREAK   Alt+key SHFT key (DEF)   ` Exp   ~ π   \\ √";
+    "Backspace/Delete/Insert   F1 BREAK   Alt+key SHFT key (DEF)   ` Exp   ~ π   \\ √   F2 ";
 
 // ------------------------------------------------------------ machine
 
@@ -177,6 +177,8 @@ struct App {
     std::array<uint8_t, 24> cells{};
     uint8_t annun = 0, cur_col = 0xFF, cur_kind = 0;
     bool power = true;
+    bool real_speed = false;          // F2: the PC-1211's speed, not the computer's
+    double credit = 0;                // at its speed: ms not yet given as work
     uint64_t last_ns = 0;
     const char* shot = nullptr;       // PC1211_SHOT: save a frame, quit
     int frames = 0;
@@ -245,15 +247,25 @@ void give_keys(App& a, uint32_t now) {
     }
 }
 
-// A frame's work: as fast as it goes, but no more than about 12 ms of it,
-// so the drawing goes on while a program runs.
-void run_machine(App& a) {
+// A frame's work. As fast as it goes, but no more than about 12 ms of it,
+// so the drawing goes on while a program runs. At the PC-1211's speed, a
+// work unit a millisecond passed (c/basic.h's BASIC_COST_); a statement
+// that costs more than a frame is paid in the frames after it.
+void run_machine(App& a, double dt) {
     uint64_t start = SDL_GetTicksNS();
+    uint32_t budget = 100000;
+    if (a.real_speed) {
+        a.credit += dt * 1000;
+        budget = uint32_t(a.credit);
+        a.credit -= budget;
+    }
     for (;;) {
         uint32_t now = uint32_t(SDL_GetTicks()), wake = 0;
         give_keys(a, now);
-        int st = pc1211_run(&a.m, now, 2000, &wake);
+        int st = pc1211_run(&a.m, now, budget, &wake);
+        if (a.real_speed) budget = 0;   // spent, or not needed: no run
         if (st != PC1211_BUSY && (a.queue.empty() || a.m.nkeys)) break;
+        if (st == PC1211_BUSY && a.real_speed) break;
         if (SDL_GetTicksNS() - start > 12000000) break;
     }
 }
@@ -660,8 +672,9 @@ void draw_keyboard(const Draw& g, App& a) {
     for (size_t i = 0; i < kKeys.size(); ++i) draw_key(g, a, i);
 }
 
-void draw_help(const Draw& g) {
-    g.centre(MW / 2, MH + 24, kHelp, 19, rgb(150, 150, 156));
+void draw_help(const Draw& g, const App& a) {
+    std::string help = std::string(kHelp) + (a.real_speed ? "PC-1211 speed" : "full speed");
+    g.centre(MW / 2, MH + 24, help.c_str(), 19, rgb(150, 150, 156));
 }
 
 void layout(App& a) {
@@ -757,6 +770,7 @@ SDL_AppResult SDL_AppInit(void** state, int, char**) {
     // For checking the drawing: PC1211_KEYS typed at start, PC1211_SHOT the
     // frame saved (BMP) after about two seconds.
     a->shot = SDL_getenv("PC1211_SHOT");
+    a->real_speed = SDL_getenv("PC1211_SLOW") != nullptr;   // starts as F2 sets it
     if (const char* keys = SDL_getenv("PC1211_KEYS")) {
         for (char32_t ch : decode(keys)) {
             if (ch == '|') type_keys(*a, {K_ENTER});
@@ -782,6 +796,11 @@ SDL_AppResult SDL_AppEvent(void* state, SDL_Event* e) {
                 type_keys(a, {K_SHIFT, kKeys[size_t(k)].code});
                 break;
             }
+        }
+        if (e->key.scancode == SDL_SCANCODE_F2) {
+            a.real_speed = !a.real_speed;
+            a.credit = 0;
+            break;
         }
         if ((mod & SDL_KMOD_CTRL) && e->key.key == SDLK_C) {
             type_keys(a, {K_ON});
@@ -841,7 +860,7 @@ SDL_AppResult SDL_AppIterate(void* state) {
     uint64_t now = SDL_GetTicksNS();
     double dt = std::min(double(now - a.last_ns) / 1e9, 0.1);
     a.last_ns = now;
-    if (a.power) run_machine(a);
+    if (a.power) run_machine(a, dt);
 
     layout(a);
     ImGuiIO& io = ImGui::GetIO();
@@ -855,7 +874,7 @@ SDL_AppResult SDL_AppIterate(void* state) {
     draw_body(g);
     draw_display(g, a);
     draw_keyboard(g, a);
-    draw_help(g);
+    draw_help(g, a);
     ImGui::Render();
     SDL_SetRenderDrawColor(a.renderer, 40, 40, 44, 255);
     SDL_RenderClear(a.renderer);

@@ -33,6 +33,7 @@ check-tests: asl portal-assets
 	$(PY) basic/reference.py --strict
 	$(MAKE) -C c check
 	$(PY) math/test_numbers.py
+	$(PY) c/test_speed.py
 	PC1211_IMPL=c $(PY) basic/side_by_side.py --strict
 	PC1211_IMPL=c $(PY) basic/programs/check.py
 	PC1211_IMPL=c $(PY) machine/test_tape.py Tape.test_load_and_run

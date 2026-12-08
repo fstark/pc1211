@@ -131,6 +131,7 @@ def main(argv):
             ('pc1211', pc, e, ['python3', 'basic/programs/check.py']),
             ('pc1211', pc, e, ['make', '-C', 'c', 'check']),
             ('pc1211', pc, e, ['python3', 'math/test_numbers.py']),
+            ('pc1211', pc, e, ['python3', 'c/test_speed.py']),
             ('pc1211', pc, env(tmp, PC1211_IMPL='c'),
              ['python3', 'basic/side_by_side.py', '--strict']),
             ('pc1211', pc, e, ['python3', 'machine/test_tape.py']),
