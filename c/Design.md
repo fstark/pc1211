@@ -1,7 +1,8 @@
 # The PC-1211 in C: design
 
-PLAN.md step 2. Each choice says why; section 9 records what the user
-decided.
+The C version's design, written before it (it was step 2 of the plan
+that split this repository in three, 2026-12). Each choice says why;
+section 9 records what the user decided; section 8's steps are done.
 
 ## 1. Goals and constraints
 
@@ -289,7 +290,7 @@ All in pc1211, run on every implementation:
 
 Each ends with `make check` passing, the new tests in it.
 
-1. **Numbers** (PLAN.md 2.1). number.c; the numbers API in the binding;
+1. **Numbers** (2.1). number.c; the numbers API in the binding;
    math/operands.py; the numbers test; the freestanding check. Done
    when every operation agrees with the reference on the shared
    operands, the math test list's typed lines replay through it, and

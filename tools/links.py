@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Every relative link in the Markdown files points to something that
-exists (PLAN.md, step 0).
+exists (make check).
 
     python3 tools/links.py [FOLDER]     default: the repository
 

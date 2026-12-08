@@ -1,8 +1,7 @@
-# The checks, then the web builds published on GitHub Pages: the PC-1211 (sdl/, the
-# `web` preset) at the root, its wasm holding the C version (c/); the Micral Portal
-# (portal/emulator/sdl) under portal/, its wasm holding the Portal emulator,
-# the boot ROM (from the portal repo) and the built-in disks, the PC-1211's
-# among them (the 8085 version, assembled with asl).
+# The checks, then the online PC-1211 published on GitHub Pages
+# (https://fstark.github.io/pc1211/): sdl/'s `web` preset, its wasm
+# holding the C version (c/). /pc1211/portal/, where the online Portal
+# was, redirects to its own page (https://fstark.github.io/portal/).
 # Pages must be set to deploy from GitHub Actions (Settings → Pages → Source).
 name: web
 
@@ -24,34 +23,20 @@ env:
   EMSDK_VERSION: 7.0.1  # the version the web build was made with
 
 jobs:
-  # make check-tests (the root Makefile): every test, the fingerprints, the
-  # links. The pages are built and published only when it passes.
+  # make check-tests: every test, the links. The page is built and
+  # published only when it passes.
   check:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: The Portal's boot ROM (the portal repo)
-        uses: actions/checkout@v4
-        with:
-          repository: fstark/portal
-          path: portal-repo
-          sparse-checkout: roms
-      - name: The assembler (asl)
-        run: portal/emulator/i8085/build-asl.sh
       - name: Check
-        run: make check-tests PORTAL_ROM="$GITHUB_WORKSPACE/portal-repo/roms/portal.bin"
+        run: make check-tests
 
   build:
     needs: check
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: The Portal's boot ROM (the portal repo)
-        uses: actions/checkout@v4
-        with:
-          repository: fstark/portal
-          path: portal-repo
-          sparse-checkout: roms
       - name: Emscripten SDK
         run: |
           git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
@@ -64,23 +49,12 @@ jobs:
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
           cmake --preset web
           cmake --build --preset web
-      - name: The assembler (asl), for the PC-1211's disk
-        run: portal/emulator/i8085/build-asl.sh
-      - name: The PC-1211's disk, for the Portal's built-in disks
-        run: make portal-assets
-      - name: Build the Portal
-        working-directory: portal/emulator/sdl
-        run: |
-          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
-          cmake --preset web -DPORTAL_ROM="$GITHUB_WORKSPACE/portal-repo/roms/portal.bin"
-          cmake --build --preset web
       - name: Site
         run: |
           mkdir -p site/portal
           cp sdl/build/web/pc1211.html site/index.html
           cp sdl/build/web/pc1211.js sdl/build/web/pc1211.wasm site/
-          cp portal/emulator/sdl/build/web/portal.html site/portal/index.html
-          cp portal/emulator/sdl/build/web/portal.js portal/emulator/sdl/build/web/portal.wasm site/portal/
+          cp sdl/web/portal-redirect.html site/portal/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

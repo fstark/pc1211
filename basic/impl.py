@@ -1,5 +1,6 @@
-"""Which PC-1211 implementation the tools and tests run (FUTURE.md, "How
-the implementations are tested").
+"""Which PC-1211 implementation the tools and tests run: the test lists,
+the programs and the machine tests are this repository's, and any
+implementation is run through them.
 
     PC1211_IMPL=reference      the Python reference, basic/reference.py
                                (the default)

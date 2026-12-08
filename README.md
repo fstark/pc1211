@@ -7,10 +7,11 @@ from measurements on a real one, and implemented to that description.
 No ROM dump exists: every rule is the manual's, a reading on the real
 machine, or a choice, marked as such.
 
-This repository is being split in three (FUTURE.md, the end; PLAN.md,
-the way): until then, its portal/ folder holds what goes to the portal
-repository (github.com/fstark/portal: the Micral Portal, its emulator),
-and pc1211-portal/ the PC-1211 in 8085 assembly for the Portal.
+Two repositories build on this one:
+[pc1211-portal](https://github.com/fstark/pc1211-portal), the PC-1211 in
+8085 assembly for the Micral Portal, tested against the reference here;
+and [portal](https://github.com/fstark/portal), the Micral Portal and its
+emulator, which boots it (https://fstark.github.io/portal/).
 
 * [math/](math/): numbers. [Oracle_Math.md](math/Oracle_Math.md), the
   readings on the real PC-1211; [Numbers.md](math/Numbers.md), the rules

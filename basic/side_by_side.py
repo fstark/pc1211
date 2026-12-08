@@ -16,7 +16,7 @@ The other implementation is a class with reference.Basic's interface
 (enter, command, new, load_program, keys, budget, mode, plen, ram,
 out_of_time), and the errors it raises carry the PC-1211's code in
 `.code`. pc1211-portal's basic/test_basic.py runs this on the 8085
-version (PLAN.md, step 2.2, moved from there).
+version.
 """
 import glob
 import importlib.util

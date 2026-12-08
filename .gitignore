@@ -5,14 +5,9 @@
 __pycache__/
 *.dylib
 *.so
-portal/emulator/i8085/asl/
 docs/basic/*.pdf
 basic/programs/tape/**/*.wav
 sdl/build/
-portal/emulator/sdl/build/
-portal/emulator/sdl/disks/
-portal/emulator/sdl/sheets/pc1211.txt
 venv/
-portal/venv
 c/build-m0/
 tmp/
