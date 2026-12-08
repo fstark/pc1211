@@ -41,6 +41,7 @@ enum {
     BASIC_WAIT_INPUT = -1,          /* INPUT waits for a line */
     BASIC_NOT_YET = -2,             /* a statement of the machine layer */
     BASIC_WAIT_SHOW = -3,           /* a PRINT or PAUSE shown: basic_resume */
+    BASIC_SLICE = -5,               /* the slice spent: basic_continue */
 };
 
 /* The kinds of display (basic.asm's DISP). */
@@ -78,6 +79,8 @@ typedef struct basic {
     uint16_t input_p;               /* INPUT waits before its target here */
     uint16_t show_p;                /* after the PRINT or PAUSE shown */
     uint32_t count;                 /* statements run */
+    bool sliced;                    /* runs go in slices of `slice` */
+    uint32_t slice;                 /* statements left in this one */
     /* what the machine layer reads (basic.asm's names) */
     uint8_t bstat;                  /* 2: the last run was broken */
     bool brk;                       /* ON pressed: the run breaks */
@@ -111,6 +114,7 @@ int      basic_enter(basic *b, const uint8_t *codes, int n);
 int      basic_command(basic *b, const uint8_t *codes, int n);
 int      basic_input(basic *b, const uint8_t *codes, int n);  /* n < 0: ENTER alone */
 int      basic_input_break(basic *b);   /* ON at INPUT: CONT asks again */
+int      basic_continue(basic *b);      /* after BASIC_SLICE */
 int      basic_resume(basic *b, int how);   /* after BASIC_WAIT_SHOW: BASIC_GO,
                                        BASIC_STOP (break), or a label */
 void     basic_load_program(basic *b, const uint8_t *body, uint16_t n);

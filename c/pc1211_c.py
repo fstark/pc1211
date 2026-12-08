@@ -24,8 +24,10 @@ LIB = os.path.join(HERE, 'libpc1211.dylib' if sys.platform == 'darwin'
 sys.path.insert(0, os.path.join(HERE, '..', 'basic'))
 import side_by_side                         # noqa: E402  keys(), the codes
 
+sys.path.insert(0, os.path.join(HERE, '..', 'machine'))
+import keys as KEYS                         # noqa: E402  the key scripts
+
 name = 'c'
-Machine = None                  # the machine layer: step 2.3
 
 
 class Err(Exception):
@@ -46,6 +48,22 @@ OUT_FN = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_int,
 TAPE_FN = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_int,
                            ctypes.POINTER(ctypes.c_uint8), ctypes.c_int)
 BEEP_FN = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_int32)
+U8P = ctypes.POINTER(ctypes.c_uint8)
+SHOW_FN = ctypes.CFUNCTYPE(None, ctypes.c_void_p, U8P, ctypes.c_uint8,
+                           ctypes.c_int, ctypes.c_int)
+HBEEP_FN = ctypes.CFUNCTYPE(None, ctypes.c_void_p)
+LOAD_FN = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, U8P, U8P,
+                           ctypes.c_uint16, ctypes.POINTER(ctypes.c_uint16))
+SAVE_FN = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, U8P, U8P,
+                           ctypes.c_uint16)
+REMOVE_FN = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, U8P)
+
+
+class Host(ctypes.Structure):
+    """pc1211.h's pc1211_host."""
+    _fields_ = [('ctx', ctypes.c_void_p), ('show', SHOW_FN),
+                ('beep', HBEEP_FN), ('load', LOAD_FN), ('save', SAVE_FN),
+                ('remove', REMOVE_FN)]
 
 
 def _load():
@@ -93,6 +111,12 @@ def _load():
         'basic_ram': (u8p, [B]), 'basic_get': (i, [B, i]),
         'basic_set': (None, [B, i, ctypes.c_int32]),
         'basic_hooks': (None, [B, OUT_FN, TAPE_FN, BEEP_FN, ctypes.c_void_p]),
+        'pc1211_size': (ctypes.c_size_t, []),
+        'pc1211_power_on': (None, [B, ctypes.POINTER(Host)]),
+        'pc1211_key': (None, [B, ctypes.c_uint32, ctypes.c_uint8, ctypes.c_bool]),
+        'pc1211_run': (i, [B, ctypes.c_uint32, ctypes.c_uint32,
+                           ctypes.POINTER(ctypes.c_uint32)]),
+        'pc1211_ram': (u8p, [B]), 'pc1211_state': (i, [B]),
     })
     for fn, (res, args) in sig.items():
         f = getattr(lib, fn)
@@ -338,3 +362,165 @@ class Basic:
         if st == NOT_YET:
             raise NotImplementedError(text)
         return self.out
+
+
+# ------------------------------------------------------------ the machine
+
+WAIT_KEY, WAIT_TIME, BUSY = 0, 1, 2
+S_KEY, S_REPEAT, S_RUN, S_PRINT, S_PAUSE, S_INPUT, S_VIEW = range(7)
+TAKES_KEYS = (S_KEY, S_PRINT, S_INPUT)  # the 8085 waits at getkey
+K_ON = 0xF8
+PER_MS = 200                            # statements a millisecond, for run()
+
+
+class Machine:
+    """machine.c behind machine/test_machine.py's interface. Keys are fed
+    as pc1211-portal's 8085 machine feeds them: when the machine waits for
+    one (ON also while it runs or pauses); a key held for some time is let
+    go then, in the machine's time; with nothing to do, it is idle."""
+
+    def __init__(self):
+        self._mem = ctypes.create_string_buffer(_lib.pc1211_size())
+        self._m = ctypes.cast(self._mem, ctypes.c_void_p)
+        self.now = 0
+        self.queue = []
+        self.beeps = 0
+        self.files = {}                 # (kind, name): bytes; None: none
+        self.cells, self.cursor, self.annun = ' ' * 24, None, set()
+        self._up = None                 # (time, code) a timed hold ends
+        self.max_slices = 100           # of 10^5 statements, before giving up
+        self._held = None               # a key held until {-}
+        self._fns = (SHOW_FN(self._show), HBEEP_FN(self._beep),
+                     LOAD_FN(self._load), SAVE_FN(self._save),
+                     REMOVE_FN(self._remove))
+        self._host = Host(None, *self._fns)
+        _lib.pc1211_power_on(self._m, ctypes.byref(self._host))
+
+    # -- the host
+    def _show(self, ctx, cells, annun, col, kind):
+        self.cells = ''.join(KEYS.SHOWN.get(cells[i], '?') for i in range(24))
+        self.cursor = None if col < 0 else (col, KEYS.CURSORS[kind])
+        self.annun = {n for i, n in enumerate(KEYS.ANNUNCIATORS)
+                      if annun >> i & 1}
+
+    def _beep(self, ctx):
+        self.beeps += 1
+
+    def _key(self, header):
+        raw = bytes(header[i] for i in range(8))
+        return (raw[0], KEYS.B.decode(raw[1:].rstrip(b'\0')))
+
+    def _load(self, ctx, header, to, size, length):
+        if self.files is None:
+            return 0xFF
+        data = self.files.get(self._key(header))
+        if data is None:
+            return 1
+        if len(data) > size:
+            return 2
+        for i, b in enumerate(data):
+            to[i] = b
+        length[0] = len(data)
+        return 0
+
+    def _save(self, ctx, header, data, n):
+        if self.files is None:
+            return 0xFF
+        self.files[self._key(header)] = bytes(data[i] for i in range(n))
+        return 0
+
+    def _remove(self, ctx, header):
+        if self.files is None:
+            return 0xFF
+        self.files.pop(self._key(header), None)
+        return 0
+
+    # -- keys and time
+    def _down(self, code, hold):
+        _lib.pc1211_key(self._m, self.now, code, True)
+        if hold is None:
+            _lib.pc1211_key(self._m, self.now, code, False)
+        elif hold == 'held':
+            self._held = code
+        else:
+            self._up = (self.now + hold, code)
+
+    def _let_go(self, code):
+        _lib.pc1211_key(self._m, self.now, code, False)
+        self._held = None
+        self._up = None
+
+    def _settle(self, until=None):
+        """Run, feeding keys, until the machine is idle (or until the time
+        `until`, running)."""
+        wake = ctypes.c_uint32()
+        spent = 0
+        for _ in range(10 ** 6):
+            # ON is given at once: the 8085 machine reads it while it runs
+            if self.queue and self.queue[0][0] == K_ON:
+                self._down(*self.queue.pop(0))
+            st = _lib.pc1211_run(self._m, self.now, 10 ** 5 if until is None
+                                 else PER_MS, ctypes.byref(wake))
+            state = _lib.pc1211_state(self._m)
+            head = self.queue[0] if self.queue else None
+            if head is not None and head[0] == 'release':
+                self.queue.pop(0)
+                if self._held is not None:
+                    self._let_go(self._held)
+                continue
+            if st == BUSY:
+                spent += 1
+                if until is None and spent > self.max_slices:
+                    raise RuntimeError('the machine does not settle')
+                if until is not None:
+                    self.now += 1
+                    if self.now >= until:
+                        return
+                continue
+            if st == WAIT_KEY:
+                if state in TAKES_KEYS and head is not None:
+                    self._down(*self.queue.pop(0))
+                    continue
+                if self._up is not None:            # a timed hold ends
+                    self.now = max(self.now, self._up[0])
+                    self._let_go(self._up[1])
+                    continue
+                if until is not None and self.now < until:
+                    self.now = until
+                return
+            # WAIT_TIME: a PAUSE, a key repeating
+            if state == S_PAUSE and head is not None and head[0] == K_ON:
+                self._down(*self.queue.pop(0))
+                continue
+            t = wake.value
+            if self._up is not None and self._up[0] <= t:
+                self.now = max(self.now, self._up[0])
+                self._let_go(self._up[1])
+                continue
+            if state == S_REPEAT and self._held is not None:
+                return                              # held: idle
+            if until is not None and t >= until:
+                self.now = max(self.now, until)
+                return
+            self.now = max(self.now, t)
+        raise RuntimeError('the machine does not settle')
+
+    # -- the machine interface
+    def press(self, script):
+        self.queue += KEYS.key_codes(script)
+        self._settle()
+        return self.cells
+
+    def type(self, script):
+        self.queue += KEYS.key_codes(script)
+
+    def run(self, ms):
+        self._settle(self.now + ms)
+
+    @property
+    def text(self):
+        return self.cells.rstrip()
+
+    @property
+    def ram(self):
+        return bytearray(ctypes.string_at(_lib.pc1211_ram(self._m), MEM_SIZE))

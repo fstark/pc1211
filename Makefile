@@ -38,7 +38,9 @@ check-tests: asl portal-assets
 	PC1211_IMPL=c $(PY) machine/test_tape.py Tape.test_load_and_run
 	$(PY) pc1211-portal/basic/test_basic.py --strict
 	$(PY) basic/programs/check.py
+	$(PY) machine/test_machine.py
 	PC1211_IMPL=$(IMPL8085) $(PY) machine/test_machine.py
+	$(PY) pc1211-portal/machine/c_side_by_side.py 200
 	$(PY) machine/test_tape.py
 	PC1211_IMPL=$(IMPL8085) $(PY) machine/test_tape.py Tape.test_load_and_run
 	$(MAKE) -C portal/emulator test

@@ -1499,6 +1499,11 @@ static int run(basic *b)
 {
     for (;;) {
         int p = b->run_p, next = -1, err, st;
+        if (b->sliced) {                /* the machine's slices of work */
+            if (!b->slice)
+                return BASIC_SLICE;
+            b->slice--;
+        }
         b->here = (uint16_t)p;
         b->count++;
         if (b->budget && b->count > b->budget) {
@@ -1575,6 +1580,11 @@ int basic_resume(basic *b, int how)
     return run(b);
 }
 
+int basic_continue(basic *b)
+{
+    return b->running ? run(b) : BASIC_DONE;
+}
+
 /* ON while INPUT waits: the run breaks, and CONT asks again. */
 int basic_input_break(basic *b)
 {
@@ -1618,6 +1628,9 @@ int basic_enter(basic *b, const uint8_t *codes, int n)
         i++;
     }
     TRY(tokenize(codes + i, n - i, body, sizeof body, &k));
+    for (i = 0; i < k && i < INBUF_SIZE - 1; i++)   /* the body in the input */
+        b->ram[INBUF + i] = body[i];                /* buffer, as basic.asm's */
+    b->ram[INBUF + i] = EOL;                        /* (playback shows it) */
     if (num < 1 || num > 999 || k + 3 > INBUF_SIZE)
         return 1;
     len = k ? k + 3 : 0;

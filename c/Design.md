@@ -80,8 +80,9 @@ program runs in slices, `10 GOTO 10` as much as any: each call runs
 statements until the budget is spent, and the next goes on from there.
 A statement is never cut, but INPUT. A slice may overrun its budget by
 one statement: no statement is long (a line is 80 steps; the
-evaluator's stacks are 9 and 16 deep) except BEEP n, which is a timed
-wait instead (below).
+evaluator's stacks are 9 and 16 deep). BEEP n calls the host's beep n
+times at once, as the 8085 version does; the host's beep must return at
+once.
 
 Where a run waits, and what ends the wait (Machine.md section 6):
 
@@ -91,7 +92,6 @@ Where a run waits, and what ends the wait (Machine.md section 6):
 | PRINT: the display, until a key | ENTER or CONT goes on; ON breaks; ↓ goes on under DEBUG; ↑ held shows the line and the cursor, let go the PRINT again; in DEF mode a reservable key jumps to its label; SHFT is kept |
 | PAUSE: about 0.85 s | the time passing; ON breaks |
 | INPUT, before each variable: a line in the editor | ENTER (the line, or alone: the rest skipped); CL brings the prompt back; ON breaks |
-| BEEP n: n beeps' time | the time passing; ON breaks |
 | DEBUG: leaving a line, its number and `:` | ↓ runs the next line; CONT runs on; anything else is RUN mode, the break kept |
 
 Where a run stops, keeping what CONT, ↑ held and ↓ need:
@@ -312,7 +312,18 @@ Agreed with the user, 2026-12-07:
   needs a third answer, "not yet", on which the machine waits.
 
 Step 2.1 (numbers) and step 2.2 (language) done 2026-12-07: no
-difference from the reference on any test.
+difference from the reference on any test. Step 2.3 (machine) done
+2026-12-08: machine.c is machine.asm as a state machine (its waiting
+loops become states pc1211_run returns from), over hooks basic.c gives
+as basic.asm does (display kinds, CONT, DEBUG, breaks, ↑, AREAD, the
+error pointer moving as the 8085's). test_machine.py (33 tests) and
+test_tape.py pass on it; side by side with the 8085 machine layer,
+random key sessions (pc1211-portal's machine/c_side_by_side.py, 5500
+sessions, 220000 scripts on 11 seeds) show no difference, once two
+things were fixed: the 8085's PRINT wait lost a DEF key (its register
+taken by the redisplay), and basic.c did not leave an entered line's
+body in the input buffer, as the 8085's does, for playback. The units
+are statements for now (section 6: step 4 sets their costs).
 
 Reviewed 2026-12-07 by a subagent against the code; its findings are in
 (64-bit limits, freestanding division, the language interface, the

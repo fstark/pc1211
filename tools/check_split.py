@@ -40,8 +40,6 @@ sys.path.insert(0, HERE)
 import links                                # noqa: E402
 
 SKIPPED = [
-    'pc1211: machine/test_machine.py alone (no implementation with a '
-    'machine layer until the C version: step 2.3)',
     'pc1211: sdl/ (runs the 8085 version until step 2.4)',
 ]
 
@@ -143,6 +141,7 @@ def main(argv):
             ('pc1211', pc, env(tmp, PC1211_IMPL='c'),
              ['python3', 'basic/side_by_side.py', '--strict']),
             ('pc1211', pc, e, ['python3', 'machine/test_tape.py']),
+            ('pc1211', pc, e, ['python3', 'machine/test_machine.py']),
             ('pc1211', pc, e, ['python3', 'tools/links.py', '.']),
             ('portal', po, e, ['make', '-C', 'emu', 'test']),
             ('portal', po, e, ['make', '-C', 'emulator', 'test']),
@@ -151,6 +150,8 @@ def main(argv):
                                       '--strict']),
             ('pc1211-portal', pp, e, ['python3', 'portal/test_portal.py']),
             ('pc1211-portal', pc, impl, ['python3', 'machine/test_machine.py']),
+            ('pc1211-portal', pp, e, ['python3', 'machine/c_side_by_side.py',
+                                      '200']),
             ('pc1211-portal', pc, impl, ['python3', 'machine/test_tape.py',
                                          'Tape.test_load_and_run']),
             ('pc1211-portal', pp, e, ['python3', 'tools/../../pc1211/tools/links.py', '.']),

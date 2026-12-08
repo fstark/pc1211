@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """The machine layer driven by key presses, on any implementation.
 
-    PC1211_IMPL=... python3 machine/test_machine.py          the tests
-    PC1211_IMPL=... python3 machine/test_machine.py -v       with names
+    python3 machine/test_machine.py                  the tests, on the C version
+    python3 machine/test_machine.py -v               with names
+    PC1211_IMPL=... python3 machine/test_machine.py  on another
 
-PC1211_IMPL names the implementation (basic/impl.py): until the C
-version, only the 8085's has a machine layer (pc1211-portal's impl8085.py),
-and with none the tests do not run. Most tests are examples of the
+PC1211_IMPL names the implementation (basic/impl.py): the C version by
+default, the 8085's with pc1211-portal's impl8085.py; one with no machine
+layer (the reference) cannot run them. Most tests are examples of the
 instruction manual, its key operations and displays (machine/Machine.md).
 
 The machine interface, what an implementation's Machine provides:
@@ -36,7 +37,7 @@ sys.path.insert(0, os.path.join(HERE, '..', 'basic'))
 
 import impl                                 # noqa: E402
 
-IMPL = impl.load()
+IMPL = impl.load(os.environ.get('PC1211_IMPL') or 'c')
 if IMPL.Machine is None:
     sys.exit('machine/test_machine.py: %s has no machine layer; name one '
              'with PC1211_IMPL (basic/impl.py)' % IMPL.name)
@@ -197,6 +198,16 @@ class Manual(unittest.TestCase):
         m.press('\n')
         m.press('{SHIFT}S')
         self.assertEqual(m.press('2\n').strip(), '33.51032164')
+
+    def test_def_key_at_print(self):
+        """In DEF mode a reservable key jumps to its label from a PRINT
+        wait (Machine.md section 6; the 8085 version once lost the key
+        there, its register taken by the redisplay)."""
+        m = self.m
+        m.press('{MODE}NEW\n10"A":PRINT 1\n20END\n30"S":PRINT 2\n40END\n'
+                '{MODE}{MODE}')                              # to DEF
+        self.assertEqual(m.press('{SHIFT}A').strip(), '1.')
+        self.assertEqual(m.press('{SHIFT}S').strip(), '2.')
 
     def test_break_cont(self):
         """ON breaks a run, CONT goes on (pp.72, 91)."""

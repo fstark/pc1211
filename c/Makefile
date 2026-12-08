@@ -6,8 +6,8 @@
 #                   helpers and memcpy, memmove, memset, memcmp
 CC ?= cc
 CFLAGS ?= -std=c99 -O2 -Wall -Wextra -Wpedantic
-SRC = number.c basic.c
-HDR = number.h basic.h
+SRC = number.c basic.c machine.c
+HDR = number.h basic.h pc1211.h
 
 ifeq ($(shell uname -s),Darwin)
 LIB = libpc1211.dylib
