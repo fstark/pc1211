@@ -148,7 +148,7 @@ push.
        Makefile copies it into the front end's `sheets/`, ignored)
      * `docs/Plan.md` → `Plan.md`
    * to `portal/`:
-     * `machine/emu/` → `emu/`
+     * `machine/emu/` → `emu/` (later `emulator/i8085/`, 2026-12-08)
      * `machine/portal/{portal.cpp,portal.hpp,portal_c.cpp,portal_c.h,portal.py,test_portal.py,Makefile}` → `emulator/`
      * `machine/portal/sdl/` → `emulator/sdl/`
      * `machine/portal/probe.asm` → `debug/`
@@ -256,8 +256,12 @@ Order: portal, pc1211, then pc1211-portal, which pins the other two.
    `venv/`. Then `portal/` is copied in, one commit naming the pc1211
    commit it comes from:
    * one file merged by hand: `disks/README.md` (the existing dump
-     table and the disk index); `docs/hardware.md` and
-     `software/README.md` gain a link to `ports.md` and `software.md`;
+     table and the disk index); `docs/hardware.md` gains a link to
+     `ports.md`;
+   * `software/` goes into `disks/` (portal/IMPORT.md): its README and
+     `software.md` merged as `disks/software.md`, `system/` dropped
+     (copies of disk files), `slash/` and `status/` to
+     `disks/extracted/`;
    * the emulator takes the ROM from its repository's `roms/`;
    * `pc1211.img` and `pc1211.txt` committed as a built-in disk and
      sheet (built by pc1211-portal from the last staged tree);

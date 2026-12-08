@@ -63,9 +63,9 @@ add_custom_command(
   COMMENT "Embedding the Portal ROM and the built-in disks"
 )
 
-add_executable(portal main.cpp ${ROOT}/emulator/portal.cpp ${ROOT}/emu/i8085.c
+add_executable(portal main.cpp ${ROOT}/emulator/portal.cpp ${ROOT}/emulator/i8085/i8085.c
                ${CMAKE_CURRENT_BINARY_DIR}/assets.cpp ${CMAKE_CURRENT_BINARY_DIR}/font.cpp)
-target_include_directories(portal PRIVATE ${ROOT}/emu ${ROOT}/emulator
+target_include_directories(portal PRIVATE ${ROOT}/emulator/i8085 ${ROOT}/emulator
                            ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(portal PRIVATE portal_imgui)
 target_compile_options(portal PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -Wpedantic>)

@@ -65,11 +65,14 @@ portal/
     images/          NNNN.img
     NNNN.md          a page per disk
     leftovers/       text and binaries recovered from free space
+    software.md      the programs on the disks (today's software/README.md
+                     merged in: disks/ is the source of all Portal software)
+    extracted/       software/'s slash/ and status/: versions of / and
+                     STATUS found outside the disks' files
     convert.sh, write.sh, portal.cfg
-  software/          software.md (its README links to it)
-  emu/               the 8085: i8085.c, cpu.py, asm.py, dis85.py
   emulator/          the Portal: portal.cpp, portal_c.cpp, portal.py,
                      its tests, README.md (the emulator half of Portal.md)
+    i8085/           the 8085: i8085.c, cpu.py, asm.py, dis85.py
     sdl/             the front end, native and web
       sheets/        a cheat sheet per built-in disk (pc1211.txt copied
                      in with its disk)

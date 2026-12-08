@@ -28,7 +28,7 @@ IMPL8085 = pc1211-portal/impl8085.py
 check: check-tests check-native
 
 check-tests: asl portal-assets
-	$(MAKE) -C portal/emu test
+	$(MAKE) -C portal/emulator/i8085 test
 	$(PY) pc1211-portal/math/test_core.py
 	$(PY) basic/reference.py --strict
 	$(MAKE) -C c check

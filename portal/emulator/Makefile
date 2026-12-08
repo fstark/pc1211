@@ -3,7 +3,7 @@ CXX ?= c++
 CC ?= cc
 CXXFLAGS ?= -O2 -Wall -Wextra -Wpedantic -std=c++23
 CFLAGS ?= -O2 -Wall -Wextra -std=c99
-EMU = ../emu
+EMU = i8085
 
 ifeq ($(shell uname -s),Darwin)
 LIB = libportal.dylib

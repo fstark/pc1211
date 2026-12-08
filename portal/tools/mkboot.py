@@ -3,7 +3,7 @@
 
     python3 portal/tools/mkboot.py OUT.img SOURCE.asm [INCLUDE ...]
 
-SOURCE is assembled with asl (emu/asm.py), INCLUDE the folders its
+SOURCE is assembled with asl (emulator/i8085/asm.py), INCLUDE the folders its
 includes are searched in. The boot ROM reads MOS records from sector
 128 on (emulator/README.md): data records (C2H) load the program at its
 addresses, an execute record (C6H) jumps to ENTRY. The rest of the disk
@@ -14,7 +14,7 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, '..', 'emu'))
+sys.path.insert(0, os.path.join(HERE, '..', 'emulator', 'i8085'))
 from asm import assemble                    # noqa: E402
 
 TRACKS, SECTORS, SIZE = 40, 16, 256

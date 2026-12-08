@@ -24,11 +24,11 @@ known; picked so that the software works, to check on the real machine).
 | portal.py | the Python wrapper (`Portal`); builds libportal with the Makefile |
 | test_portal.py | the tests |
 | sdl/ | the front end: the display drawn, the keyboard typed (section 6) |
-| ../emu/ | the 8085 (i8085.c) and asl's wrapper |
+| i8085/ | the 8085 (i8085.c), its Python binding, asl's wrapper, a disassembler |
 | ../tools/mkboot.py | a disk the boot ROM starts, from any program |
 | ../disks/ | the images of the original disks, made by hxcfe (README.md) |
 
-The 8085 is ../emu's (i8085.c), which takes interrupts: INTR
+The 8085 is i8085/'s (i8085.c), which takes interrupts: INTR
 through an acknowledge callback (the 8259 answers with a CALL), RST 5.5,
 6.5, 7.5 and TRAP, masked by SIM.
 

@@ -1,4 +1,4 @@
-"""asl to CPU round trip. Run: python3 portal/emu/test_asm.py"""
+"""asl to CPU round trip. Run: python3 portal/emulator/i8085/test_asm.py"""
 import os
 import tempfile
 import unittest

@@ -137,7 +137,7 @@ def main(argv):
             ('pc1211', pc, e, ['python3', 'machine/test_tape.py']),
             ('pc1211', pc, e, ['python3', 'machine/test_machine.py']),
             ('pc1211', pc, e, ['python3', 'tools/links.py', '.']),
-            ('portal', po, e, ['make', '-C', 'emu', 'test']),
+            ('portal', po, e, ['make', '-C', 'emulator/i8085', 'test']),
             ('portal', po, e, ['make', '-C', 'emulator', 'test']),
             ('pc1211-portal', pp, e, ['python3', 'math/test_core.py']),
             ('pc1211-portal', pp, e, ['python3', 'basic/test_basic.py',

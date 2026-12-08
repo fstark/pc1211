@@ -2,7 +2,7 @@
  *
  * Executes every 8085 opcode, including the undocumented ones (DSUB, ARHL,
  * RDEL, LDHI, LDSI, RSTV, SHLX, LHLX, JNK, JK), and counts T-states.
- * Driven from Python through ctypes (portal/emu/cpu.py), so the struct
+ * Driven from Python through ctypes (portal/emulator/i8085/cpu.py), so the struct
  * layout below is mirrored there: change both together.
  *
  * Flag register: S Z K AC 0 P V CY (bit 7 to bit 0). S, Z, AC, P and CY are

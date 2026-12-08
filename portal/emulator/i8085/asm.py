@@ -14,8 +14,8 @@ import subprocess
 import tempfile
 from dataclasses import dataclass, field
 
-# asl, built by ../tools/build-asl.sh next to itself
-ASL = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "tools",
+# asl, built by ../../tools/build-asl.sh next to itself
+ASL = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "tools",
                                    "asl", "bin", "asl"))
 
 

@@ -4,7 +4,7 @@
     from dis85 import dis
     for addr, size, text in dis(mem, start, count): ...
 
-    python3 portal/emu/dis85.py FILE [ORG [START [COUNT]]]   (hex numbers)
+    python3 portal/emulator/i8085/dis85.py FILE [ORG [START [COUNT]]]   (hex numbers)
 """
 import sys
 
