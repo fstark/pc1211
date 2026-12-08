@@ -1605,7 +1605,9 @@ dpr2:   mov     b,a
         jz      dpr1
         xra     a
         sta     SHIFTF
+        push    b                       ; (annu, under reshow, uses B)
         call    reshow
+        pop     b
         lda     MMODE
         cpi     M_DEF
         jnz     dpr1
