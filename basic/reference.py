@@ -1075,6 +1075,7 @@ def binary(op, a, b, condition=False):
 SKIP = {
     'UA01': 'power-on annunciators: machine layer',
     'UA02': 'angle mode after NEW: machine layer',
+    'UC04': 'a key at a PRINT: machine layer (test_machine.py)',
 }
 
 

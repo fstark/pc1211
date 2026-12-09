@@ -209,6 +209,19 @@ class Manual(unittest.TestCase):
         self.assertEqual(m.press('{SHIFT}A').strip(), '1.')
         self.assertEqual(m.press('{SHIFT}S').strip(), '2.')
 
+    def test_key_at_print(self):
+        """Any other key at a PRINT wait stops the run there, nothing more
+        shown, and starts a line; CONT goes on after the PRINT (the
+        user's PC-1211, UC04; p.55: ENTER or CONT restarts it)."""
+        m = self.m
+        m.press('{MODE}NEW\n10PRINT "HELLO"\n20PRINT "WORLD"\n'
+                '{MODE}{MODE}{MODE}')
+        self.assertEqual(m.press('RUN\n').rstrip(), 'HELLO')
+        self.assertEqual(m.press('1').rstrip(), '1')
+        self.assertEqual(m.press('+2\n').strip(), '3.')
+        self.assertEqual(m.press('CONT\n').rstrip(), 'WORLD')
+        self.assertEqual(m.press('\n').rstrip(), '>')
+
     def test_break_cont(self):
         """ON breaks a run, CONT goes on (pp.72, 91)."""
         m = self.m

@@ -147,6 +147,10 @@ One editor serves RUN, DEF, PRO, RESERVE and INPUT.
   continues debugging; ON breaks. In DEF mode a reservable key jumps to
   its label. **manual** pp.55, 93, **oracle** (DEF keys interrupt a PRINT
   wait, not a PAUSE)
+* Any other key at a PRINT stops the run there, quietly (no `BREAK AT`),
+  and is taken as at the prompt: `1+2` ENTER shows `3.`; CONT goes on
+  after the PRINT. **oracle** UC04, **manual** p.55 (a PRINT restarts
+  with ENTER or CONT)
 * PAUSE shows for about 0.85 s and goes on. **manual** p.58
 * INPUT waits for a line: `?` alone, or the message; with `,` after the
   message the message goes when typing starts, with `;` the typed text

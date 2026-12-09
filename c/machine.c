@@ -883,11 +883,13 @@ static void gl_key(pc1211 *m, uint8_t k)
 /* ---------------------------------------------------- PRINT and PAUSE */
 
 /* PRINT: shown until ENTER; ON breaks; ↓ goes on, debugging; ↑ held shows
-   the line being run; in DEF mode a reservable key jumps to its label
-   (Machine.md section 6). */
+   the line being run; in DEF mode a reservable key jumps to its label;
+   any other key stops the run there, nothing more shown (CONT goes on
+   after the PRINT), and is taken as at the prompt (Machine.md section 6). */
 static void pr_key(pc1211 *m, uint8_t k)
 {
     bool res;
+    uint8_t s;
     switch (k) {
     case K_ENTER:
         after_basic(m, basic_resume(&m->b, BASIC_GO));
@@ -908,15 +910,19 @@ static void pr_key(pc1211 *m, uint8_t k)
         reshow(m);
         return;
     }
-    if (!m->shiftf)
-        return;
-    m->shiftf = 0;
-    reshow(m);
-    if (m->mmode != M_DEF)
-        return;
-    k = shifted(k, &res);
-    if (res)
-        after_basic(m, basic_resume(&m->b, k));
+    if (m->shiftf && m->mmode == M_DEF) {
+        s = shifted(k, &res);
+        if (res) {
+            m->shiftf = 0;
+            reshow(m);
+            after_basic(m, basic_resume(&m->b, s));
+            return;
+        }
+    }
+    keep_dbuf(m);                       /* the PRINT kept as what basic */
+    m->dstate = DS_SHOWN;               /* showed: no BREAK AT */
+    after_basic(m, basic_resume(&m->b, BASIC_STOP));
+    m_key(m, k);
 }
 
 /* The language's display hook (basic.asm's DISP). */

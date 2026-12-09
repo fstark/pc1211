@@ -199,3 +199,11 @@ In RUN, type 12345 and ◀ back to the 1: hold DEL, then INS, then a digit, then
 RUN
 #The 24 columns between | | and the annunciators lit, then ON to stop.
 =
+
+### UC04 A key at a PRINT: the run stops and the key starts a line (2026-12-09). CONT then shows WORLD, or nothing (the prompt)
+10 PRINT "HELLO"
+20 PRINT "WORLD"
+RUN
+#At HELLO, type 1+2 and ENTER: 3. (the user's reading). Then:
+CONT
+= WORLD
