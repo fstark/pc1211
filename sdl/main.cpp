@@ -623,8 +623,13 @@ void draw_display(const Draw& g, App& a) {
     g.rect(bx - bat / 2, by - bat / 2, bat, bat, a.power ? rgb(64, 66, 34, 200) : unlit, bat / 2);
     for (int c = 0; c < 24; ++c) {
         uint8_t code = a.power ? a.cells[size_t(c)] : 0x11;
-        if (a.power && c == a.cur_col && blink)
-            code = a.cur_kind == 0 ? uint8_t(0x4E) : uint8_t(0x4C);
+        // the cursor (Machine.md section 1): only the block blinks,
+        // alternating with the character under it; the underscore and the
+        // insertion frame (already in its cell) steady (the user's PC-1211)
+        if (a.power && c == a.cur_col) {
+            if (a.cur_kind == 0) code = 0x4E;
+            else if (a.cur_kind == 1 && blink) code = 0x4C;
+        }
         auto rows = lcd::dots(code);
         for (int r = 0; r < 7; ++r)
             for (int col = 0; col < 5; ++col) {

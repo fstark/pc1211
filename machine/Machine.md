@@ -36,11 +36,13 @@ cannot blink by themselves, and a window can draw a blinking cursor
 however it likes. **choice** The three cursors (**manual** p.11,
 pp.23-24, the user):
 
-* the underscore `_` after the last step, where the next key goes;
+* the underscore `_` after the last step, where the next key goes: steady,
+  it does not blink (the user's PC-1211);
 * the block on a step: it alternates with the character under it, so
   that character can still be read;
 * the insertion frame on an empty step opened by INS (top and bottom rows
-  full, the corner dots of rows 2 and 6): where the next key goes in.
+  full, the corner dots of rows 2 and 6): where the next key goes in;
+  steady, as the underscore (the user's PC-1211).
 
 BASIC's BEEP n sounds n beeps.
 
