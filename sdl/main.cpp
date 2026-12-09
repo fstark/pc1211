@@ -183,6 +183,7 @@ struct App {
     const char* shot = nullptr;       // PC1211_SHOT: save a frame, quit
     int frames = 0;
     float scale = 1, ox = 0, oy = 0;  // drawing units to pixels
+    SDL_Texture* grain = nullptr;     // the aluminium's (make_grain)
     std::map<std::array<uint8_t, 8>, std::vector<uint8_t>> files;  // by header
 };
 
@@ -423,12 +424,109 @@ struct Draw {
     }
 };
 
+// The faceplate's aluminium at a brightness (its green, 0..255): a little
+// warm, brownish. On photos, against the grey keys (which cancel the
+// lighting), its blue is 1 to 3% under its green; how much more is the eye's,
+// on the real machine.
+constexpr float kAluRed = 1.01f, kAluBlue = 0.955f;
+ImU32 alu(int g) {
+    return rgb(std::min(255, int(g * kAluRed + 0.5f)), g, int(g * kAluBlue + 0.5f));
+}
+
 const ImU32 kOrange = rgb(216, 92, 38);
 const ImU32 kInk = rgb(46, 44, 44);
 
-void brushed(const Draw& g, float x, float y, float w, float h, int seed) {
-    for (int i = 0; i < int(h / 2); ++i)
-        g.rect(x, y + i * 2.0f, w, 0.8f, rgb(255, 255, 255, 6 + ((i + seed) * 37 % 13)));
+// The brushed aluminium's grain, measured on a photo of the user's PC-1211
+// (between POWER and the ↓ key, the dust left out): short horizontal
+// streaks 2 to 17 units tall, alike for about 10 units along and unrelated
+// by about 100, the brightness a few percent either way. One texture over
+// the whole machine (so the grain runs on across the panels), half a texel
+// a unit across and two down; grey, drawn in a blend that multiplies what
+// is under it by twice its value (128: unchanged).
+constexpr int kGrainW = int(MW / 2), kGrainH = int(MH * 2);
+
+float lattice(int x, int y, uint32_t seed) {     // -1 .. 1
+    uint32_t h = uint32_t(x) * 0x8DA6B343u ^ uint32_t(y) * 0xD8163841u ^ seed * 0xCB1AB31Fu;
+    h ^= h >> 15;
+    h *= 0x2C1B3C6Du;
+    h ^= h >> 12;
+    h *= 0x297A2D39u;
+    h ^= h >> 15;
+    return float(h & 0xFFFFFF) / float(0x800000) - 1;
+}
+
+// Value noise along a row of the lattice, each row shifted by its own
+// random amount (so the streaks do not all end on the same columns).
+float row_noise(float x, int iy, float lx, uint32_t seed) {
+    float fx = x / lx + lattice(0x7FFF, iy, seed) * 8;
+    int ix = int(std::floor(fx));
+    float t = fx - ix;
+    t = t * t * (3 - 2 * t);
+    float a = lattice(ix, iy, seed), b = lattice(ix + 1, iy, seed);
+    return a + (b - a) * t;
+}
+
+// Value noise: a cell lx by ly units, smoothly from row to row.
+float noise(float x, float y, float lx, float ly, uint32_t seed) {
+    float fy = y / ly;
+    int iy = int(std::floor(fy));
+    float t = fy - iy;
+    t = t * t * (3 - 2 * t);
+    float a = row_noise(x, iy, lx, seed), b = row_noise(x, iy + 1, lx, seed);
+    return a + (b - a) * t;
+}
+
+SDL_Texture* make_grain(SDL_Renderer* r) {
+    // the streaks, (length, height, weight) in units: mostly hairlines,
+    // a unit tall and tens long, over softer, longer bands (photo)
+    struct Layer { float lx, ly, w; };
+    const Layer layers[] = {{30, 0.5f, 1}, {60, 1, 0.6f}, {150, 3, 0.35f}};
+    const float strength = 0.035f;              // their spread (sd)
+    std::vector<float> v(size_t(kGrainW) * kGrainH);
+    double sum = 0, sum2 = 0;
+    for (int j = 0; j < kGrainH; ++j)
+        for (int i = 0; i < kGrainW; ++i) {
+            float x = (i + 0.5f) * MW / kGrainW, y = (j + 0.5f) * MH / kGrainH, n = 0;
+            uint32_t seed = 1;
+            for (const Layer& l : layers) n += l.w * noise(x, y, l.lx, l.ly, seed++);
+            v[size_t(j) * kGrainW + size_t(i)] = n;
+            sum += n;
+            sum2 += double(n) * n;
+        }
+    double count = double(v.size()), mean = sum / count;
+    float k = strength / float(std::sqrt(sum2 / count - mean * mean));
+    std::vector<uint8_t> px(v.size() * 4);
+    for (size_t t = 0; t < v.size(); ++t) {
+        // the brightness factor 1 + n as twice the texel; dithered, 8 bits
+        // being only steps of 0.8%
+        float dither = (lattice(int(t), 0, 99) + 1) / 2;
+        float grey = 128 * (1 + float(v[t] - mean) * k) + dither;
+        uint8_t q = uint8_t(std::clamp(grey, 0.0f, 255.0f));
+        px[t * 4] = px[t * 4 + 1] = px[t * 4 + 2] = q;
+        px[t * 4 + 3] = 255;
+    }
+    SDL_Texture* tex = SDL_CreateTexture(r, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC,
+                                         kGrainW, kGrainH);
+    if (!tex) return nullptr;
+    SDL_UpdateTexture(tex, nullptr, px.data(), kGrainW * 4);
+    SDL_SetTextureScaleMode(tex, SDL_SCALEMODE_LINEAR);
+    // colour = dst * src + src * dst; alpha kept
+    SDL_BlendMode mul2 = SDL_ComposeCustomBlendMode(
+        SDL_BLENDFACTOR_DST_COLOR, SDL_BLENDFACTOR_SRC_COLOR, SDL_BLENDOPERATION_ADD,
+        SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
+    if (!SDL_SetTextureBlendMode(tex, mul2)) {  // a renderer without it: no grain
+        SDL_DestroyTexture(tex);
+        return nullptr;
+    }
+    return tex;
+}
+
+void brushed(const Draw& g, float x, float y, float w, float h, float r = 0,
+             ImDrawFlags corners = 0) {
+    if (!g.a.grain) return;
+    g.dl->AddImageRounded(ImTextureRef(ImTextureID(intptr_t(g.a.grain))), g.p(x, y),
+                          g.p(x + w, y + h), {x / MW, y / MH}, {(x + w) / MW, (y + h) / MH},
+                          IM_COL32_WHITE, g.d(r), corners);
 }
 
 void draw_body(const Draw& g) {
@@ -438,8 +536,8 @@ void draw_body(const Draw& g) {
     g.bevel4(0, 0, MW, MH, 20, 15, 20, 15, rgb(236, 233, 220), rgb(230, 231, 230),
              rgb(176, 178, 181), rgb(188, 190, 193));
     g.frame(0, 0, MW, MH, rgb(150, 152, 156), 0, 1.5f);
-    g.vgrad(20, 15, MW - 40, MH - 30, rgb(208, 211, 210), rgb(196, 199, 200));
-    brushed(g, 20, 15, MW - 40, MH - 30, 0);
+    g.vgrad(20, 15, MW - 40, MH - 30, alu(211), alu(199));
+    brushed(g, 20, 15, MW - 40, MH - 30);
     // the display panel, bronze, the width of the machine, set in: its top
     // face in shadow, the others lit; its corners a little rounded
     // (its side faces half the way to the LCD frame, the rest flat; the top
@@ -465,22 +563,23 @@ void draw_body(const Draw& g) {
                 float t = float(i) / 16 * 1.5707963f;               // corner arc
                 pts[i + 1] = g.p(ccx - dx * pr * std::cos(t), ccy - dy * pr * std::sin(t));
             }
-            g.dl->AddConcavePolyFilled(pts, 18, cy ? rgb(201, 204, 204) : rgb(207, 210, 209));
+            g.dl->AddConcavePolyFilled(pts, 18, cy ? alu(204) : alu(210));
         }
     // the stripe under it
     g.rect(35, 288, 1825, 10, rgb(98, 106, 122));
     g.rect(35, 288, 1825, 2, rgb(130, 138, 152));
     // the letter keys' panel: the reservable keys' part a shade darker
-    g.vgrad(40, 320, 1204, 182, rgb(190, 191, 193), rgb(184, 185, 187));
-    g.rect(40, 502, 1204, 2, rgb(214, 215, 217));
-    g.vgrad(40, 504, 1204, 204, rgb(180, 181, 184), rgb(174, 175, 178));
-    brushed(g, 40, 320, 1204, 388, 5);
+    g.vgrad(40, 320, 1204, 182, alu(191), alu(185));
+    g.rect(40, 502, 1204, 2, alu(215));
+    g.vgrad(40, 504, 1204, 204, alu(181), alu(175));
+    brushed(g, 40, 320, 1204, 388);
     // ENTER is not reservable: it sits in a notch of the faceplate's silver
     // that the reservable keys' zone goes around (photos)
     const Key& enter = kKeys[size_t(key_of(K_ENTER))];
     g.dl->AddRectFilled(g.p(enter.x - 11, enter.y - 11), g.p(1246, enter.y + enter.h + 11),
-                        rgb(200, 203, 203), g.d(10), ImDrawFlags_RoundCornersLeft);
-    brushed(g, enter.x - 1, enter.y - 11, 1246 - enter.x + 1, enter.h + 22, 9);
+                        alu(203), g.d(10), ImDrawFlags_RoundCornersLeft);
+    brushed(g, enter.x - 11, enter.y - 11, 1246 - enter.x + 11, enter.h + 22, 10,
+            ImDrawFlags_RoundCornersLeft);
 }
 
 const char* kAnnun[8] = {"SHFT", "DEG", "RAD", "GRAD", "DEF", "RUN", "PRO", "RESERVE"};
@@ -763,6 +862,7 @@ SDL_AppResult SDL_AppInit(void** state, int, char**) {
     a->bold = io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(kBold), int(kBoldSize),
                                              16, &cfg);
     ImGui_ImplSDLRenderer3_Init(a->renderer);
+    a->grain = make_grain(a->renderer);
 
     a->host = {a, host_show, host_beep, host_load, host_save, host_remove};
     pc1211_power_on(&a->m, &a->host);
@@ -893,6 +993,7 @@ SDL_AppResult SDL_AppIterate(void* state) {
 void SDL_AppQuit(void* state, SDL_AppResult) {
     auto* a = static_cast<App*>(state);
     if (!a) return;
+    if (a->grain) SDL_DestroyTexture(a->grain);
     ImGui_ImplSDLRenderer3_Shutdown();
     ImGui::DestroyContext();
     if (a->audio) SDL_DestroyAudioStream(a->audio);
